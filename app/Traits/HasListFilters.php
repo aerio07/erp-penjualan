@@ -20,19 +20,20 @@ trait HasListFilters
     {
         if ($request->filled('q')) {
             $keyword = trim($request->q);
-            $query->where(function (Builder $q) use ($keyword, $searchableColumns) {
+            $likeOperator = $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function (Builder $q) use ($keyword, $searchableColumns, $likeOperator) {
                 foreach ($searchableColumns as $index => $column) {
                     if (str_contains($column, '.')) {
                         $parts = explode('.', $column);
                         $relColumn = array_pop($parts);
                         $relation = implode('.', $parts);
                         $whereMethod = $index === 0 ? 'whereHas' : 'orWhereHas';
-                        $q->$whereMethod($relation, function (Builder $relQuery) use ($relColumn, $keyword) {
-                            $relQuery->where($relColumn, 'like', '%' . $keyword . '%');
+                        $q->$whereMethod($relation, function (Builder $relQuery) use ($relColumn, $keyword, $likeOperator) {
+                            $relQuery->where($relColumn, $likeOperator, '%' . $keyword . '%');
                         });
                     } else {
                         $whereMethod = $index === 0 ? 'where' : 'orWhere';
-                        $q->$whereMethod($column, 'like', '%' . $keyword . '%');
+                        $q->$whereMethod($column, $likeOperator, '%' . $keyword . '%');
                     }
                 }
             });

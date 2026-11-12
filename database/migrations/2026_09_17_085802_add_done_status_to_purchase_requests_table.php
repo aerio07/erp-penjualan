@@ -25,7 +25,7 @@ return new class extends Migration
         $fullPrIds = \Illuminate\Support\Facades\DB::table('purchase_request_items')
             ->select('purchase_request_id')
             ->groupBy('purchase_request_id')
-            ->havingRaw('MIN(qty_ordered >= qty) = 1 AND SUM(qty_ordered) > 0')
+            ->havingRaw('MIN(CASE WHEN qty_ordered >= qty THEN 1 ELSE 0 END) = 1 AND SUM(qty_ordered) > 0')
             ->pluck('purchase_request_id');
 
         if ($fullPrIds->isNotEmpty()) {

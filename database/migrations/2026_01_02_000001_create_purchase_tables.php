@@ -77,7 +77,7 @@ return new class extends Migration
             $table->decimal('total_amount', 15, 2);
             $table->date('invoice_date');
             $table->date('due_date');
-            $table->enum('status', ['unpaid', 'partial', 'paid'])->default('unpaid');
+            $table->enum('status', ['draft', 'unpaid', 'partial', 'paid'])->default('draft');
             $table->text('notes')->nullable();
             $table->timestamps();
         });

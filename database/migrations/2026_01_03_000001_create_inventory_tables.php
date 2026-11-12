@@ -35,7 +35,7 @@ return new class extends Migration
             $table->foreignId('from_warehouse_id')->constrained('warehouses')->restrictOnDelete();
             $table->foreignId('to_warehouse_id')->constrained('warehouses')->restrictOnDelete();
             $table->foreignId('user_id')->constrained()->restrictOnDelete()->comment('yang membuat transfer');
-            $table->enum('status', ['draft', 'in_transit', 'received', 'cancelled'])->default('draft');
+            $table->enum('status', ['draft', 'in_transit', 'completed', 'received', 'cancelled'])->default('draft');
             $table->date('transfer_date');
             $table->date('received_date')->nullable();
             $table->text('notes')->nullable();

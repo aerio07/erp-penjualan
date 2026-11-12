@@ -16,10 +16,10 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            UserSeeder::class,               // 1. Users
-            ChartOfAccountSeeder::class,     // 2. COA
-            FixedAssetCategorySeeder::class, // 3. Fixed Asset Categories
-            CutoffDataSeeder::class,         // 4. Cutoff August 2026 (Stok, Hutang, Piutang + Items)
+            UserSeeder::class,               // 1. Default system users for login
+            ChartOfAccountSeeder::class,     // 2. Standard Chart of Accounts (COA)
+            FixedAssetCategorySeeder::class, // 3. Standard Fixed Asset Categories
+            // CutoffDataSeeder::class,      // Dinonaktifkan: Database transaksi dibuat bersih (fresh). Setup dilakukan via Modul Master.
         ]);
     }
 }
