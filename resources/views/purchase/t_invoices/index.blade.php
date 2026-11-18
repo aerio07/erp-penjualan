@@ -1,21 +1,21 @@
 @extends('layouts.app')
-@section('title', 'Invoice Pembelian')
-@section('page-title', 'Invoice Pembelian')
+@section('title', 'Faktur Pembelian')
+@section('page-title', 'Faktur Pembelian')
 
 @section('content')
 <div class="animate-in">
     <x-page-header 
-        title="Invoice Pembelian" 
+        title="Faktur Pembelian" 
         subtitle="Kelola tagihan dari supplier dan status pelunasan hutang"
     >
         <x-slot:actions>
             <a href="{{ route('purchase.invoices.create') }}" class="btn btn-primary">
-                <i class="fa-solid fa-plus"></i> Terbitkan Invoice
+                <i class="fa-solid fa-plus"></i> Terbitkan Faktur
             </a>
         </x-slot:actions>
     </x-page-header>
 
-    <x-list-filter-bar :action="route('purchase.invoices.index')" placeholder="Cari No. Invoice, Ref. PO, Supplier..." :showDateFilter="true">
+    <x-list-filter-bar :action="route('purchase.invoices.index')" placeholder="Cari No. Faktur, Ref. PO, Supplier..." :showDateFilter="true">
         <select name="supplier_id" class="form-control filter-select">
             <option value="">Semua Supplier</option>
             @foreach($suppliers as $sup)

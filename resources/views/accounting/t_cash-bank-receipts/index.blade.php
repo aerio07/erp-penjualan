@@ -44,6 +44,13 @@
             <option value="BANK" {{ request('type') === 'BANK' ? 'selected' : '' }}>BANK</option>
             <option value="DP" {{ request('type') === 'DP' ? 'selected' : '' }}>DP</option>
         </select>
+
+        <select name="group" class="form-control filter-select">
+            <option value="">Semua Kategori</option>
+            @foreach($groups as $grpKey => $grpLabel)
+            <option value="{{ $grpKey }}" {{ request('group') === $grpKey ? 'selected' : '' }}>{{ $grpLabel }}</option>
+            @endforeach
+        </select>
     </x-list-filter-bar>
 
     <x-data-table :paginator="$receipts">
@@ -53,6 +60,7 @@
                 <x-sortable-header column="receipt_number" title="Receipt No." />
                 <th>Voucher No.</th>
                 <th style="text-align:center;">Type</th>
+                <th>Kategori</th>
                 <x-sortable-header column="transaction_date" title="Date" :isDefault="true" />
                 <th>Company</th>
                 <th>Account</th>
@@ -76,6 +84,11 @@
                     {{ $receipt->type }}
                 </span>
             </td>
+            <td>
+                <span class="badge badge-secondary" style="font-size:11px;">
+                    {{ $receipt->group_label }}
+                </span>
+            </td>
             <td>{{ $receipt->transaction_date ? $receipt->transaction_date->format('d/m/Y') : '-' }}</td>
             <td>{{ $receipt->company_name }}</td>
             <td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $receipt->account->name ?? '-' }}">
@@ -90,20 +103,12 @@
                 </span>
             </td>
             <td class="col-actions text-center">
-                <div style="display:flex; gap:5px; justify-content:center;">
-                    <a href="{{ route('accounting.cash-bank-receipts.show', $receipt) }}" class="btn btn-secondary btn-sm btn-icon" title="Detail"><i class="fa-solid fa-eye"></i></a>
-                    @if($receipt->isDraft())
-                    <a href="{{ route('accounting.cash-bank-receipts.edit', $receipt) }}" class="btn btn-warning btn-sm btn-icon" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>
-                    <form method="POST" action="{{ route('accounting.cash-bank-receipts.post', $receipt) }}" style="display:inline;" onsubmit="return confirm('Posting {{ $receipt->receipt_number }}?')">
-                        @csrf @method('PATCH')
-                        <button type="submit" class="btn btn-success btn-sm btn-icon" title="Posting"><i class="fa-solid fa-check"></i></button>
-                    </form>
-                    <form method="POST" action="{{ route('accounting.cash-bank-receipts.destroy', $receipt) }}" style="display:inline;" onsubmit="return confirm('Hapus {{ $receipt->receipt_number }}?')">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="btn btn-danger btn-sm btn-icon" title="Hapus"><i class="fa-solid fa-trash"></i></button>
-                    </form>
-                    @endif
-                </div>
+                <x-table-actions 
+                    :show-url="route('accounting.cash-bank-receipts.show', $receipt)"
+                    :edit-url="$receipt->isDraft() ? route('accounting.cash-bank-receipts.edit', $receipt) : null"
+                    :delete-url="$receipt->isDraft() ? route('accounting.cash-bank-receipts.destroy', $receipt) : null"
+                    delete-confirm="Yakin ingin menghapus draft Cash Bank Receipt {{ $receipt->receipt_number }}?"
+                />
             </td>
         </tr>
         @empty

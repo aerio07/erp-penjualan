@@ -153,7 +153,7 @@ class PurchaseInvoiceController extends Controller
                 ], asDraft: true);
 
                 return redirect()->route('purchase.invoices.index')
-                    ->with('success', 'Invoice Pembelian #' . $invoice->invoice_number . ' berhasil disimpan sebagai Draft.');
+                    ->with('success', 'Faktur Pembelian #' . $invoice->invoice_number . ' berhasil disimpan sebagai Draft.');
             });
         } catch (\InvalidArgumentException|\App\Exceptions\PeriodClosedException $e) {
             return back()->with('error', $e->getMessage())->withInput();
@@ -225,8 +225,8 @@ class PurchaseInvoiceController extends Controller
                     $item->update(['tax_amount' => $itemTax]);
                 }
 
-                return redirect()->route('purchase.invoices.show', $invoice)
-                    ->with('success', "Draft Invoice Pembelian #{$invoice->invoice_number} berhasil diperbarui.");
+                return redirect()->route('purchase.invoices.index')
+                    ->with('success', "Draft Faktur Pembelian #{$invoice->invoice_number} berhasil diperbarui.");
             });
         } catch (\Exception $e) {
             return back()->with('error', 'Gagal memperbarui draft invoice: ' . $e->getMessage())->withInput();

@@ -46,6 +46,19 @@ class CashBankReceipt extends Model
         return $this->belongsTo(User::class, 'posted_by');
     }
 
+    public const GROUPS = [
+        'OPERASIONAL'                => 'Penerimaan Operasional',
+        'PENDAPATAN_NON_OPERASIONAL' => 'Pendapatan Non-Operasional / Bunga',
+        'PENGEMBALIAN_DANA'          => 'Pengembalian Dana / Kasbon / Klaim',
+        'MODAL_INVESTASI'            => 'Setoran Modal & Investasi',
+        'LAINNYA'                    => 'Lainnya',
+    ];
+
+    public function getGroupLabelAttribute(): string
+    {
+        return self::GROUPS[$this->group] ?? ($this->group ?: '-');
+    }
+
     public function isDraft(): bool { return $this->status === 'draft'; }
     public function isPosted(): bool { return $this->status === 'posted'; }
     public function isCancelled(): bool { return $this->status === 'cancelled'; }

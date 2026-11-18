@@ -46,6 +46,20 @@ class CashBankExpense extends Model
         return $this->belongsTo(User::class, 'posted_by');
     }
 
+    public const GROUPS = [
+        'OPERASIONAL'       => 'Beban Operasional',
+        'ADMINISTRASI_BANK' => 'Administrasi Bank',
+        'KASBON_KARYAWAN'   => 'Kasbon Karyawan',
+        'PAJAK_PERIZINAN'   => 'Pajak & Perizinan',
+        'PEMELIHARAAN_ASET' => 'Pemeliharaan & Servis Aset',
+        'LAINNYA'           => 'Lainnya',
+    ];
+
+    public function getGroupLabelAttribute(): string
+    {
+        return self::GROUPS[$this->group] ?? ($this->group ?: '-');
+    }
+
     public function isDraft(): bool { return $this->status === 'draft'; }
     public function isPosted(): bool { return $this->status === 'posted'; }
     public function isCancelled(): bool { return $this->status === 'cancelled'; }

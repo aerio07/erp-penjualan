@@ -63,7 +63,7 @@ class CashBankExpenseFlowTest extends TestCase
         // Harus disimpan sebagai DRAFT dan redirect ke show
         $this->assertEquals('draft', $expense->status);
         $this->assertEquals(2500000, (float) $expense->amount);
-        $response->assertRedirect(route('accounting.cash-bank-expenses.show', $expense));
+        $response->assertRedirect(route('accounting.cash-bank-expenses.index'));
     }
 
     public function test_can_post_expense_from_show_view(): void

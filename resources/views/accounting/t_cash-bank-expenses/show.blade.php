@@ -4,6 +4,23 @@
 
 @section('content')
 <div class="animate-in">
+    {{-- Hidden Forms for Actions --}}
+    @if($cashBankExpense->isDraft())
+    <form id="form-post-expense" method="POST" action="{{ route('accounting.cash-bank-expenses.post', $cashBankExpense) }}" style="display:none;">
+        @csrf
+        @method('PATCH')
+    </form>
+    <form id="form-delete-expense" method="POST" action="{{ route('accounting.cash-bank-expenses.destroy', $cashBankExpense) }}" style="display:none;">
+        @csrf
+        @method('DELETE')
+    </form>
+    @elseif($cashBankExpense->isPosted())
+    <form id="form-cancel-expense" method="POST" action="{{ route('accounting.cash-bank-expenses.cancel', $cashBankExpense) }}" style="display:none;">
+        @csrf
+        @method('PATCH')
+    </form>
+    @endif
+
     <x-detail-header
         :title="$cashBankExpense->expense_number"
         :subtitle="'Cash Bank Expense • ' . $cashBankExpense->company_name"
@@ -12,22 +29,46 @@
     >
         <x-slot:actions>
             @if($cashBankExpense->isDraft())
-            <a href="{{ route('accounting.cash-bank-expenses.edit', $cashBankExpense) }}" class="btn btn-secondary">
-                <i class="fa-solid fa-pen-to-square"></i> Edit
-            </a>
-            <form method="POST" action="{{ route('accounting.cash-bank-expenses.post', $cashBankExpense) }}" style="display:inline;" onsubmit="return confirm('Apakah Anda yakin ingin memposting Cash Bank Expense {{ $cashBankExpense->expense_number }}?')">
-                @csrf @method('PATCH')
-                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Posting Sekarang</button>
-            </form>
-            <form method="POST" action="{{ route('accounting.cash-bank-expenses.destroy', $cashBankExpense) }}" style="display:inline;" onsubmit="return confirm('Hapus dokumen draft ini?')">
-                @csrf @method('DELETE')
-                <button type="submit" class="btn btn-danger"><i class="fa-solid fa-trash"></i> Hapus</button>
-            </form>
+                <a href="{{ route('accounting.cash-bank-expenses.edit', $cashBankExpense) }}" class="btn btn-warning">
+                    <i class="fa-solid fa-pen-to-square"></i> Edit
+                </a>
+
+                <button type="button" class="btn btn-primary"
+                    data-confirm-swal="form-post-expense"
+                    data-swal-title="Posting Cash Bank Expense"
+                    data-swal-html="Posting pengeluaran kas/bank sebesar <strong>Rp {{ number_format($cashBankExpense->amount, 0, ',', '.') }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi otomatis terbentuk di Buku Besar.</span>"
+                    data-swal-icon="question"
+                    data-swal-icon-color="#2563eb"
+                    data-swal-btn-text="Ya, Posting Sekarang"
+                    data-swal-btn-icon="fa-solid fa-check"
+                    data-swal-btn-class="btn btn-primary"
+                >
+                    <i class="fa-solid fa-paper-plane"></i> Posting Pengeluaran
+                </button>
+
+                <button type="button" class="btn btn-danger"
+                    data-confirm-swal="form-delete-expense"
+                    data-swal-title="Hapus Draft Pengeluaran"
+                    data-swal-html="Yakin ingin menghapus draft pengeluaran kas/bank <strong>{{ $cashBankExpense->expense_number }}</strong>?<br><span style='font-size:12.5px; color:#64748b;'>Data draft yang dihapus tidak dapat dikembalikan.</span>"
+                    data-swal-icon="warning"
+                    data-swal-btn-text="Ya, Hapus Draft"
+                    data-swal-btn-icon="fa-solid fa-trash"
+                    data-swal-btn-class="btn btn-danger"
+                >
+                    <i class="fa-solid fa-trash"></i> Hapus Draft
+                </button>
             @elseif($cashBankExpense->isPosted())
-            <form method="POST" action="{{ route('accounting.cash-bank-expenses.cancel', $cashBankExpense) }}" style="display:inline;" onsubmit="return confirm('Batalkan pengeluaran kas ini? Jurnal yang terbentuk akan dihapus dari Buku Besar.')">
-                @csrf @method('PATCH')
-                <button type="submit" class="btn btn-danger"><i class="fa-solid fa-ban"></i> Batalkan Pengeluaran</button>
-            </form>
+                <button type="button" class="btn btn-danger"
+                    data-confirm-swal="form-cancel-expense"
+                    data-swal-title="Batalkan Pengeluaran Kas/Bank"
+                    data-swal-html="Batalkan pengeluaran kas/bank <strong>{{ $cashBankExpense->expense_number }}</strong>?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal yang terbentuk akan dihapus dari Buku Besar.</span>"
+                    data-swal-icon="warning"
+                    data-swal-btn-text="Ya, Batalkan"
+                    data-swal-btn-icon="fa-solid fa-ban"
+                    data-swal-btn-class="btn btn-danger"
+                >
+                    <i class="fa-solid fa-ban"></i> Batalkan Pengeluaran
+                </button>
             @endif
         </x-slot:actions>
     </x-detail-header>
@@ -43,20 +84,6 @@
         <i class="fa-solid fa-triangle-exclamation" style="font-size:18px;"></i>
         <div>{{ session('error') }}</div>
     </div>
-    @endif
-
-    @if($cashBankExpense->isDraft())
-    <x-draft-banner 
-        title="Pengeluaran Masih Berstatus DRAFT"
-        message="Dokumen ini belum diposting. Periksa kembali rekening kas/bank, akun lawan, dan nominal sebelum memposting."
-        :action-url="route('accounting.cash-bank-expenses.post', $cashBankExpense)"
-        action-method="PATCH"
-        action-label="Posting Sekarang"
-        confirm-text="Apakah Anda yakin ingin memposting Cash Bank Expense {{ $cashBankExpense->expense_number }}?"
-        :edit-url="route('accounting.cash-bank-expenses.edit', $cashBankExpense)"
-        :delete-url="route('accounting.cash-bank-expenses.destroy', $cashBankExpense)"
-        delete-confirm="Hapus dokumen draft ini?"
-    />
     @endif
 
     <div class="grid grid-3" style="margin-bottom:20px;">
@@ -95,8 +122,8 @@
                             <div style="font-weight:600;">{{ $cashBankExpense->transaction_date ? $cashBankExpense->transaction_date->format('d/m/Y') : '-' }}</div>
                         </div>
                         <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Group</div>
-                            <div>{{ $cashBankExpense->group ?? '-' }}</div>
+                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Kategori</div>
+                            <div style="font-weight:600;">{{ $cashBankExpense->group_label }}</div>
                         </div>
                         <div>
                             <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Account</div>

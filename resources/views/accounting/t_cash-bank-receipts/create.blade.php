@@ -67,13 +67,12 @@
                             <input type="date" name="transaction_date" class="form-control" value="{{ old('transaction_date', date('Y-m-d')) }}">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Group</label>
+                            <label class="form-label">Kategori / Group</label>
                             <select name="group" class="form-control">
-                                <option value="">Select Group</option>
-                                <option value="PENJUALAN" {{ old('group') === 'PENJUALAN' ? 'selected' : '' }}>Penjualan</option>
-                                <option value="PEMBELIAN" {{ old('group') === 'PEMBELIAN' ? 'selected' : '' }}>Pembelian</option>
-                                <option value="OPERASIONAL" {{ old('group') === 'OPERASIONAL' ? 'selected' : '' }}>Operasional</option>
-                                <option value="LAINNYA" {{ old('group') === 'LAINNYA' ? 'selected' : '' }}>Lainnya</option>
+                                <option value="">-- Pilih Kategori --</option>
+                                @foreach($groups as $grpKey => $grpLabel)
+                                <option value="{{ $grpKey }}" {{ old('group') === $grpKey ? 'selected' : '' }}>{{ $grpLabel }}</option>
+                                @endforeach
                             </select>
                         </div>
                         <div class="form-group">
@@ -163,13 +162,15 @@
         </div>
 
         {{-- Action Buttons --}}
-        <div style="display:flex; justify-content:flex-end; gap:10px; margin-bottom:32px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; margin-bottom:32px;">
             <a href="{{ route('accounting.cash-bank-receipts.index') }}" class="btn btn-secondary">
-                <i class="fa-solid fa-times"></i> Batal
+                <i class="fa-solid fa-arrow-left"></i> Kembali
             </a>
-            <button type="submit" class="btn btn-primary">
-                <i class="fa-solid fa-floppy-disk"></i> Simpan Draft
-            </button>
+            <div>
+                <button type="submit" class="btn btn-primary" style="padding: 9px 20px; font-weight: 600;">
+                    <i class="fa-solid fa-floppy-disk"></i> Simpan Draft
+                </button>
+            </div>
         </div>
     </form>
 </div>

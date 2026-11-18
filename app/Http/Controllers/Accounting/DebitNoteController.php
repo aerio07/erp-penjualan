@@ -214,7 +214,7 @@ class DebitNoteController extends Controller
                 ]);
             }
 
-            return redirect()->route('accounting.debit-notes.show', $debitNote)
+            return redirect()->route('accounting.debit-notes.index')
                 ->with('success', "Debet Note #{$debitNote->dn_number} berhasil disimpan sebagai Draft.");
         });
     }

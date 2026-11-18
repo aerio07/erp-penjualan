@@ -43,8 +43,8 @@ class CashBankReceiptFlowTest extends TestCase
             'transaction_date'    => now()->toDateString(),
             'chart_of_account_id' => $bankAccount->id,
             'voucher_number'      => 'VCH-001',
-            'group'               => 'PENJUALAN',
-            'notes'               => 'Penerimaan pembayaran piutang klien',
+            'group'               => 'OPERASIONAL',
+            'notes'               => 'Penerimaan operasional/jasa',
             'items'               => [
                 [
                     'chart_of_account_id' => $revenueAccount->id,
@@ -63,7 +63,7 @@ class CashBankReceiptFlowTest extends TestCase
         // Harus disimpan sebagai DRAFT dan redirect ke show
         $this->assertEquals('draft', $receipt->status);
         $this->assertEquals(5000000, (float) $receipt->amount);
-        $response->assertRedirect(route('accounting.cash-bank-receipts.show', $receipt));
+        $response->assertRedirect(route('accounting.cash-bank-receipts.index'));
     }
 
     public function test_can_post_receipt_from_show_view(): void

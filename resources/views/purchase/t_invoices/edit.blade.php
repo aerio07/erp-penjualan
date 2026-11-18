@@ -1,19 +1,14 @@
 @extends('layouts.app')
-@section('title', 'Edit Draft Invoice - ' . $invoice->invoice_number)
-@section('page-title', 'Edit Draft Invoice Pembelian')
+@section('title', 'Edit Draft Faktur - ' . $invoice->invoice_number)
+@section('page-title', 'Edit Draft Faktur Pembelian')
 
 @section('content')
 <div class="animate-in">
     <x-page-header 
-        :title="'Edit Draft Invoice #' . $invoice->invoice_number" 
+        :title="'Edit Draft Faktur #' . $invoice->invoice_number" 
         :subtitle="'Ref PO: ' . ($invoice->purchaseOrder->po_number ?? '-') . ($invoice->goodsReceipt ? ' · Ref LPB: ' . $invoice->goodsReceipt->receipt_number : '')"
-    >
-        <x-slot:actions>
-            <a href="{{ route('purchase.invoices.index') }}" class="btn btn-secondary">
-                <i class="fa-solid fa-arrow-left"></i> Kembali
-            </a>
-        </x-slot:actions>
-    </x-page-header>
+        :back-url="route('purchase.invoices.index')"
+    />
 
     <form action="{{ route('purchase.invoices.update', $invoice) }}" method="POST" id="editDraftForm">
         @csrf

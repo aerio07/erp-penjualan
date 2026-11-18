@@ -102,7 +102,7 @@ class DebitNoteFlowTest extends TestCase
         $response = $this->actingAs($admin)->post(route('accounting.debit-notes.store'), $payload);
         $dn = DebitNote::first();
         $this->assertNotNull($dn);
-        $response->assertRedirect(route('accounting.debit-notes.show', $dn));
+        $response->assertRedirect(route('accounting.debit-notes.index'));
 
         // Assert Debit Note created as DRAFT
         $this->assertEquals('draft', $dn->status);

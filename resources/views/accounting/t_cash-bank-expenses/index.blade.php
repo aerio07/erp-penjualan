@@ -44,6 +44,13 @@
             <option value="BANK" {{ request('type') === 'BANK' ? 'selected' : '' }}>BANK</option>
             <option value="DP" {{ request('type') === 'DP' ? 'selected' : '' }}>DP</option>
         </select>
+
+        <select name="group" class="form-control filter-select">
+            <option value="">Semua Kategori</option>
+            @foreach($groups as $grpKey => $grpLabel)
+            <option value="{{ $grpKey }}" {{ request('group') === $grpKey ? 'selected' : '' }}>{{ $grpLabel }}</option>
+            @endforeach
+        </select>
     </x-list-filter-bar>
 
     <x-data-table :paginator="$expenses">
@@ -53,6 +60,7 @@
                 <x-sortable-header column="expense_number" title="No. Pengeluaran" />
                 <th>No. Bukti</th>
                 <th style="text-align:center;">Tipe</th>
+                <th>Kategori</th>
                 <x-sortable-header column="transaction_date" title="Tanggal" :isDefault="true" />
                 <th>Company</th>
                 <th>Akun</th>
@@ -76,6 +84,11 @@
                     {{ $expense->type }}
                 </span>
             </td>
+            <td>
+                <span class="badge badge-secondary" style="font-size:11px;">
+                    {{ $expense->group_label }}
+                </span>
+            </td>
             <td>{{ $expense->transaction_date ? $expense->transaction_date->format('d/m/Y') : '-' }}</td>
             <td>{{ $expense->company_name }}</td>
             <td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $expense->account->name ?? '-' }}">
@@ -90,20 +103,12 @@
                 </span>
             </td>
             <td class="col-actions text-center">
-                <div style="display:flex; gap:5px; justify-content:center;">
-                    <a href="{{ route('accounting.cash-bank-expenses.show', $expense) }}" class="btn btn-secondary btn-sm btn-icon" title="Detail"><i class="fa-solid fa-eye"></i></a>
-                    @if($expense->isDraft())
-                    <a href="{{ route('accounting.cash-bank-expenses.edit', $expense) }}" class="btn btn-warning btn-sm btn-icon" title="Edit"><i class="fa-solid fa-pen-to-square"></i></a>
-                    <form method="POST" action="{{ route('accounting.cash-bank-expenses.post', $expense) }}" style="display:inline;" onsubmit="return confirm('Posting {{ $expense->expense_number }}?')">
-                        @csrf @method('PATCH')
-                        <button type="submit" class="btn btn-success btn-sm btn-icon" title="Posting"><i class="fa-solid fa-check"></i></button>
-                    </form>
-                    <form method="POST" action="{{ route('accounting.cash-bank-expenses.destroy', $expense) }}" style="display:inline;" onsubmit="return confirm('Hapus {{ $expense->expense_number }}?')">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="btn btn-danger btn-sm btn-icon" title="Hapus"><i class="fa-solid fa-trash"></i></button>
-                    </form>
-                    @endif
-                </div>
+                <x-table-actions 
+                    :show-url="route('accounting.cash-bank-expenses.show', $expense)"
+                    :edit-url="$expense->isDraft() ? route('accounting.cash-bank-expenses.edit', $expense) : null"
+                    :delete-url="$expense->isDraft() ? route('accounting.cash-bank-expenses.destroy', $expense) : null"
+                    delete-confirm="Yakin ingin menghapus draft Cash Bank Expense {{ $expense->expense_number }}?"
+                />
             </td>
         </tr>
         @empty

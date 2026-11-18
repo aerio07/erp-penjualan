@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title', 'Detail Invoice - ' . $invoice->invoice_number)
-@section('page-title', 'Detail Invoice Pembelian')
+@section('title', 'Detail Faktur - ' . $invoice->invoice_number)
+@section('page-title', 'Detail Faktur Pembelian')
 
 @section('content')
 @php

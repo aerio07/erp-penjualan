@@ -1,11 +1,11 @@
 @extends('layouts.app')
-@section('title', 'Terbitkan Invoice Pembelian (1 LPB = 1 Invoice)')
-@section('page-title', 'Terbitkan Invoice Pembelian')
+@section('title', 'Terbitkan Faktur Pembelian (1 LPB = 1 Faktur)')
+@section('page-title', 'Terbitkan Faktur Pembelian')
 
 @section('content')
 <div class="animate-in" x-data="invForm()">
     <x-page-header 
-        title="Terbitkan Invoice Pembelian" 
+        title="Terbitkan Faktur Pembelian" 
         subtitle="Pilih Purchase Order lalu pilih 1 Laporan Penerimaan Barang (LPB) — seluruh qty diterima di LPB tersebut akan langsung ditagihkan penuh."
         :back-url="route('purchase.invoices.index')"
     />
@@ -185,7 +185,7 @@
 
         <x-form-actions 
             :cancel-url="route('purchase.invoices.index')" 
-            submit-label="Simpan sebagai Draft Invoice" 
+            submit-label="Simpan sebagai Draft Faktur" 
         />
     </form>
 </div>

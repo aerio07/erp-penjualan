@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="animate-in" x-data="cashBankEditForm({{ json_encode($cashBankReceipt->items->map(fn($i) => ['chart_of_account_id' => $i->chart_of_account_id, 'description' => $i->description, 'amount' => $i->amount, 'notes' => $i->notes])) }})">
-    <x-page-header title="Edit Receipt #{{ $cashBankReceipt->receipt_number }}" subtitle="Perbarui data penerimaan kas/bank" :back-url="route('accounting.cash-bank-receipts.show', $cashBankReceipt)" />
+    <x-page-header title="Edit Receipt #{{ $cashBankReceipt->receipt_number }}" subtitle="Perbarui data penerimaan kas/bank" :back-url="route('accounting.cash-bank-receipts.index')" />
 
     @if($errors->any())
     <div class="alert alert-danger" style="margin-bottom:20px;">
@@ -65,11 +65,11 @@
                             <input type="date" name="transaction_date" class="form-control" value="{{ old('transaction_date', $cashBankReceipt->transaction_date?->format('Y-m-d')) }}">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Group</label>
+                            <label class="form-label">Kategori / Group</label>
                             <select name="group" class="form-control">
-                                <option value="">Select Group</option>
-                                @foreach(['PENJUALAN','PEMBELIAN','OPERASIONAL','LAINNYA'] as $g)
-                                <option value="{{ $g }}" {{ old('group', $cashBankReceipt->group) === $g ? 'selected' : '' }}>{{ $g }}</option>
+                                <option value="">-- Pilih Kategori --</option>
+                                @foreach($groups as $grpKey => $grpLabel)
+                                <option value="{{ $grpKey }}" {{ old('group', $cashBankReceipt->group) === $grpKey ? 'selected' : '' }}>{{ $grpLabel }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -142,9 +142,15 @@
             </div>
         </div>
 
-        <div style="display:flex; justify-content:flex-end; gap:10px; margin-bottom:32px;">
-            <a href="{{ route('accounting.cash-bank-receipts.show', $cashBankReceipt) }}" class="btn btn-secondary">Cancel</a>
-            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; margin-bottom:32px;">
+            <a href="{{ route('accounting.cash-bank-receipts.index') }}" class="btn btn-secondary">
+                <i class="fa-solid fa-arrow-left"></i> Kembali
+            </a>
+            <div>
+                <button type="submit" class="btn btn-primary" style="padding: 9px 20px; font-weight: 600;">
+                    <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan
+                </button>
+            </div>
         </div>
     </form>
 </div>

@@ -120,9 +120,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('goods-receipts', GoodsReceiptController::class);
     });
 
-    Route::middleware('role:admin,finance')->prefix('purchase')->name('purchase.')->group(function () {
+    Route::middleware('role:admin,finance,purchasing')->prefix('purchase')->name('purchase.')->group(function () {
         Route::post('invoices/{invoice}/post', [PurchaseInvoiceController::class, 'post'])->name('invoices.post');
         Route::resource('invoices', PurchaseInvoiceController::class);
+    });
+
+    Route::middleware('role:admin,finance')->prefix('purchase')->name('purchase.')->group(function () {
         Route::post('payments/{payment}/post', [PurchasePaymentController::class, 'post'])->name('payments.post');
         Route::resource('payments', PurchasePaymentController::class);
     });

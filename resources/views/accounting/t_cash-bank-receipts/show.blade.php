@@ -4,6 +4,23 @@
 
 @section('content')
 <div class="animate-in">
+    {{-- Hidden Forms for Actions --}}
+    @if($cashBankReceipt->isDraft())
+    <form id="form-post-receipt" method="POST" action="{{ route('accounting.cash-bank-receipts.post', $cashBankReceipt) }}" style="display:none;">
+        @csrf
+        @method('PATCH')
+    </form>
+    <form id="form-delete-receipt" method="POST" action="{{ route('accounting.cash-bank-receipts.destroy', $cashBankReceipt) }}" style="display:none;">
+        @csrf
+        @method('DELETE')
+    </form>
+    @elseif($cashBankReceipt->isPosted())
+    <form id="form-cancel-receipt" method="POST" action="{{ route('accounting.cash-bank-receipts.cancel', $cashBankReceipt) }}" style="display:none;">
+        @csrf
+        @method('PATCH')
+    </form>
+    @endif
+
     <x-detail-header
         :title="$cashBankReceipt->receipt_number"
         :subtitle="'Cash Bank Receipt • ' . $cashBankReceipt->company_name"
@@ -12,22 +29,46 @@
     >
         <x-slot:actions>
             @if($cashBankReceipt->isDraft())
-            <a href="{{ route('accounting.cash-bank-receipts.edit', $cashBankReceipt) }}" class="btn btn-secondary">
-                <i class="fa-solid fa-pen-to-square"></i> Edit
-            </a>
-            <form method="POST" action="{{ route('accounting.cash-bank-receipts.post', $cashBankReceipt) }}" style="display:inline;" onsubmit="return confirm('Apakah Anda yakin ingin memposting Cash Bank Receipt {{ $cashBankReceipt->receipt_number }}?')">
-                @csrf @method('PATCH')
-                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Posting Sekarang</button>
-            </form>
-            <form method="POST" action="{{ route('accounting.cash-bank-receipts.destroy', $cashBankReceipt) }}" style="display:inline;" onsubmit="return confirm('Hapus dokumen draft ini?')">
-                @csrf @method('DELETE')
-                <button type="submit" class="btn btn-danger"><i class="fa-solid fa-trash"></i> Hapus</button>
-            </form>
+                <a href="{{ route('accounting.cash-bank-receipts.edit', $cashBankReceipt) }}" class="btn btn-warning">
+                    <i class="fa-solid fa-pen-to-square"></i> Edit
+                </a>
+
+                <button type="button" class="btn btn-primary"
+                    data-confirm-swal="form-post-receipt"
+                    data-swal-title="Posting Cash Bank Receipt"
+                    data-swal-html="Posting penerimaan kas/bank sebesar <strong>Rp {{ number_format($cashBankReceipt->amount, 0, ',', '.') }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi otomatis terbentuk di Buku Besar.</span>"
+                    data-swal-icon="question"
+                    data-swal-icon-color="#2563eb"
+                    data-swal-btn-text="Ya, Posting Sekarang"
+                    data-swal-btn-icon="fa-solid fa-check"
+                    data-swal-btn-class="btn btn-primary"
+                >
+                    <i class="fa-solid fa-paper-plane"></i> Posting Penerimaan
+                </button>
+
+                <button type="button" class="btn btn-danger"
+                    data-confirm-swal="form-delete-receipt"
+                    data-swal-title="Hapus Draft Penerimaan"
+                    data-swal-html="Yakin ingin menghapus draft penerimaan kas/bank <strong>{{ $cashBankReceipt->receipt_number }}</strong>?<br><span style='font-size:12.5px; color:#64748b;'>Data draft yang dihapus tidak dapat dikembalikan.</span>"
+                    data-swal-icon="warning"
+                    data-swal-btn-text="Ya, Hapus Draft"
+                    data-swal-btn-icon="fa-solid fa-trash"
+                    data-swal-btn-class="btn btn-danger"
+                >
+                    <i class="fa-solid fa-trash"></i> Hapus Draft
+                </button>
             @elseif($cashBankReceipt->isPosted())
-            <form method="POST" action="{{ route('accounting.cash-bank-receipts.cancel', $cashBankReceipt) }}" style="display:inline;" onsubmit="return confirm('Batalkan penerimaan kas ini? Jurnal yang terbentuk akan dihapus dari Buku Besar.')">
-                @csrf @method('PATCH')
-                <button type="submit" class="btn btn-danger"><i class="fa-solid fa-ban"></i> Batalkan Penerimaan</button>
-            </form>
+                <button type="button" class="btn btn-danger"
+                    data-confirm-swal="form-cancel-receipt"
+                    data-swal-title="Batalkan Penerimaan Kas/Bank"
+                    data-swal-html="Batalkan penerimaan kas/bank <strong>{{ $cashBankReceipt->receipt_number }}</strong>?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal yang terbentuk akan dihapus dari Buku Besar.</span>"
+                    data-swal-icon="warning"
+                    data-swal-btn-text="Ya, Batalkan"
+                    data-swal-btn-icon="fa-solid fa-ban"
+                    data-swal-btn-class="btn btn-danger"
+                >
+                    <i class="fa-solid fa-ban"></i> Batalkan Penerimaan
+                </button>
             @endif
         </x-slot:actions>
     </x-detail-header>
@@ -43,20 +84,6 @@
         <i class="fa-solid fa-triangle-exclamation" style="font-size:18px;"></i>
         <div>{{ session('error') }}</div>
     </div>
-    @endif
-
-    @if($cashBankReceipt->isDraft())
-    <x-draft-banner 
-        title="Penerimaan Masih Berstatus DRAFT"
-        message="Dokumen ini belum diposting. Periksa kembali rekening kas/bank, akun lawan, dan nominal sebelum memposting."
-        :action-url="route('accounting.cash-bank-receipts.post', $cashBankReceipt)"
-        action-method="PATCH"
-        action-label="Posting Sekarang"
-        confirm-text="Apakah Anda yakin ingin memposting Cash Bank Receipt {{ $cashBankReceipt->receipt_number }}?"
-        :edit-url="route('accounting.cash-bank-receipts.edit', $cashBankReceipt)"
-        :delete-url="route('accounting.cash-bank-receipts.destroy', $cashBankReceipt)"
-        delete-confirm="Hapus dokumen draft ini?"
-    />
     @endif
 
     <div class="grid grid-3" style="margin-bottom:20px;">
@@ -95,8 +122,8 @@
                             <div style="font-weight:600;">{{ $cashBankReceipt->transaction_date ? $cashBankReceipt->transaction_date->format('d/m/Y') : '-' }}</div>
                         </div>
                         <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Group</div>
-                            <div>{{ $cashBankReceipt->group ?? '-' }}</div>
+                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Kategori</div>
+                            <div style="font-weight:600;">{{ $cashBankReceipt->group_label }}</div>
                         </div>
                         <div>
                             <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Account</div>
