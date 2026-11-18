@@ -23,6 +23,11 @@
                 @csrf @method('DELETE')
                 <button type="submit" class="btn btn-danger"><i class="fa-solid fa-trash"></i> Hapus</button>
             </form>
+            @elseif($cashBankExpense->isPosted())
+            <form method="POST" action="{{ route('accounting.cash-bank-expenses.cancel', $cashBankExpense) }}" style="display:inline;" onsubmit="return confirm('Batalkan pengeluaran kas ini? Jurnal yang terbentuk akan dihapus dari Buku Besar.')">
+                @csrf @method('PATCH')
+                <button type="submit" class="btn btn-danger"><i class="fa-solid fa-ban"></i> Batalkan Pengeluaran</button>
+            </form>
             @endif
         </x-slot:actions>
     </x-detail-header>
@@ -114,9 +119,16 @@
                 </div>
                 @endif
                 @if($cashBankExpense->isPosted() && $cashBankExpense->poster)
-                <div style="margin-top:16px; padding:10px 14px; background:#ecfdf5; border-radius:8px; font-size:13px; color:#065f46; display:flex; align-items:center; gap:8px;">
-                    <i class="fa-solid fa-circle-check" style="color:#059669;"></i>
-                    <span>Diposting oleh <strong>{{ $cashBankExpense->poster->name }}</strong> pada {{ $cashBankExpense->posted_at?->format('d/m/Y H:i') }}</span>
+                <div style="margin-top:16px; padding:10px 14px; background:#ecfdf5; border-radius:8px; font-size:13px; color:#065f46; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <div>
+                        <i class="fa-solid fa-circle-check" style="color:#059669;"></i>
+                        <span>Diposting oleh <strong>{{ $cashBankExpense->poster->name }}</strong> pada {{ $cashBankExpense->posted_at?->format('d/m/Y H:i') }}</span>
+                    </div>
+                    @if($cashBankExpense->journal_entry_id)
+                    <a href="{{ route('accounting.journals.show', $cashBankExpense->journal_entry_id) }}" class="btn btn-sm btn-secondary" style="font-size:11.5px; text-decoration:none;">
+                        <i class="fa-solid fa-book-journal-whills"></i> Lihat Jurnal ({{ $cashBankExpense->journalEntry?->entry_number }})
+                    </a>
+                    @endif
                 </div>
                 @endif
             </div>

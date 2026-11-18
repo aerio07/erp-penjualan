@@ -12,7 +12,7 @@ class CashBankReceipt extends Model
         'company_name', 'receipt_number', 'voucher_number', 'type',
         'transaction_date', 'group', 'chart_of_account_id',
         'reference_number', 'notes', 'document_file', 'amount',
-        'status', 'created_by', 'posted_by', 'posted_at',
+        'status', 'journal_entry_id', 'created_by', 'posted_by', 'posted_at',
     ];
 
     protected $casts = [
@@ -24,6 +24,11 @@ class CashBankReceipt extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(ChartOfAccount::class, 'chart_of_account_id');
+    }
+
+    public function journalEntry(): BelongsTo
+    {
+        return $this->belongsTo(JournalEntry::class);
     }
 
     public function items(): HasMany
@@ -43,4 +48,25 @@ class CashBankReceipt extends Model
 
     public function isDraft(): bool { return $this->status === 'draft'; }
     public function isPosted(): bool { return $this->status === 'posted'; }
+    public function isCancelled(): bool { return $this->status === 'cancelled'; }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return match ($this->status) {
+            'draft'     => 'Draft',
+            'posted'    => 'Posted',
+            'cancelled' => 'Dibatalkan',
+            default     => ucfirst($this->status),
+        };
+    }
+
+    public function getStatusBadgeAttribute(): string
+    {
+        return match ($this->status) {
+            'draft'     => 'badge-secondary',
+            'posted'    => 'badge-done',
+            'cancelled' => 'badge-danger',
+            default     => 'badge-secondary',
+        };
+    }
 }

@@ -85,8 +85,8 @@
                 Rp {{ number_format($receipt->amount, 0, ',', '.') }}
             </td>
             <td style="text-align:center;">
-                <span class="badge badge-{{ $receipt->status === 'posted' ? 'done' : 'secondary' }}">
-                    {{ ucfirst($receipt->status) }}
+                <span class="badge {{ $receipt->status_badge }}">
+                    {{ $receipt->status_label }}
                 </span>
             </td>
             <td class="col-actions text-center">

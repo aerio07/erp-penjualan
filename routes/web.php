@@ -233,10 +233,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Cash Bank Receipt
         Route::resource('cash-bank-receipts', CashBankReceiptController::class);
         Route::patch('cash-bank-receipts/{cashBankReceipt}/post', [CashBankReceiptController::class, 'post'])->name('cash-bank-receipts.post');
+        Route::patch('cash-bank-receipts/{cashBankReceipt}/cancel', [CashBankReceiptController::class, 'cancel'])->name('cash-bank-receipts.cancel');
 
         // Cash Bank Expense
         Route::resource('cash-bank-expenses', CashBankExpenseController::class);
         Route::patch('cash-bank-expenses/{cashBankExpense}/post', [CashBankExpenseController::class, 'post'])->name('cash-bank-expenses.post');
+        Route::patch('cash-bank-expenses/{cashBankExpense}/cancel', [CashBankExpenseController::class, 'cancel'])->name('cash-bank-expenses.cancel');
 
         // Debet Note
         Route::get('debit-notes/invoices', [DebitNoteController::class, 'getInvoices'])->name('debit-notes.invoices');

@@ -6,8 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\CashBankExpense;
 use App\Models\CashBankExpenseItem;
 use App\Models\ChartOfAccount;
+use App\Models\JournalEntry;
+use App\Models\JournalLine;
+use App\Services\AccountingPeriodService;
+use App\Services\JournalService;
 use App\Traits\HasListFilters;
 use App\Traits\GeneratesDocumentNumber;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -37,8 +42,13 @@ class CashBankExpenseController extends Controller
 
     public function create(): View
     {
+        $cashBankAccounts = ChartOfAccount::cashAndBank()->where('is_active', true)->orderBy('code')->get();
+        if ($cashBankAccounts->isEmpty()) {
+            $cashBankAccounts = ChartOfAccount::where('is_active', true)->where('code', 'like', '1-1%')->orderBy('code')->get();
+        }
         $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
-        return view('accounting.cash-bank-expenses.create', compact('accounts'));
+
+        return view('accounting.cash-bank-expenses.create', compact('cashBankAccounts', 'accounts'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -50,10 +60,13 @@ class CashBankExpenseController extends Controller
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
             'notes'               => 'required|string',
             'document_file'       => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
-            'items'               => 'nullable|array',
+            'items'               => 'required|array|min:1',
             'items.*.chart_of_account_id' => 'required|exists:chart_of_accounts,id',
-            'items.*.amount'      => 'required|numeric|min:0',
+            'items.*.amount'      => 'required|numeric|min:0.01',
             'items.*.notes'       => 'required|string',
+        ], [
+            'items.required' => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
+            'items.min'      => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
         ]);
 
         return DB::transaction(function () use ($request) {
@@ -77,7 +90,7 @@ class CashBankExpenseController extends Controller
                 'document_file'       => $docFile,
                 'amount'              => $totalAmount,
                 'status'              => 'draft',
-                'created_by'          => Auth::id(),
+                'created_by'          => Auth::id() ?? 1,
             ]);
 
             foreach ($request->items ?? [] as $item) {
@@ -98,7 +111,7 @@ class CashBankExpenseController extends Controller
 
     public function show(CashBankExpense $cashBankExpense): View
     {
-        $cashBankExpense->load(['account', 'items.account', 'creator', 'poster']);
+        $cashBankExpense->load(['account', 'items.account', 'creator', 'poster', 'journalEntry.lines.chartOfAccount']);
         return view('accounting.cash-bank-expenses.show', compact('cashBankExpense'));
     }
 
@@ -106,8 +119,13 @@ class CashBankExpenseController extends Controller
     {
         abort_if($cashBankExpense->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat diedit.');
         $cashBankExpense->load(['items.account']);
+        $cashBankAccounts = ChartOfAccount::cashAndBank()->where('is_active', true)->orderBy('code')->get();
+        if ($cashBankAccounts->isEmpty()) {
+            $cashBankAccounts = ChartOfAccount::where('is_active', true)->where('code', 'like', '1-1%')->orderBy('code')->get();
+        }
         $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
-        return view('accounting.cash-bank-expenses.edit', compact('cashBankExpense', 'accounts'));
+
+        return view('accounting.cash-bank-expenses.edit', compact('cashBankExpense', 'cashBankAccounts', 'accounts'));
     }
 
     public function update(Request $request, CashBankExpense $cashBankExpense): RedirectResponse
@@ -121,10 +139,13 @@ class CashBankExpenseController extends Controller
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
             'notes'               => 'required|string',
             'document_file'       => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
-            'items'               => 'nullable|array',
+            'items'               => 'required|array|min:1',
             'items.*.chart_of_account_id' => 'required|exists:chart_of_accounts,id',
-            'items.*.amount'      => 'required|numeric|min:0',
+            'items.*.amount'      => 'required|numeric|min:0.01',
             'items.*.notes'       => 'required|string',
+        ], [
+            'items.required' => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
+            'items.min'      => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
         ]);
 
         return DB::transaction(function () use ($request, $cashBankExpense) {
@@ -181,11 +202,94 @@ class CashBankExpenseController extends Controller
     public function post(CashBankExpense $cashBankExpense): RedirectResponse
     {
         abort_if($cashBankExpense->isPosted(), 403, 'Dokumen sudah diposting.');
-        $cashBankExpense->update([
-            'status'    => 'posted',
-            'posted_by' => Auth::id(),
-            'posted_at' => now(),
-        ]);
-        return back()->with('success', "Cash Bank Expense {$cashBankExpense->expense_number} berhasil diposting.");
+
+        $cashBankExpense->loadMissing(['items', 'account']);
+
+        if ($cashBankExpense->items->isEmpty() || (float)$cashBankExpense->amount <= 0) {
+            return back()->with('error', 'Dokumen pengeluaran harus memiliki minimal 1 rincian item dengan nominal > 0.');
+        }
+
+        try {
+            app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cashBankExpense->transaction_date));
+        } catch (\Exception $e) {
+            if (str_contains($e->getMessage(), 'Terkunci')) {
+                return back()->with('error', $e->getMessage());
+            }
+        }
+
+        return DB::transaction(function () use ($cashBankExpense) {
+            $userId = Auth::id() ?? $cashBankExpense->created_by ?? 1;
+
+            $journalService = app(JournalService::class);
+            $entryNumber = $journalService->generateEntryNumber();
+
+            $journalEntry = JournalEntry::create([
+                'entry_number'   => $entryNumber,
+                'entry_date'     => $cashBankExpense->transaction_date,
+                'reference_type' => CashBankExpense::class,
+                'reference_id'   => $cashBankExpense->id,
+                'description'    => "Pengeluaran Kas/Bank #{$cashBankExpense->expense_number} - {$cashBankExpense->company_name}" . ($cashBankExpense->notes ? " ({$cashBankExpense->notes})" : ''),
+                'status'         => 'posted',
+                'created_by'     => $userId,
+                'posted_by'      => $userId,
+                'posted_at'      => now(),
+            ]);
+
+            // Debet: Akun-akun Beban / Tujuan dari rincian item
+            foreach ($cashBankExpense->items as $item) {
+                $lineAmt = (float) $item->amount;
+                if ($lineAmt <= 0) continue;
+
+                JournalLine::create([
+                    'journal_entry_id'    => $journalEntry->id,
+                    'chart_of_account_id' => $item->chart_of_account_id,
+                    'debit'               => $lineAmt,
+                    'credit'              => 0,
+                    'description'         => $item->notes ?: ($item->description ?: "Pengeluaran #{$cashBankExpense->expense_number}"),
+                ]);
+            }
+
+            // Kredit: Akun Kas/Bank induk (sumber dana keluar)
+            JournalLine::create([
+                'journal_entry_id'    => $journalEntry->id,
+                'chart_of_account_id' => $cashBankExpense->chart_of_account_id,
+                'debit'               => 0,
+                'credit'              => (float) $cashBankExpense->amount,
+                'description'         => "Pengeluaran Kas/Bank #{$cashBankExpense->expense_number} - {$cashBankExpense->company_name}",
+            ]);
+
+            $cashBankExpense->update([
+                'status'           => 'posted',
+                'journal_entry_id' => $journalEntry->id,
+                'posted_by'        => $userId,
+                'posted_at'        => now(),
+            ]);
+
+            return back()->with('success', "Cash Bank Expense {$cashBankExpense->expense_number} berhasil diposting dan dijurnal ke Buku Besar.");
+        });
+    }
+
+    public function cancel(CashBankExpense $cashBankExpense): RedirectResponse
+    {
+        if ($cashBankExpense->isCancelled()) {
+            return back()->with('info', 'Dokumen sudah berstatus dibatalkan.');
+        }
+
+        return DB::transaction(function () use ($cashBankExpense) {
+            if ($cashBankExpense->journal_entry_id) {
+                $je = JournalEntry::find($cashBankExpense->journal_entry_id);
+                if ($je) {
+                    $je->lines()->delete();
+                    $je->delete();
+                }
+            }
+
+            $cashBankExpense->update([
+                'status'           => 'cancelled',
+                'journal_entry_id' => null,
+            ]);
+
+            return back()->with('success', "Cash Bank Expense {$cashBankExpense->expense_number} berhasil dibatalkan dan jurnal dihapus dari Buku Besar.");
+        });
     }
 }

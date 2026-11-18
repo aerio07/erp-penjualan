@@ -22,6 +22,7 @@ return new class extends Migration
             $table->string('document_file')->nullable();
             $table->decimal('amount', 15, 2)->default(0);
             $table->string('status')->default('draft');
+            $table->foreignId('journal_entry_id')->nullable()->constrained('journal_entries')->onDelete('set null');
             $table->foreignId('created_by')->constrained('users')->onDelete('cascade');
             $table->foreignId('posted_by')->nullable()->constrained('users')->onDelete('set null');
             $table->timestamp('posted_at')->nullable();
@@ -52,6 +53,7 @@ return new class extends Migration
             $table->string('document_file')->nullable();
             $table->decimal('amount', 15, 2)->default(0);
             $table->string('status')->default('draft');
+            $table->foreignId('journal_entry_id')->nullable()->constrained('journal_entries')->onDelete('set null');
             $table->foreignId('created_by')->constrained('users')->onDelete('cascade');
             $table->foreignId('posted_by')->nullable()->constrained('users')->onDelete('set null');
             $table->timestamp('posted_at')->nullable();

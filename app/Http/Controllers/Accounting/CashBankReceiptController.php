@@ -6,8 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\CashBankReceipt;
 use App\Models\CashBankReceiptItem;
 use App\Models\ChartOfAccount;
+use App\Models\JournalEntry;
+use App\Models\JournalLine;
+use App\Services\AccountingPeriodService;
+use App\Services\JournalService;
 use App\Traits\HasListFilters;
 use App\Traits\GeneratesDocumentNumber;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -37,8 +42,13 @@ class CashBankReceiptController extends Controller
 
     public function create(): View
     {
+        $cashBankAccounts = ChartOfAccount::cashAndBank()->where('is_active', true)->orderBy('code')->get();
+        if ($cashBankAccounts->isEmpty()) {
+            $cashBankAccounts = ChartOfAccount::where('is_active', true)->where('code', 'like', '1-1%')->orderBy('code')->get();
+        }
         $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
-        return view('accounting.cash-bank-receipts.create', compact('accounts'));
+
+        return view('accounting.cash-bank-receipts.create', compact('cashBankAccounts', 'accounts'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -50,10 +60,13 @@ class CashBankReceiptController extends Controller
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
             'notes'               => 'required|string',
             'document_file'       => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
-            'items'               => 'nullable|array',
+            'items'               => 'required|array|min:1',
             'items.*.chart_of_account_id' => 'required|exists:chart_of_accounts,id',
-            'items.*.amount'      => 'required|numeric|min:0',
+            'items.*.amount'      => 'required|numeric|min:0.01',
             'items.*.notes'       => 'required|string',
+        ], [
+            'items.required' => 'Minimal harus menambahkan 1 rincian item penerimaan.',
+            'items.min'      => 'Minimal harus menambahkan 1 rincian item penerimaan.',
         ]);
 
         return DB::transaction(function () use ($request) {
@@ -77,7 +90,7 @@ class CashBankReceiptController extends Controller
                 'document_file'       => $docFile,
                 'amount'              => $totalAmount,
                 'status'              => 'draft',
-                'created_by'          => Auth::id(),
+                'created_by'          => Auth::id() ?? 1,
             ]);
 
             foreach ($request->items ?? [] as $item) {
@@ -98,7 +111,7 @@ class CashBankReceiptController extends Controller
 
     public function show(CashBankReceipt $cashBankReceipt): View
     {
-        $cashBankReceipt->load(['account', 'items.account', 'creator', 'poster']);
+        $cashBankReceipt->load(['account', 'items.account', 'creator', 'poster', 'journalEntry.lines.chartOfAccount']);
         return view('accounting.cash-bank-receipts.show', compact('cashBankReceipt'));
     }
 
@@ -106,8 +119,13 @@ class CashBankReceiptController extends Controller
     {
         abort_if($cashBankReceipt->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat diedit.');
         $cashBankReceipt->load(['items.account']);
+        $cashBankAccounts = ChartOfAccount::cashAndBank()->where('is_active', true)->orderBy('code')->get();
+        if ($cashBankAccounts->isEmpty()) {
+            $cashBankAccounts = ChartOfAccount::where('is_active', true)->where('code', 'like', '1-1%')->orderBy('code')->get();
+        }
         $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
-        return view('accounting.cash-bank-receipts.edit', compact('cashBankReceipt', 'accounts'));
+
+        return view('accounting.cash-bank-receipts.edit', compact('cashBankReceipt', 'cashBankAccounts', 'accounts'));
     }
 
     public function update(Request $request, CashBankReceipt $cashBankReceipt): RedirectResponse
@@ -121,10 +139,13 @@ class CashBankReceiptController extends Controller
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
             'notes'               => 'required|string',
             'document_file'       => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
-            'items'               => 'nullable|array',
+            'items'               => 'required|array|min:1',
             'items.*.chart_of_account_id' => 'required|exists:chart_of_accounts,id',
-            'items.*.amount'      => 'required|numeric|min:0',
+            'items.*.amount'      => 'required|numeric|min:0.01',
             'items.*.notes'       => 'required|string',
+        ], [
+            'items.required' => 'Minimal harus menambahkan 1 rincian item penerimaan.',
+            'items.min'      => 'Minimal harus menambahkan 1 rincian item penerimaan.',
         ]);
 
         return DB::transaction(function () use ($request, $cashBankReceipt) {
@@ -181,11 +202,94 @@ class CashBankReceiptController extends Controller
     public function post(CashBankReceipt $cashBankReceipt): RedirectResponse
     {
         abort_if($cashBankReceipt->isPosted(), 403, 'Dokumen sudah diposting.');
-        $cashBankReceipt->update([
-            'status'    => 'posted',
-            'posted_by' => Auth::id(),
-            'posted_at' => now(),
-        ]);
-        return back()->with('success', "Cash Bank Receipt {$cashBankReceipt->receipt_number} berhasil diposting.");
+
+        $cashBankReceipt->loadMissing(['items', 'account']);
+
+        if ($cashBankReceipt->items->isEmpty() || (float)$cashBankReceipt->amount <= 0) {
+            return back()->with('error', 'Dokumen penerimaan harus memiliki minimal 1 rincian item dengan nominal > 0.');
+        }
+
+        try {
+            app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cashBankReceipt->transaction_date));
+        } catch (\Exception $e) {
+            if (str_contains($e->getMessage(), 'Terkunci')) {
+                return back()->with('error', $e->getMessage());
+            }
+        }
+
+        return DB::transaction(function () use ($cashBankReceipt) {
+            $userId = Auth::id() ?? $cashBankReceipt->created_by ?? 1;
+
+            $journalService = app(JournalService::class);
+            $entryNumber = $journalService->generateEntryNumber();
+
+            $journalEntry = JournalEntry::create([
+                'entry_number'   => $entryNumber,
+                'entry_date'     => $cashBankReceipt->transaction_date,
+                'reference_type' => CashBankReceipt::class,
+                'reference_id'   => $cashBankReceipt->id,
+                'description'    => "Penerimaan Kas/Bank #{$cashBankReceipt->receipt_number} - {$cashBankReceipt->company_name}" . ($cashBankReceipt->notes ? " ({$cashBankReceipt->notes})" : ''),
+                'status'         => 'posted',
+                'created_by'     => $userId,
+                'posted_by'      => $userId,
+                'posted_at'      => now(),
+            ]);
+
+            // Debet: Akun Kas/Bank induk di header (saldo kas bertambah)
+            JournalLine::create([
+                'journal_entry_id'    => $journalEntry->id,
+                'chart_of_account_id' => $cashBankReceipt->chart_of_account_id,
+                'debit'               => (float) $cashBankReceipt->amount,
+                'credit'              => 0,
+                'description'         => "Penerimaan Kas/Bank #{$cashBankReceipt->receipt_number} - {$cashBankReceipt->company_name}",
+            ]);
+
+            // Kredit: Akun-akun Pendapatan / Sumber dana dari rincian item
+            foreach ($cashBankReceipt->items as $item) {
+                $lineAmt = (float) $item->amount;
+                if ($lineAmt <= 0) continue;
+
+                JournalLine::create([
+                    'journal_entry_id'    => $journalEntry->id,
+                    'chart_of_account_id' => $item->chart_of_account_id,
+                    'debit'               => 0,
+                    'credit'              => $lineAmt,
+                    'description'         => $item->notes ?: ($item->description ?: "Penerimaan #{$cashBankReceipt->receipt_number}"),
+                ]);
+            }
+
+            $cashBankReceipt->update([
+                'status'           => 'posted',
+                'journal_entry_id' => $journalEntry->id,
+                'posted_by'        => $userId,
+                'posted_at'        => now(),
+            ]);
+
+            return back()->with('success', "Cash Bank Receipt {$cashBankReceipt->receipt_number} berhasil diposting dan dijurnal ke Buku Besar.");
+        });
+    }
+
+    public function cancel(CashBankReceipt $cashBankReceipt): RedirectResponse
+    {
+        if ($cashBankReceipt->isCancelled()) {
+            return back()->with('info', 'Dokumen sudah berstatus dibatalkan.');
+        }
+
+        return DB::transaction(function () use ($cashBankReceipt) {
+            if ($cashBankReceipt->journal_entry_id) {
+                $je = JournalEntry::find($cashBankReceipt->journal_entry_id);
+                if ($je) {
+                    $je->lines()->delete();
+                    $je->delete();
+                }
+            }
+
+            $cashBankReceipt->update([
+                'status'           => 'cancelled',
+                'journal_entry_id' => null,
+            ]);
+
+            return back()->with('success', "Cash Bank Receipt {$cashBankReceipt->receipt_number} berhasil dibatalkan dan jurnal dihapus dari Buku Besar.");
+        });
     }
 }

@@ -83,6 +83,13 @@ class CashBankReceiptFlowTest extends TestCase
             'created_by'          => $user->id,
         ]);
 
+        $receipt->items()->create([
+            'chart_of_account_id' => $account->id,
+            'description'         => 'Pendapatan Lain-lain',
+            'amount'              => 1000000,
+            'notes'               => 'Test item',
+        ]);
+
         // Detail view menampilkan tombol posting dan banner draft
         $response = $this->actingAs($user)->get(route('accounting.cash-bank-receipts.show', $receipt));
         $response->assertStatus(200);
@@ -97,6 +104,13 @@ class CashBankReceiptFlowTest extends TestCase
         $this->assertEquals('posted', $receipt->status);
         $this->assertNotNull($receipt->posted_at);
         $this->assertEquals($user->id, $receipt->posted_by);
+        $this->assertNotNull($receipt->journal_entry_id);
+        $this->assertDatabaseHas('journal_entries', [
+            'id'             => $receipt->journal_entry_id,
+            'reference_type' => CashBankReceipt::class,
+            'reference_id'   => $receipt->id,
+            'status'         => 'posted',
+        ]);
 
         // Setelah diposting, tidak dapat diedit
         $editResponse = $this->actingAs($user)->get(route('accounting.cash-bank-receipts.edit', $receipt));

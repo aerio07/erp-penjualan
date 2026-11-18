@@ -83,6 +83,13 @@ class CashBankExpenseFlowTest extends TestCase
             'created_by'          => $user->id,
         ]);
 
+        $expense->items()->create([
+            'chart_of_account_id' => $account->id,
+            'description'         => 'Biaya Operasional',
+            'amount'              => 1500000,
+            'notes'               => 'Test item',
+        ]);
+
         // Detail view menampilkan tombol posting dan banner draft
         $response = $this->actingAs($user)->get(route('accounting.cash-bank-expenses.show', $expense));
         $response->assertStatus(200);
@@ -97,6 +104,13 @@ class CashBankExpenseFlowTest extends TestCase
         $this->assertEquals('posted', $expense->status);
         $this->assertNotNull($expense->posted_at);
         $this->assertEquals($user->id, $expense->posted_by);
+        $this->assertNotNull($expense->journal_entry_id);
+        $this->assertDatabaseHas('journal_entries', [
+            'id'             => $expense->journal_entry_id,
+            'reference_type' => CashBankExpense::class,
+            'reference_id'   => $expense->id,
+            'status'         => 'posted',
+        ]);
 
         // Setelah diposting, tidak dapat diedit
         $editResponse = $this->actingAs($user)->get(route('accounting.cash-bank-expenses.edit', $expense));

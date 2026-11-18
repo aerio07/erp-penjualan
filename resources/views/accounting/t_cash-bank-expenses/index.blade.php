@@ -85,8 +85,8 @@
                 Rp {{ number_format($expense->amount, 0, ',', '.') }}
             </td>
             <td style="text-align:center;">
-                <span class="badge badge-{{ $expense->status === 'posted' ? 'done' : 'secondary' }}">
-                    {{ ucfirst($expense->status) }}
+                <span class="badge {{ $expense->status_badge }}">
+                    {{ $expense->status_label }}
                 </span>
             </td>
             <td class="col-actions text-center">

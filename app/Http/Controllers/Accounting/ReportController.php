@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Accounting;
 
 use App\Http\Controllers\Controller;
+use App\Models\CashBankExpense;
+use App\Models\CashBankReceipt;
 use App\Models\ChartOfAccount;
 use App\Models\CreditNote;
 use App\Models\Customer;
@@ -168,6 +170,8 @@ class ReportController extends Controller
                 return 'Penerimaan Pembayaran Piutang Customer';
             } elseif ($ref === \App\Models\StockDisposition::class) {
                 return 'Hasil Penjualan Barang Reject';
+            } elseif ($ref === CashBankReceipt::class) {
+                return 'Penerimaan Kas & Bank Operasional';
             }
             return 'Penerimaan Kas Lain-lain / Jurnal Manual';
         })->map(fn($group) => $group->sum('debit'));
@@ -177,6 +181,8 @@ class ReportController extends Controller
             $ref = $line->journalEntry->reference_type;
             if ($ref === \App\Models\PurchasePayment::class) {
                 return 'Pembayaran Hutang Supplier';
+            } elseif ($ref === CashBankExpense::class) {
+                return 'Pengeluaran Kas & Bank Operasional';
             }
             return 'Pengeluaran Kas Lain-lain / Jurnal Manual';
         })->map(fn($group) => $group->sum('credit'));

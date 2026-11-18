@@ -77,10 +77,10 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Account <span style="color:var(--danger);">*</span></label>
+                            <label class="form-label">Akun Kas / Bank (Sumber Dana) <span style="color:var(--danger);">*</span></label>
                             <select name="chart_of_account_id" class="form-control" required>
-                                <option value="">Select Akun</option>
-                                @foreach($accounts as $acc)
+                                <option value="">-- Pilih Akun Kas / Bank --</option>
+                                @foreach($cashBankAccounts as $acc)
                                 <option value="{{ $acc->id }}" {{ old('chart_of_account_id') == $acc->id ? 'selected' : '' }}>
                                     [{{ $acc->code }}] {{ $acc->name }}
                                 </option>
