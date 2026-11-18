@@ -36,13 +36,14 @@ class DebitNoteController extends Controller
         // Search (support both 'q' from x-list-filter-bar and 'search')
         $search = $request->get('q', $request->get('search'));
         if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('dn_number', 'like', "%{$search}%")
-                  ->orWhere('draft_number', 'like', "%{$search}%")
-                  ->orWhere('notes', 'like', "%{$search}%")
-                  ->orWhereHas('supplier', fn($sq) => $sq->where('name', 'like', "%{$search}%"))
-                  ->orWhereHas('customer', fn($cq) => $cq->where('name', 'like', "%{$search}%"))
-                  ->orWhereHas('invoices', fn($iq) => $iq->where('invoice_number', 'like', "%{$search}%"));
+            $likeOperator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $likeOperator) {
+                $q->where('dn_number', $likeOperator, "%{$search}%")
+                  ->orWhere('draft_number', $likeOperator, "%{$search}%")
+                  ->orWhere('notes', $likeOperator, "%{$search}%")
+                  ->orWhereHas('supplier', fn($sq) => $sq->where('name', $likeOperator, "%{$search}%"))
+                  ->orWhereHas('customer', fn($cq) => $cq->where('name', $likeOperator, "%{$search}%"))
+                  ->orWhereHas('invoices', fn($iq) => $iq->where('invoice_number', $likeOperator, "%{$search}%"));
             });
         }
 

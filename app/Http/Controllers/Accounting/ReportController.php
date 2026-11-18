@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Accounting;
 
 use App\Http\Controllers\Controller;
 use App\Models\ChartOfAccount;
+use App\Models\CreditNote;
+use App\Models\Customer;
+use App\Models\DebitNote;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
-use App\Models\Customer;
 use App\Models\ProductCategory;
 use App\Models\PurchaseInvoice;
 use App\Models\PurchasePayment;
@@ -804,8 +806,52 @@ class ReportController extends Controller
             })
             ->filter(fn($r) => $r->debit > 0);
 
+        // 4. Debet Note Pembelian yang memotong hutang (posted)
+        $debitNotes = DebitNote::with('invoices')
+            ->where('supplier_id', $supplier->id)
+            ->where('dn_type', 'AP')
+            ->where('status', 'posted')
+            ->get()
+            ->map(function ($dn) {
+                return (object) [
+                    'date'             => $dn->dn_date ? $dn->dn_date->toDateString() : $dn->created_at->toDateString(),
+                    'created_at'       => $dn->created_at,
+                    'type'             => 'debit_note',
+                    'type_badge'       => 'warning',
+                    'type_label'       => 'Debet Note',
+                    'document_number'  => $dn->dn_number,
+                    'reference_info'   => $dn->invoice_numbers_summary ?: '-',
+                    'description'      => 'Debet Note Hutang ' . ($dn->notes ? "({$dn->notes})" : ''),
+                    'debit'            => (float) $dn->total_amount, // Hutang berkurang
+                    'credit'           => 0,
+                    'link'             => route('accounting.debit-notes.show', $dn),
+                ];
+            });
+
+        // 5. Kredit Note Pembelian yang memotong hutang (posted)
+        $creditNotes = CreditNote::with('invoices')
+            ->where('supplier_id', $supplier->id)
+            ->where('cn_type', 'AP')
+            ->where('status', 'posted')
+            ->get()
+            ->map(function ($cn) {
+                return (object) [
+                    'date'             => $cn->cn_date ? $cn->cn_date->toDateString() : $cn->created_at->toDateString(),
+                    'created_at'       => $cn->created_at,
+                    'type'             => 'credit_note',
+                    'type_badge'       => 'info',
+                    'type_label'       => 'Kredit Note',
+                    'document_number'  => $cn->cn_number,
+                    'reference_info'   => $cn->invoice_numbers_summary ?: '-',
+                    'description'      => 'Kredit Note Hutang ' . ($cn->notes ? "({$cn->notes})" : ''),
+                    'debit'            => (float) $cn->total_amount, // Hutang berkurang
+                    'credit'           => 0,
+                    'link'             => route('accounting.credit-notes.show', $cn),
+                ];
+            });
+
         // Gabungkan seluruh transaksi urut kronologis
-        $allTransactions = $invoices->concat($payments)->concat($returns)
+        $allTransactions = $invoices->concat($payments)->concat($returns)->concat($debitNotes)->concat($creditNotes)
             ->sortBy(function ($t) {
                 return $t->date . ' ' . $t->created_at;
             })
@@ -927,8 +973,52 @@ class ReportController extends Controller
             })
             ->filter(fn($r) => $r->credit > 0);
 
+        // 4. Kredit Note Penjualan yang memotong piutang (posted)
+        $creditNotes = CreditNote::with('invoices')
+            ->where('customer_id', $customer->id)
+            ->where('cn_type', 'AR')
+            ->where('status', 'posted')
+            ->get()
+            ->map(function ($cn) {
+                return (object) [
+                    'date'             => $cn->cn_date ? $cn->cn_date->toDateString() : $cn->created_at->toDateString(),
+                    'created_at'       => $cn->created_at,
+                    'type'             => 'credit_note',
+                    'type_badge'       => 'info',
+                    'type_label'       => 'Kredit Note',
+                    'document_number'  => $cn->cn_number,
+                    'reference_info'   => $cn->invoice_numbers_summary ?: '-',
+                    'description'      => 'Kredit Note Piutang ' . ($cn->notes ? "({$cn->notes})" : ''),
+                    'debit'            => 0,
+                    'credit'           => (float) $cn->total_amount, // Piutang berkurang
+                    'link'             => route('accounting.credit-notes.show', $cn),
+                ];
+            });
+
+        // 5. Debet Note Penjualan yang memotong piutang (posted)
+        $debitNotes = DebitNote::with('invoices')
+            ->where('customer_id', $customer->id)
+            ->where('dn_type', 'AR')
+            ->where('status', 'posted')
+            ->get()
+            ->map(function ($dn) {
+                return (object) [
+                    'date'             => $dn->dn_date ? $dn->dn_date->toDateString() : $dn->created_at->toDateString(),
+                    'created_at'       => $dn->created_at,
+                    'type'             => 'debit_note',
+                    'type_badge'       => 'warning',
+                    'type_label'       => 'Debet Note',
+                    'document_number'  => $dn->dn_number,
+                    'reference_info'   => $dn->invoice_numbers_summary ?: '-',
+                    'description'      => 'Debet Note Piutang ' . ($dn->notes ? "({$dn->notes})" : ''),
+                    'debit'            => 0,
+                    'credit'           => (float) $dn->total_amount, // Piutang berkurang
+                    'link'             => route('accounting.debit-notes.show', $dn),
+                ];
+            });
+
         // Gabungkan seluruh transaksi urut kronologis
-        $allTransactions = $invoices->concat($payments)->concat($returns)
+        $allTransactions = $invoices->concat($payments)->concat($returns)->concat($creditNotes)->concat($debitNotes)
             ->sortBy(function ($t) {
                 return $t->date . ' ' . $t->created_at;
             })
@@ -980,13 +1070,14 @@ class ReportController extends Controller
             : true;
 
         $query = Supplier::with(['purchaseInvoices' => function ($q) {
-            $q->whereNotIn('purchase_invoices.status', ['paid', 'draft'])->with('payments');
+            $q->whereNotIn('purchase_invoices.status', ['paid', 'draft'])->with(['payments', 'items', 'debitNoteInvoices.debitNote', 'creditNoteInvoices.creditNote']);
         }]);
 
         if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%");
+            $likeOperator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $likeOperator) {
+                $q->where('name', $likeOperator, "%{$search}%")
+                  ->orWhere('code', $likeOperator, "%{$search}%");
             });
         }
 
@@ -1037,13 +1128,14 @@ class ReportController extends Controller
             : true;
 
         $query = Customer::with(['salesInvoices' => function ($q) {
-            $q->whereNotIn('sales_invoices.status', ['paid', 'draft'])->with('payments');
+            $q->whereNotIn('sales_invoices.status', ['paid', 'draft'])->with(['payments', 'items', 'debitNoteInvoices.debitNote', 'creditNoteInvoices.creditNote']);
         }]);
 
         if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%");
+            $likeOperator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $likeOperator) {
+                $q->where('name', $likeOperator, "%{$search}%")
+                  ->orWhere('code', $likeOperator, "%{$search}%");
             });
         }
 

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PurchaseInvoice extends Model
 {
-    protected $appends = ['total_paid', 'total_reversed_amount', 'effective_total_amount', 'total_debit_note_amount', 'outstanding_amount'];
+    protected $appends = ['total_paid', 'total_reversed_amount', 'effective_total_amount', 'total_debit_note_amount', 'total_credit_note_amount', 'outstanding_amount'];
 
     protected $fillable = [
         'invoice_number', 'purchase_order_id', 'goods_receipt_id',
@@ -54,6 +54,11 @@ class PurchaseInvoice extends Model
         return $this->hasMany(DebitNoteInvoice::class);
     }
 
+    public function creditNoteInvoices(): HasMany
+    {
+        return $this->hasMany(CreditNoteInvoice::class);
+    }
+
     public function getTotalPaidAttribute(): float
     {
         if ($this->relationLoaded('payments')) {
@@ -74,6 +79,19 @@ class PurchaseInvoice extends Model
         return (float) $this->debitNoteInvoices()
             ->whereHas('debitNote', fn($q) => $q->where('status', 'posted'))
             ->sum('dn_amount');
+    }
+
+    public function getTotalCreditNoteAmountAttribute(): float
+    {
+        if ($this->relationLoaded('creditNoteInvoices')) {
+            return (float) $this->creditNoteInvoices
+                ->filter(fn($cni) => $cni->creditNote && $cni->creditNote->status === 'posted')
+                ->sum('cn_amount');
+        }
+
+        return (float) $this->creditNoteInvoices()
+            ->whereHas('creditNote', fn($q) => $q->where('status', 'posted'))
+            ->sum('cn_amount');
     }
 
     public function getTotalReversedAmountAttribute(): float
@@ -99,7 +117,7 @@ class PurchaseInvoice extends Model
 
     public function getOutstandingAmountAttribute(): float
     {
-        return max(0, round($this->effective_total_amount - $this->total_paid - $this->total_debit_note_amount, 2));
+        return max(0, round($this->effective_total_amount - $this->total_paid - $this->total_debit_note_amount - $this->total_credit_note_amount, 2));
     }
 
     public function calculateMaxReturnQty(GoodsReceiptItem $grnItem, string $sourceType = 'accepted'): int
