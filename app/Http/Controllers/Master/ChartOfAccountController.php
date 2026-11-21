@@ -4,32 +4,26 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Models\ChartOfAccount;
+use App\Traits\HasListFilters;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ChartOfAccountController extends Controller
 {
+    use HasListFilters;
+
     public function index(Request $request): View
     {
         $query = ChartOfAccount::query();
 
-        $search = trim($request->input('search') ?: $request->input('q', ''));
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('code', 'like', "%{$search}%")
-                  ->orWhere('name', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
-            });
+        if (!$request->filled('q') && $request->filled('search')) {
+            $request->merge(['q' => $request->search]);
         }
 
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
-        }
-
-        if ($request->filled('is_active')) {
-            $query->where('is_active', $request->is_active === '1');
-        }
+        $query = $this->applySearch($query, $request, ['code', 'name', 'description', 'parent.name', 'parent.code']);
+        $query = $this->applyFilter($query, $request, 'type');
+        $query = $this->applyFilter($query, $request, 'is_active');
 
         $allAccounts = $query->with(['parent', 'children'])->orderBy('code')->get();
         $accounts = $allAccounts->groupBy('type');
@@ -45,6 +39,17 @@ class ChartOfAccountController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // Jika user memilih akun induk dan hanya mengisi kode akun unik (tanpa kode induk di depan)
+        if ($request->filled('parent_id') && $request->filled('code')) {
+            $parent = ChartOfAccount::find($request->parent_id);
+            if ($parent) {
+                $rawCode = strtoupper(trim($request->code));
+                if (!str_starts_with($rawCode, $parent->code) && !preg_match('/^\d+-/', $rawCode)) {
+                    $request->merge(['code' => $parent->code . '-' . ltrim($rawCode, '-.')]);
+                }
+            }
+        }
+
         $existingAcc = $request->filled('code')
             ? ChartOfAccount::where('code', trim($request->code))->first()
             : null;
@@ -106,6 +111,17 @@ class ChartOfAccountController extends Controller
 
     public function update(Request $request, ChartOfAccount $chartOfAccount): RedirectResponse
     {
+        // Jika user memilih akun induk dan hanya mengisi kode akun unik (tanpa kode induk di depan)
+        if ($request->filled('parent_id') && $request->filled('code')) {
+            $parent = ChartOfAccount::find($request->parent_id);
+            if ($parent) {
+                $rawCode = strtoupper(trim($request->code));
+                if (!str_starts_with($rawCode, $parent->code) && !preg_match('/^\d+-/', $rawCode)) {
+                    $request->merge(['code' => $parent->code . '-' . ltrim($rawCode, '-.')]);
+                }
+            }
+        }
+
         $existingAcc = $request->filled('code')
             ? ChartOfAccount::where('code', trim($request->code))->where('id', '!=', $chartOfAccount->id)->first()
             : null;

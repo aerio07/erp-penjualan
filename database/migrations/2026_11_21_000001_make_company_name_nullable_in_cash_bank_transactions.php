@@ -12,10 +12,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Ubah column company_name agar nullable di PostgreSQL
-        DB::statement('ALTER TABLE cash_bank_expenses ALTER COLUMN company_name DROP NOT NULL;');
-        if (Schema::hasTable('cash_bank_receipts')) {
-            DB::statement('ALTER TABLE cash_bank_receipts ALTER COLUMN company_name DROP NOT NULL;');
+        if (DB::getDriverName() === 'pgsql') {
+            // Ubah column company_name agar nullable di PostgreSQL
+            DB::statement('ALTER TABLE cash_bank_expenses ALTER COLUMN company_name DROP NOT NULL;');
+            if (Schema::hasTable('cash_bank_receipts')) {
+                DB::statement('ALTER TABLE cash_bank_receipts ALTER COLUMN company_name DROP NOT NULL;');
+            }
         }
     }
 
@@ -24,11 +26,13 @@ return new class extends Migration
      */
     public function down(): void
     {
-        DB::statement("UPDATE cash_bank_expenses SET company_name = '' WHERE company_name IS NULL;");
-        DB::statement('ALTER TABLE cash_bank_expenses ALTER COLUMN company_name SET NOT NULL;');
-        if (Schema::hasTable('cash_bank_receipts')) {
-            DB::statement("UPDATE cash_bank_receipts SET company_name = '' WHERE company_name IS NULL;");
-            DB::statement('ALTER TABLE cash_bank_receipts ALTER COLUMN company_name SET NOT NULL;');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("UPDATE cash_bank_expenses SET company_name = '' WHERE company_name IS NULL;");
+            DB::statement('ALTER TABLE cash_bank_expenses ALTER COLUMN company_name SET NOT NULL;');
+            if (Schema::hasTable('cash_bank_receipts')) {
+                DB::statement("UPDATE cash_bank_receipts SET company_name = '' WHERE company_name IS NULL;");
+                DB::statement('ALTER TABLE cash_bank_receipts ALTER COLUMN company_name SET NOT NULL;');
+            }
         }
     }
 };

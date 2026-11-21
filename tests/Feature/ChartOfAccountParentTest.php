@@ -59,6 +59,66 @@ class ChartOfAccountParentTest extends TestCase
         $this->assertTrue($parent->children->contains($child));
     }
 
+    public function test_can_create_child_account_with_sub_code_only(): void
+    {
+        $parent = ChartOfAccount::create([
+            'code'           => '1-1100',
+            'name'           => 'Kas & Bank',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'parent_id'      => null,
+            'is_active'      => true,
+        ]);
+
+        // User hanya menginput kode sub-akun "01" (tanpa mengetik 1-1100)
+        $response = $this->actingAs($this->finance)->post(route('master.chart-of-accounts.store'), [
+            'code'           => '01',
+            'name'           => 'Kas Kecil',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'parent_id'      => $parent->id,
+            'is_active'      => 1,
+        ]);
+
+        $response->assertRedirect(route('master.chart-of-accounts.index'));
+
+        $child = ChartOfAccount::where('code', '1-1100-01')->first();
+        $this->assertNotNull($child);
+        $this->assertEquals($parent->id, $child->parent_id);
+        $this->assertEquals('Kas Kecil', $child->name);
+    }
+
+    public function test_can_search_chart_of_accounts_by_name(): void
+    {
+        ChartOfAccount::create([
+            'code'           => '1-1110',
+            'name'           => 'Bank BCA Operasional',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        ChartOfAccount::create([
+            'code'           => '1-1200',
+            'name'           => 'Piutang Usaha Lokal',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        // Pencarian dengan huruf kecil "bca"
+        $response1 = $this->actingAs($this->finance)->get(route('master.chart-of-accounts.index', ['q' => 'bca']));
+        $response1->assertOk();
+        $response1->assertSee('Bank BCA Operasional');
+        $response1->assertDontSee('Piutang Usaha Lokal');
+
+        // Pencarian dengan huruf kecil "piutang"
+        $response2 = $this->actingAs($this->finance)->get(route('master.chart-of-accounts.index', ['q' => 'piutang']));
+        $response2->assertOk();
+        $response2->assertSee('Piutang Usaha Lokal');
+        $response2->assertDontSee('Bank BCA Operasional');
+    }
+
     public function test_can_update_account_parent(): void
     {
         $parent1 = ChartOfAccount::create([

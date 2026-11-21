@@ -2,17 +2,40 @@
 @section('title', isset($chartOfAccount) ? 'Edit Akun CoA' : 'Tambah Akun CoA')
 @section('page-title', isset($chartOfAccount) ? 'Edit Akun CoA' : 'Tambah Akun CoA')
 
+@php
+    $selectedParentId = old('parent_id', $chartOfAccount->parent_id ?? '');
+    $selectedParent = isset($parentAccounts) && $selectedParentId ? $parentAccounts->firstWhere('id', $selectedParentId) : null;
+    $initialParentName = $selectedParent ? $selectedParent->name : (isset($chartOfAccount) && $chartOfAccount->parent ? $chartOfAccount->parent->name : '');
+    $initialParentCode = $selectedParent ? $selectedParent->code : (isset($chartOfAccount) && $chartOfAccount->parent ? $chartOfAccount->parent->code : '');
+@endphp
+
 @section('content')
 <div class="animate-in" x-data="{
     code: '{{ old('code', $chartOfAccount->code ?? '') }}',
+    subCode: '',
     name: '{{ old('name', $chartOfAccount->name ?? '') }}',
     type: '{{ old('type', $chartOfAccount->type ?? 'asset') }}',
     normalBalance: '{{ old('normal_balance', $chartOfAccount->normal_balance ?? 'debit') }}',
-    parentId: '{{ old('parent_id', $chartOfAccount->parent_id ?? '') }}',
-    parentName: '{{ isset($chartOfAccount) && $chartOfAccount->parent ? $chartOfAccount->parent->name : '' }}',
-    parentCode: '{{ isset($chartOfAccount) && $chartOfAccount->parent ? $chartOfAccount->parent->code : '' }}',
+    parentId: '{{ $selectedParentId }}',
+    parentName: '{{ $initialParentName }}',
+    parentCode: '{{ $initialParentCode }}',
     description: '{{ old('description', $chartOfAccount->description ?? '') }}',
     isActive: {{ old('is_active', $chartOfAccount->is_active ?? true) ? 'true' : 'false' }},
+
+    init() {
+        if (this.parentCode && this.code) {
+            if (this.code.startsWith(this.parentCode + '-')) {
+                this.subCode = this.code.substring((this.parentCode + '-').length);
+            } else if (this.code.startsWith(this.parentCode)) {
+                this.subCode = this.code.substring(this.parentCode.length).replace(/^[-\.]/, '');
+            } else {
+                this.subCode = this.code;
+            }
+        } else {
+            this.subCode = this.code;
+        }
+        this.updateFullCode();
+    },
 
     onParentChange(e) {
         const sel = e.target;
@@ -24,7 +47,26 @@
         const pBal = opt.getAttribute('data-balance');
         if (pType) { this.type = pType; }
         if (pBal) { this.normalBalance = pBal; }
+        this.updateFullCode();
     },
+
+    updateFullCode() {
+        const raw = (this.subCode || '').trim().toUpperCase();
+        if (this.parentCode) {
+            if (raw.startsWith(this.parentCode + '-')) {
+                this.code = raw;
+            } else if (raw.startsWith(this.parentCode)) {
+                const rest = raw.substring(this.parentCode.length).replace(/^[-\.]/, '');
+                this.code = rest ? this.parentCode + '-' + rest : this.parentCode;
+            } else {
+                const cleanSub = raw.replace(/^[-\.]/, '');
+                this.code = cleanSub ? this.parentCode + '-' + cleanSub : '';
+            }
+        } else {
+            this.code = raw;
+        }
+    },
+
     onTypeChange(newType) {
         this.type = newType;
         if (newType === 'asset' || newType === 'expense') {
@@ -62,7 +104,7 @@
                                 @if(isset($parentAccounts))
                                 @foreach($parentAccounts as $p)
                                 <option value="{{ $p->id }}" data-name="{{ $p->name }}" data-code="{{ $p->code }}" data-type="{{ $p->type }}" data-balance="{{ $p->normal_balance }}"
-                                    {{ old('parent_id', $chartOfAccount->parent_id ?? '') == $p->id ? 'selected' : '' }}>
+                                    {{ $selectedParentId == $p->id ? 'selected' : '' }}>
                                     [{{ $p->code }}] {{ $p->name }} ({{ ucfirst($p->type) }})
                                 </option>
                                 @endforeach
@@ -74,11 +116,28 @@
 
                         <div class="form-group">
                             <label class="form-label">Kode Akun <span style="color:var(--danger);">*</span></label>
-                            <input type="text" name="code" x-model="code" value="{{ old('code', $chartOfAccount->code ?? '') }}"
-                                class="form-control {{ $errors->has('code') ? 'is-invalid' : '' }}"
-                                required placeholder="Contoh: 1-1100, 1-1110, 5-2100" style="font-family:monospace; font-weight:700; text-transform:uppercase;">
+                            <input type="hidden" name="code" :value="code">
+                            <div style="display:flex; align-items:stretch;">
+                                <template x-if="parentCode">
+                                    <span style="display:inline-flex; align-items:center; padding:0 12px; background:#f1f5f9; color:var(--primary); font-family:monospace; font-weight:700; font-size:13px; border:1px solid #cbd5e1; border-right:none; border-radius:6px 0 0 6px; user-select:none; white-space:nowrap;"
+                                          x-text="parentCode + ' -'">
+                                    </span>
+                                </template>
+                                <input type="text" x-model="subCode" @input="updateFullCode()"
+                                    :style="parentCode ? 'border-top-left-radius:0; border-bottom-left-radius:0;' : ''"
+                                    class="form-control {{ $errors->has('code') ? 'is-invalid' : '' }}"
+                                    required :placeholder="parentCode ? 'Contoh: 01, 10, 001' : 'Contoh: 1-1100, 1-1110, 5-2100'"
+                                    style="font-family:monospace; font-weight:700; text-transform:uppercase;">
+                            </div>
                             @if(!$errors->has('code'))
-                            <span class="form-text" style="font-size:11px; color:var(--text-secondary); margin-top:3px; display:block;">Format standar: <code>1-xxxx</code> (Aset), <code>2-xxxx</code> (Kewajiban), dst.</span>
+                            <span class="form-text" style="font-size:11px; color:var(--text-secondary); margin-top:3px; display:block;">
+                                <template x-if="parentCode">
+                                    <span>Kode akun induk (<strong x-text="parentCode"></strong>) otomatis terpasang sebagai awalan. Cukup masukkan kode akun langsung. Kode lengkap: <code x-text="code || '(Belum diisi)'"></code></span>
+                                </template>
+                                <template x-if="!parentCode">
+                                    <span>Format standar: <code>1-xxxx</code> (Aset), <code>2-xxxx</code> (Kewajiban), dst.</span>
+                                </template>
+                            </span>
                             @endif
                             @error('code')
                             <div class="invalid-feedback" style="display:flex; align-items:flex-start; gap:6px; color:#b91c1c; font-size:12px; margin-top:6px; background:#fef2f2; padding:8px 10px; border-radius:6px; border:1px solid #fecaca;">
@@ -208,7 +267,7 @@
                     <ul style="font-size:12px; color:#0c4a6e; margin:0; padding-left:18px; line-height:1.6;">
                         <li><strong>Aset & Beban</strong> bertambah di posisi <strong>Debit</strong>.</li>
                         <li><strong>Kewajiban, Modal & Pendapatan</strong> bertambah di posisi <strong>Kredit</strong>.</li>
-                        <li>Memilih <strong>Akun Induk</strong> otomatis menyesuaikan Tipe & Normal Balance akun.</li>
+                        <li>Memilih <strong>Akun Induk</strong> otomatis menyesuaikan Tipe, Normal Balance, dan awalan Kode Akun.</li>
                     </ul>
                 </div>
             </div>
