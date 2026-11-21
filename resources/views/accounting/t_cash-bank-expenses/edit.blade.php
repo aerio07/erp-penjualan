@@ -22,17 +22,23 @@
             <div class="card-header"><h3>Informasi Pengeluaran</h3></div>
             <div class="card-body">
                 <div class="form-row form-row-2" style="gap:20px;">
+                    {{-- Kiri --}}
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div class="form-group">
-                            <label class="form-label">Company <span style="color:var(--danger);">*</span></label>
-                            <input type="text" name="company_name" class="form-control" value="{{ old('company_name', $cashBankExpense->company_name) }}" placeholder="Company" required>
+                            <label class="form-label">Type <span style="color:var(--danger);">*</span></label>
+                            <select name="type" class="form-control" x-model="type" @change="onTypeChange()" required>
+                                <option value="KAS">KAS</option>
+                                <option value="BANK">BANK</option>
+                            </select>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Upload Document (Opsional)</label>
-                            <input type="file" name="document_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
-                            @if($cashBankExpense->document_file)
-                            <div style="font-size:12px; margin-top:4px;"><a href="{{ Storage::url($cashBankExpense->document_file) }}" target="_blank" style="color:var(--primary);">Lihat file saat ini</a></div>
-                            @endif
+                            <label class="form-label">Akun Kas / Bank (Sumber Dana) <span style="color:var(--danger);">*</span></label>
+                            <select name="chart_of_account_id" class="form-control" x-model="chartOfAccountId" required>
+                                <option value="">-- Pilih Akun Kas / Bank --</option>
+                                <template x-for="acc in availableAccounts" :key="acc.id">
+                                    <option :value="acc.id" :selected="acc.id == chartOfAccountId" x-text="'[' + acc.code + '] ' + acc.name"></option>
+                                </template>
+                            </select>
                         </div>
                         <div class="form-group">
                             <label class="form-label">No. Expense</label>
@@ -43,18 +49,12 @@
                             <input type="text" name="voucher_number" class="form-control" value="{{ old('voucher_number', $cashBankExpense->voucher_number) }}">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Type <span style="color:var(--danger);">*</span></label>
-                            <select name="type" class="form-control" required>
-                                @foreach(['KAS','BANK','DP'] as $t)
-                                <option value="{{ $t }}" {{ old('type', $cashBankExpense->type) === $t ? 'selected' : '' }}>{{ $t }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="form-group">
                             <label class="form-label">Notes <span style="color:var(--danger);">*</span></label>
                             <textarea name="notes" class="form-control" rows="3" required>{{ old('notes', $cashBankExpense->notes) }}</textarea>
                         </div>
                     </div>
+
+                    {{-- Kanan --}}
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div class="form-group">
                             <label class="form-label">Status</label>
@@ -74,19 +74,15 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Akun Kas / Bank (Sumber Dana) <span style="color:var(--danger);">*</span></label>
-                            <select name="chart_of_account_id" class="form-control" required>
-                                <option value="">-- Pilih Akun Kas / Bank --</option>
-                                @foreach($cashBankAccounts as $acc)
-                                <option value="{{ $acc->id }}" {{ old('chart_of_account_id', $cashBankExpense->chart_of_account_id) == $acc->id ? 'selected' : '' }}>
-                                    [{{ $acc->code }}] {{ $acc->name }}
-                                </option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="form-group">
                             <label class="form-label">No. Reference</label>
                             <input type="text" name="reference_number" class="form-control" value="{{ old('reference_number', $cashBankExpense->reference_number) }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Upload Document (Opsional)</label>
+                            <input type="file" name="document_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+                            @if($cashBankExpense->document_file)
+                            <div style="font-size:12px; margin-top:4px;"><a href="{{ Storage::url($cashBankExpense->document_file) }}" target="_blank" style="color:var(--primary);">Lihat file saat ini</a></div>
+                            @endif
                         </div>
                         <div class="form-group">
                             <label class="form-label">Amount</label>
@@ -158,9 +154,24 @@
 <script>
 function cashBankEditForm(existingItems) {
     return {
+        type: '{{ old('type', $cashBankExpense->type) }}',
+        chartOfAccountId: '{{ old('chart_of_account_id', $cashBankExpense->chart_of_account_id) }}',
+        kasAccounts: @json($kasAccounts),
+        bankAccounts: @json($bankAccounts),
         items: existingItems.map((i, idx) => ({ ...i, uid: idx })),
         totalAmount: existingItems.reduce((s, i) => s + parseFloat(i.amount || 0), 0),
         uid: existingItems.length,
+        get availableAccounts() {
+            if (this.type === 'KAS') return this.kasAccounts;
+            if (this.type === 'BANK') return this.bankAccounts;
+            return [];
+        },
+        onTypeChange() {
+            const validIds = this.availableAccounts.map(a => a.id.toString());
+            if (!validIds.includes(this.chartOfAccountId ? this.chartOfAccountId.toString() : '')) {
+                this.chartOfAccountId = this.availableAccounts.length > 0 ? this.availableAccounts[0].id : '';
+            }
+        },
         addItem() { this.items.push({ uid: this.uid++, chart_of_account_id: '', description: '', amount: 0, notes: '' }); },
         removeItem(idx) { this.items.splice(idx, 1); this.calcTotal(); },
         calcTotal() { this.totalAmount = this.items.reduce((s, i) => s + (parseFloat(i.amount) || 0), 0); },

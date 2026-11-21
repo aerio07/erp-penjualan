@@ -27,7 +27,7 @@
 
     <x-list-filter-bar 
         :action="route('accounting.cash-bank-expenses.index')" 
-        placeholder="Cari No. Pengeluaran, No. Bukti, Company, Catatan..." 
+        placeholder="Cari No. Pengeluaran, No. Bukti, Catatan..." 
         :showDateFilter="true" 
         dateFromParam="date_from" 
         dateToParam="date_to"
@@ -42,7 +42,6 @@
             <option value="">Semua Tipe</option>
             <option value="KAS" {{ request('type') === 'KAS' ? 'selected' : '' }}>KAS</option>
             <option value="BANK" {{ request('type') === 'BANK' ? 'selected' : '' }}>BANK</option>
-            <option value="DP" {{ request('type') === 'DP' ? 'selected' : '' }}>DP</option>
         </select>
 
         <select name="group" class="form-control filter-select">
@@ -62,7 +61,6 @@
                 <th style="text-align:center;">Tipe</th>
                 <th>Kategori</th>
                 <x-sortable-header column="transaction_date" title="Tanggal" :isDefault="true" />
-                <th>Company</th>
                 <th>Akun</th>
                 <x-sortable-header column="amount" title="Jumlah" align="right" />
                 <x-sortable-header column="status" title="Status" align="center" />
@@ -80,7 +78,7 @@
             </td>
             <td style="font-family:monospace; font-size:13px;">{{ $expense->voucher_number ?? '-' }}</td>
             <td style="text-align:center;">
-                <span class="badge badge-{{ $expense->type === 'KAS' ? 'confirmed' : ($expense->type === 'BANK' ? 'primary' : 'warning') }}">
+                <span class="badge badge-{{ $expense->type === 'KAS' ? 'confirmed' : 'primary' }}">
                     {{ $expense->type }}
                 </span>
             </td>
@@ -90,7 +88,6 @@
                 </span>
             </td>
             <td>{{ $expense->transaction_date ? $expense->transaction_date->format('d/m/Y') : '-' }}</td>
-            <td>{{ $expense->company_name }}</td>
             <td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $expense->account->name ?? '-' }}">
                 {{ $expense->account->name ?? '-' }}
             </td>

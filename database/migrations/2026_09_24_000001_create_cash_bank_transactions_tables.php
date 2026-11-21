@@ -41,7 +41,7 @@ return new class extends Migration
 
         Schema::create('cash_bank_expenses', function (Blueprint $table) {
             $table->id();
-            $table->string('company_name');
+            $table->string('company_name')->nullable();
             $table->string('expense_number')->unique();
             $table->string('voucher_number')->nullable();
             $table->string('type')->default('KAS');

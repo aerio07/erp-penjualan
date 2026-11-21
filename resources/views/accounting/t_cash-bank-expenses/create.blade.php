@@ -25,13 +25,24 @@
                     {{-- Kiri --}}
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div class="form-group">
-                            <label class="form-label">Company <span style="color:var(--danger);">*</span></label>
-                            <input type="text" name="company_name" class="form-control" value="{{ old('company_name') }}" placeholder="Company" required>
+                            <label class="form-label">Type <span style="color:var(--danger);">*</span></label>
+                            <select name="type" class="form-control" x-model="type" @change="onTypeChange()" required>
+                                <option value="">-- Pilih Tipe --</option>
+                                <option value="KAS">KAS</option>
+                                <option value="BANK">BANK</option>
+                            </select>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Upload Document</label>
-                            <input type="file" name="document_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
-                            <div style="font-size:11px; color:var(--text-secondary); margin-top:3px;">PDF, JPG, PNG maks 5MB</div>
+                            <label class="form-label">Akun Kas / Bank (Sumber Dana) <span style="color:var(--danger);">*</span></label>
+                            <select name="chart_of_account_id" class="form-control" x-model="chartOfAccountId" required>
+                                <option value="">-- Pilih Akun Kas / Bank --</option>
+                                <template x-for="acc in availableAccounts" :key="acc.id">
+                                    <option :value="acc.id" :selected="acc.id == chartOfAccountId" x-text="'[' + acc.code + '] ' + acc.name"></option>
+                                </template>
+                            </select>
+                            <small x-show="!type" style="color:var(--text-secondary); font-size:11px; display:block; margin-top:3px;">
+                                Pilih Tipe (KAS / BANK) terlebih dahulu.
+                            </small>
                         </div>
                         <div class="form-group">
                             <label class="form-label">No. Expense</label>
@@ -40,15 +51,6 @@
                         <div class="form-group">
                             <label class="form-label">No. Kas/Bank/Giro <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(by System)</span></label>
                             <input type="text" name="voucher_number" class="form-control" value="{{ old('voucher_number') }}" placeholder="Otomatis terisi saat disimpan" style="background:#f8fafc;">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Type <span style="color:var(--danger);">*</span></label>
-                            <select name="type" class="form-control" required>
-                                <option value="">Select Tipe</option>
-                                <option value="KAS" {{ old('type') === 'KAS' ? 'selected' : '' }}>KAS</option>
-                                <option value="BANK" {{ old('type') === 'BANK' ? 'selected' : '' }}>BANK</option>
-                                <option value="DP" {{ old('type') === 'DP' ? 'selected' : '' }}>DP</option>
-                            </select>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Notes <span style="color:var(--danger);">*</span></label>
@@ -76,19 +78,13 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Akun Kas / Bank (Sumber Dana) <span style="color:var(--danger);">*</span></label>
-                            <select name="chart_of_account_id" class="form-control" required>
-                                <option value="">-- Pilih Akun Kas / Bank --</option>
-                                @foreach($cashBankAccounts as $acc)
-                                <option value="{{ $acc->id }}" {{ old('chart_of_account_id') == $acc->id ? 'selected' : '' }}>
-                                    [{{ $acc->code }}] {{ $acc->name }}
-                                </option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="form-group">
                             <label class="form-label">No. Reference</label>
                             <input type="text" name="reference_number" class="form-control" value="{{ old('reference_number') }}" placeholder="Enter No. Reference">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Upload Document</label>
+                            <input type="file" name="document_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+                            <div style="font-size:11px; color:var(--text-secondary); margin-top:3px;">PDF, JPG, PNG maks 5MB</div>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Amount</label>
@@ -180,9 +176,35 @@
 <script>
 function cashBankForm() {
     return {
-        items: [],
+        type: '{{ old('type', 'KAS') }}',
+        chartOfAccountId: '{{ old('chart_of_account_id', '') }}',
+        kasAccounts: @json($kasAccounts),
+        bankAccounts: @json($bankAccounts),
+        items: (@json(old('items', []))).map((it, idx) => ({
+            uid: idx + 1,
+            chart_of_account_id: it.chart_of_account_id || '',
+            description: it.description || '',
+            amount: it.amount || 0,
+            notes: it.notes || ''
+        })),
         totalAmount: 0,
-        uid: 0,
+        uid: 1,
+        get availableAccounts() {
+            if (this.type === 'KAS') return this.kasAccounts;
+            if (this.type === 'BANK') return this.bankAccounts;
+            return [];
+        },
+        onTypeChange() {
+            const validIds = this.availableAccounts.map(a => a.id.toString());
+            if (!validIds.includes(this.chartOfAccountId ? this.chartOfAccountId.toString() : '')) {
+                this.chartOfAccountId = this.availableAccounts.length > 0 ? this.availableAccounts[0].id : '';
+            }
+        },
+        init() {
+            this.uid = this.items.length + 1;
+            this.calcTotal();
+            this.onTypeChange();
+        },
         addItem() {
             this.items.push({ uid: this.uid++, chart_of_account_id: '', description: '', amount: 0, notes: '' });
         },

@@ -28,7 +28,7 @@ class CashBankExpenseController extends Controller
     {
         $query = CashBankExpense::with(['account', 'creator']);
 
-        $query = $this->applySearch($query, $request, ['expense_number', 'voucher_number', 'company_name', 'notes']);
+        $query = $this->applySearch($query, $request, ['expense_number', 'voucher_number', 'notes']);
         $query = $this->applyFilter($query, $request, 'status');
         $query = $this->applyFilter($query, $request, 'type');
         $query = $this->applyFilter($query, $request, 'group');
@@ -42,23 +42,70 @@ class CashBankExpenseController extends Controller
         return view('accounting.cash-bank-expenses.index', compact('expenses', 'groups'));
     }
 
+    protected function getKasAccounts()
+    {
+        // Cari akun induk KAS (nama 'Kas' atau kode '1-1100')
+        $kasParent = ChartOfAccount::where('is_active', true)
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(name) = ?', ['kas'])
+                  ->orWhere('code', '1-1100');
+            })->first();
+
+        if ($kasParent && $kasParent->children()->where('is_active', true)->exists()) {
+            return $kasParent->children()->where('is_active', true)->orderBy('code')->get();
+        }
+
+        return ChartOfAccount::where('is_active', true)
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(name) LIKE ?', ['%kas%'])
+                  ->orWhere('code', 'like', '1-110%');
+            })
+            ->whereRaw('LOWER(name) NOT LIKE ?', ['%bank%'])
+            ->orderBy('code')
+            ->get();
+    }
+
+    protected function getBankAccounts()
+    {
+        // Cari akun induk BANK (nama 'Bank' atau kode '1-1150' atau '1-1100')
+        $bankParent = ChartOfAccount::where('is_active', true)
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(name) = ?', ['bank'])
+                  ->orWhere('code', '1-1150');
+            })->first();
+
+        if ($bankParent && $bankParent->children()->where('is_active', true)->exists()) {
+            return $bankParent->children()->where('is_active', true)->orderBy('code')->get();
+        }
+
+        return ChartOfAccount::where('is_active', true)
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(name) LIKE ?', ['%bank%'])
+                  ->orWhere('code', 'like', '1-111%')
+                  ->orWhere('code', 'like', '1-112%');
+            })
+            ->orderBy('code')
+            ->get();
+    }
+
     public function create(): View
     {
-        $cashBankAccounts = ChartOfAccount::cashAndBank()->where('is_active', true)->orderBy('code')->get();
-        if ($cashBankAccounts->isEmpty()) {
-            $cashBankAccounts = ChartOfAccount::where('is_active', true)->where('code', 'like', '1-1%')->orderBy('code')->get();
+        $kasAccounts = $this->getKasAccounts();
+        $bankAccounts = $this->getBankAccounts();
+        $accounts = ChartOfAccount::where('type', 'expense')->where('is_active', true)->orderBy('code')->get();
+        if ($accounts->isEmpty()) {
+            $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
         }
-        $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
         $groups = CashBankExpense::GROUPS;
 
-        return view('accounting.cash-bank-expenses.create', compact('cashBankAccounts', 'accounts', 'groups'));
+        return view('accounting.cash-bank-expenses.create', compact('kasAccounts', 'bankAccounts', 'accounts', 'groups'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         $request->validate([
-            'company_name'        => 'required|string|max:255',
-            'type'                => 'required|in:KAS,BANK,DP',
+            'company_name'        => 'nullable|string|max:255',
+            'type'                => 'required|in:KAS,BANK',
             'group'               => 'nullable|string|in:' . implode(',', array_keys(CashBankExpense::GROUPS)),
             'transaction_date'    => 'required|date',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
@@ -82,7 +129,7 @@ class CashBankExpenseController extends Controller
             $totalAmount = collect($request->items ?? [])->sum(fn($i) => (float)($i['amount'] ?? 0));
 
             $expense = CashBankExpense::create([
-                'company_name'        => $request->company_name,
+                'company_name'        => $request->company_name ?? '',
                 'expense_number'      => $this->generateDocumentNumber(CashBankExpense::class, 'expense_number', 'CBK'),
                 'voucher_number'      => $request->voucher_number,
                 'type'                => $request->type,
@@ -123,14 +170,15 @@ class CashBankExpenseController extends Controller
     {
         abort_if($cashBankExpense->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat diedit.');
         $cashBankExpense->load(['items.account']);
-        $cashBankAccounts = ChartOfAccount::cashAndBank()->where('is_active', true)->orderBy('code')->get();
-        if ($cashBankAccounts->isEmpty()) {
-            $cashBankAccounts = ChartOfAccount::where('is_active', true)->where('code', 'like', '1-1%')->orderBy('code')->get();
+        $kasAccounts = $this->getKasAccounts();
+        $bankAccounts = $this->getBankAccounts();
+        $accounts = ChartOfAccount::where('type', 'expense')->where('is_active', true)->orderBy('code')->get();
+        if ($accounts->isEmpty()) {
+            $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
         }
-        $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
         $groups = CashBankExpense::GROUPS;
 
-        return view('accounting.cash-bank-expenses.edit', compact('cashBankExpense', 'cashBankAccounts', 'accounts', 'groups'));
+        return view('accounting.cash-bank-expenses.edit', compact('cashBankExpense', 'kasAccounts', 'bankAccounts', 'accounts', 'groups'));
     }
 
     public function update(Request $request, CashBankExpense $cashBankExpense): RedirectResponse
@@ -138,8 +186,8 @@ class CashBankExpenseController extends Controller
         abort_if($cashBankExpense->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat diubah.');
 
         $request->validate([
-            'company_name'        => 'required|string|max:255',
-            'type'                => 'required|in:KAS,BANK,DP',
+            'company_name'        => 'nullable|string|max:255',
+            'type'                => 'required|in:KAS,BANK',
             'group'               => 'nullable|string|in:' . implode(',', array_keys(CashBankExpense::GROUPS)),
             'transaction_date'    => 'required|date',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
@@ -164,7 +212,7 @@ class CashBankExpenseController extends Controller
             $totalAmount = collect($request->items ?? [])->sum(fn($i) => (float)($i['amount'] ?? 0));
 
             $cashBankExpense->update([
-                'company_name'        => $request->company_name,
+                'company_name'        => $request->company_name ?? ($cashBankExpense->company_name ?? ''),
                 'voucher_number'      => $request->voucher_number,
                 'type'                => $request->type,
                 'transaction_date'    => $request->transaction_date,
@@ -234,7 +282,7 @@ class CashBankExpenseController extends Controller
                 'entry_date'     => $cashBankExpense->transaction_date,
                 'reference_type' => CashBankExpense::class,
                 'reference_id'   => $cashBankExpense->id,
-                'description'    => "Pengeluaran Kas/Bank #{$cashBankExpense->expense_number} - {$cashBankExpense->company_name}" . ($cashBankExpense->notes ? " ({$cashBankExpense->notes})" : ''),
+                'description'    => "Pengeluaran Kas/Bank #{$cashBankExpense->expense_number}" . ($cashBankExpense->company_name ? " - {$cashBankExpense->company_name}" : '') . ($cashBankExpense->notes ? " ({$cashBankExpense->notes})" : ''),
                 'status'         => 'posted',
                 'created_by'     => $userId,
                 'posted_by'      => $userId,
@@ -261,7 +309,7 @@ class CashBankExpenseController extends Controller
                 'chart_of_account_id' => $cashBankExpense->chart_of_account_id,
                 'debit'               => 0,
                 'credit'              => (float) $cashBankExpense->amount,
-                'description'         => "Pengeluaran Kas/Bank #{$cashBankExpense->expense_number} - {$cashBankExpense->company_name}",
+                'description'         => "Pengeluaran Kas/Bank #{$cashBankExpense->expense_number}" . ($cashBankExpense->company_name ? " - {$cashBankExpense->company_name}" : ''),
             ]);
 
             $cashBankExpense->update([
@@ -271,7 +319,7 @@ class CashBankExpenseController extends Controller
                 'posted_at'        => now(),
             ]);
 
-            return back()->with('success', "Cash Bank Expense {$cashBankExpense->expense_number} berhasil diposting dan dijurnal ke Buku Besar.");
+            return redirect()->route('accounting.cash-bank-expenses.index')->with('success', "Cash Bank Expense {$cashBankExpense->expense_number} berhasil diposting dan dijurnal ke Buku Besar.");
         });
     }
 

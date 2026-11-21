@@ -12,9 +12,13 @@ class ChartOfAccountSeeder extends Seeder
         $accounts = [
             // === ASET (1-xxxx) ===
             // Aset Lancar
-            ['code' => '1-1100', 'name' => 'Kas & Bank',             'type' => 'asset',     'parent_code' => null],
-            ['code' => '1-1110', 'name' => 'Bank BCA',               'type' => 'asset',     'parent_code' => '1-1100'],
-            ['code' => '1-1120', 'name' => 'Bank Mandiri',           'type' => 'asset',     'parent_code' => '1-1100'],
+            ['code' => '1-1000', 'name' => 'Kas & Bank',             'type' => 'asset',     'parent_code' => null],
+            ['code' => '1-1100', 'name' => 'Kas',                    'type' => 'asset',     'parent_code' => '1-1000'],
+            ['code' => '1-1101', 'name' => 'Kas Kecil (Petty Cash)',  'type' => 'asset',     'parent_code' => '1-1100'],
+            ['code' => '1-1102', 'name' => 'Kas Operasional / Kasir', 'type' => 'asset',     'parent_code' => '1-1100'],
+            ['code' => '1-1150', 'name' => 'Bank',                   'type' => 'asset',     'parent_code' => '1-1000'],
+            ['code' => '1-1110', 'name' => 'Bank BCA',               'type' => 'asset',     'parent_code' => '1-1150'],
+            ['code' => '1-1120', 'name' => 'Bank Mandiri',           'type' => 'asset',     'parent_code' => '1-1150'],
             ['code' => '1-1200', 'name' => 'Piutang Usaha',          'type' => 'asset',     'parent_code' => null],
             ['code' => '1-1210', 'name' => 'Piutang Lain-lain',      'type' => 'asset',     'parent_code' => '1-1200'],
             ['code' => '1-1300', 'name' => 'Uang Muka Pembelian',    'type' => 'asset',     'parent_code' => null],

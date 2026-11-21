@@ -10,10 +10,6 @@
         @csrf
         @method('PATCH')
     </form>
-    <form id="form-delete-expense" method="POST" action="{{ route('accounting.cash-bank-expenses.destroy', $cashBankExpense) }}" style="display:none;">
-        @csrf
-        @method('DELETE')
-    </form>
     @elseif($cashBankExpense->isPosted())
     <form id="form-cancel-expense" method="POST" action="{{ route('accounting.cash-bank-expenses.cancel', $cashBankExpense) }}" style="display:none;">
         @csrf
@@ -23,16 +19,12 @@
 
     <x-detail-header
         :title="$cashBankExpense->expense_number"
-        :subtitle="'Cash Bank Expense • ' . $cashBankExpense->company_name"
+        :subtitle="'Cash Bank Expense • ' . $cashBankExpense->type . ($cashBankExpense->voucher_number ? ' • ' . $cashBankExpense->voucher_number : '')"
         :status="$cashBankExpense->status"
         :back-url="route('accounting.cash-bank-expenses.index')"
     >
         <x-slot:actions>
             @if($cashBankExpense->isDraft())
-                <a href="{{ route('accounting.cash-bank-expenses.edit', $cashBankExpense) }}" class="btn btn-warning">
-                    <i class="fa-solid fa-pen-to-square"></i> Edit
-                </a>
-
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-expense"
                     data-swal-title="Posting Cash Bank Expense"
@@ -44,18 +36,6 @@
                     data-swal-btn-class="btn btn-primary"
                 >
                     <i class="fa-solid fa-paper-plane"></i> Posting Pengeluaran
-                </button>
-
-                <button type="button" class="btn btn-danger"
-                    data-confirm-swal="form-delete-expense"
-                    data-swal-title="Hapus Draft Pengeluaran"
-                    data-swal-html="Yakin ingin menghapus draft pengeluaran kas/bank <strong>{{ $cashBankExpense->expense_number }}</strong>?<br><span style='font-size:12.5px; color:#64748b;'>Data draft yang dihapus tidak dapat dikembalikan.</span>"
-                    data-swal-icon="warning"
-                    data-swal-btn-text="Ya, Hapus Draft"
-                    data-swal-btn-icon="fa-solid fa-trash"
-                    data-swal-btn-class="btn btn-danger"
-                >
-                    <i class="fa-solid fa-trash"></i> Hapus Draft
                 </button>
             @elseif($cashBankExpense->isPosted())
                 <button type="button" class="btn btn-danger"
@@ -96,10 +76,6 @@
                 <div class="form-row form-row-2" style="gap:20px;">
                     <div style="display:flex; flex-direction:column; gap:12px;">
                         <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Company</div>
-                            <div style="font-weight:600;">{{ $cashBankExpense->company_name }}</div>
-                        </div>
-                        <div>
                             <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Expense</div>
                             <div style="font-weight:700; font-family:monospace; color:var(--primary);">{{ $cashBankExpense->expense_number }}</div>
                         </div>
@@ -109,7 +85,7 @@
                         </div>
                         <div>
                             <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Type</div>
-                            <span class="badge badge-{{ $cashBankExpense->type === 'KAS' ? 'confirmed' : ($cashBankExpense->type === 'BANK' ? 'primary' : 'warning') }}">{{ $cashBankExpense->type }}</span>
+                            <span class="badge badge-{{ $cashBankExpense->type === 'KAS' ? 'confirmed' : 'primary' }}">{{ $cashBankExpense->type }}</span>
                         </div>
                         <div>
                             <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Notes</div>
