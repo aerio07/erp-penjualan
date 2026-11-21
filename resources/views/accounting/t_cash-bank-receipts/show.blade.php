@@ -10,10 +10,6 @@
         @csrf
         @method('PATCH')
     </form>
-    <form id="form-delete-receipt" method="POST" action="{{ route('accounting.cash-bank-receipts.destroy', $cashBankReceipt) }}" style="display:none;">
-        @csrf
-        @method('DELETE')
-    </form>
     @elseif($cashBankReceipt->isPosted())
     <form id="form-cancel-receipt" method="POST" action="{{ route('accounting.cash-bank-receipts.cancel', $cashBankReceipt) }}" style="display:none;">
         @csrf
@@ -23,16 +19,12 @@
 
     <x-detail-header
         :title="$cashBankReceipt->receipt_number"
-        :subtitle="'Cash Bank Receipt • ' . $cashBankReceipt->company_name"
+        :subtitle="'Cash Bank Receipt • ' . $cashBankReceipt->type . ($cashBankReceipt->voucher_number ? ' • ' . $cashBankReceipt->voucher_number : '')"
         :status="$cashBankReceipt->status"
         :back-url="route('accounting.cash-bank-receipts.index')"
     >
         <x-slot:actions>
             @if($cashBankReceipt->isDraft())
-                <a href="{{ route('accounting.cash-bank-receipts.edit', $cashBankReceipt) }}" class="btn btn-warning">
-                    <i class="fa-solid fa-pen-to-square"></i> Edit
-                </a>
-
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-receipt"
                     data-swal-title="Posting Cash Bank Receipt"
@@ -44,18 +36,6 @@
                     data-swal-btn-class="btn btn-primary"
                 >
                     <i class="fa-solid fa-paper-plane"></i> Posting Penerimaan
-                </button>
-
-                <button type="button" class="btn btn-danger"
-                    data-confirm-swal="form-delete-receipt"
-                    data-swal-title="Hapus Draft Penerimaan"
-                    data-swal-html="Yakin ingin menghapus draft penerimaan kas/bank <strong>{{ $cashBankReceipt->receipt_number }}</strong>?<br><span style='font-size:12.5px; color:#64748b;'>Data draft yang dihapus tidak dapat dikembalikan.</span>"
-                    data-swal-icon="warning"
-                    data-swal-btn-text="Ya, Hapus Draft"
-                    data-swal-btn-icon="fa-solid fa-trash"
-                    data-swal-btn-class="btn btn-danger"
-                >
-                    <i class="fa-solid fa-trash"></i> Hapus Draft
                 </button>
             @elseif($cashBankReceipt->isPosted())
                 <button type="button" class="btn btn-danger"
@@ -95,10 +75,6 @@
             <div class="card-body">
                 <div class="form-row form-row-2" style="gap:20px;">
                     <div style="display:flex; flex-direction:column; gap:12px;">
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Company</div>
-                            <div style="font-weight:600;">{{ $cashBankReceipt->company_name }}</div>
-                        </div>
                         <div>
                             <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Receipt</div>
                             <div style="font-weight:700; font-family:monospace; color:var(--primary);">{{ $cashBankReceipt->receipt_number }}</div>

@@ -28,7 +28,7 @@ class CashBankReceiptController extends Controller
     {
         $query = CashBankReceipt::with(['account', 'creator']);
 
-        $query = $this->applySearch($query, $request, ['receipt_number', 'voucher_number', 'company_name', 'notes']);
+        $query = $this->applySearch($query, $request, ['receipt_number', 'voucher_number', 'notes']);
         $query = $this->applyFilter($query, $request, 'status');
         $query = $this->applyFilter($query, $request, 'type');
         $query = $this->applyFilter($query, $request, 'group');
@@ -42,23 +42,70 @@ class CashBankReceiptController extends Controller
         return view('accounting.cash-bank-receipts.index', compact('receipts', 'groups'));
     }
 
+    protected function getKasAccounts()
+    {
+        // Cari akun induk KAS (nama 'Kas' atau kode '1-1100')
+        $kasParent = ChartOfAccount::where('is_active', true)
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(name) = ?', ['kas'])
+                  ->orWhere('code', '1-1100');
+            })->first();
+
+        if ($kasParent && $kasParent->children()->where('is_active', true)->exists()) {
+            return $kasParent->children()->where('is_active', true)->orderBy('code')->get();
+        }
+
+        return ChartOfAccount::where('is_active', true)
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(name) LIKE ?', ['%kas%'])
+                  ->orWhere('code', 'like', '1-110%');
+            })
+            ->whereRaw('LOWER(name) NOT LIKE ?', ['%bank%'])
+            ->orderBy('code')
+            ->get();
+    }
+
+    protected function getBankAccounts()
+    {
+        // Cari akun induk BANK (nama 'Bank' atau kode '1-1150' atau '1-1100')
+        $bankParent = ChartOfAccount::where('is_active', true)
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(name) = ?', ['bank'])
+                  ->orWhere('code', '1-1150');
+            })->first();
+
+        if ($bankParent && $bankParent->children()->where('is_active', true)->exists()) {
+            return $bankParent->children()->where('is_active', true)->orderBy('code')->get();
+        }
+
+        return ChartOfAccount::where('is_active', true)
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(name) LIKE ?', ['%bank%'])
+                  ->orWhere('code', 'like', '1-111%')
+                  ->orWhere('code', 'like', '1-112%');
+            })
+            ->orderBy('code')
+            ->get();
+    }
+
     public function create(): View
     {
-        $cashBankAccounts = ChartOfAccount::cashAndBank()->where('is_active', true)->orderBy('code')->get();
-        if ($cashBankAccounts->isEmpty()) {
-            $cashBankAccounts = ChartOfAccount::where('is_active', true)->where('code', 'like', '1-1%')->orderBy('code')->get();
+        $kasAccounts = $this->getKasAccounts();
+        $bankAccounts = $this->getBankAccounts();
+        $accounts = ChartOfAccount::where('type', 'revenue')->where('is_active', true)->orderBy('code')->get();
+        if ($accounts->isEmpty()) {
+            $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
         }
-        $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
         $groups = CashBankReceipt::GROUPS;
 
-        return view('accounting.cash-bank-receipts.create', compact('cashBankAccounts', 'accounts', 'groups'));
+        return view('accounting.cash-bank-receipts.create', compact('kasAccounts', 'bankAccounts', 'accounts', 'groups'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         $request->validate([
-            'company_name'        => 'required|string|max:255',
-            'type'                => 'required|in:KAS,BANK,DP',
+            'company_name'        => 'nullable|string|max:255',
+            'type'                => 'required|in:KAS,BANK',
             'group'               => 'nullable|string|in:' . implode(',', array_keys(CashBankReceipt::GROUPS)),
             'transaction_date'    => 'required|date',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
@@ -73,6 +120,11 @@ class CashBankReceiptController extends Controller
             'items.min'      => 'Minimal harus menambahkan 1 rincian item penerimaan.',
         ]);
 
+        $validItems = collect($request->items ?? [])->filter(fn($i) => !empty($i['chart_of_account_id']) && (float)($i['amount'] ?? 0) > 0);
+        if ($validItems->isEmpty()) {
+            return back()->withInput()->with('error', 'Minimal harus menambahkan 1 rincian item penerimaan dengan nominal lebih dari 0.');
+        }
+
         return DB::transaction(function () use ($request) {
             $docFile = null;
             if ($request->hasFile('document_file')) {
@@ -82,7 +134,7 @@ class CashBankReceiptController extends Controller
             $totalAmount = collect($request->items ?? [])->sum(fn($i) => (float)($i['amount'] ?? 0));
 
             $receipt = CashBankReceipt::create([
-                'company_name'        => $request->company_name,
+                'company_name'        => $request->company_name ?? '',
                 'receipt_number'      => $this->generateDocumentNumber(CashBankReceipt::class, 'receipt_number', 'CBM'),
                 'voucher_number'      => $request->voucher_number,
                 'type'                => $request->type,
@@ -123,14 +175,15 @@ class CashBankReceiptController extends Controller
     {
         abort_if($cashBankReceipt->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat diedit.');
         $cashBankReceipt->load(['items.account']);
-        $cashBankAccounts = ChartOfAccount::cashAndBank()->where('is_active', true)->orderBy('code')->get();
-        if ($cashBankAccounts->isEmpty()) {
-            $cashBankAccounts = ChartOfAccount::where('is_active', true)->where('code', 'like', '1-1%')->orderBy('code')->get();
+        $kasAccounts = $this->getKasAccounts();
+        $bankAccounts = $this->getBankAccounts();
+        $accounts = ChartOfAccount::where('type', 'revenue')->where('is_active', true)->orderBy('code')->get();
+        if ($accounts->isEmpty()) {
+            $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
         }
-        $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
         $groups = CashBankReceipt::GROUPS;
 
-        return view('accounting.cash-bank-receipts.edit', compact('cashBankReceipt', 'cashBankAccounts', 'accounts', 'groups'));
+        return view('accounting.cash-bank-receipts.edit', compact('cashBankReceipt', 'kasAccounts', 'bankAccounts', 'accounts', 'groups'));
     }
 
     public function update(Request $request, CashBankReceipt $cashBankReceipt): RedirectResponse
@@ -138,8 +191,8 @@ class CashBankReceiptController extends Controller
         abort_if($cashBankReceipt->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat diubah.');
 
         $request->validate([
-            'company_name'        => 'required|string|max:255',
-            'type'                => 'required|in:KAS,BANK,DP',
+            'company_name'        => 'nullable|string|max:255',
+            'type'                => 'required|in:KAS,BANK',
             'group'               => 'nullable|string|in:' . implode(',', array_keys(CashBankReceipt::GROUPS)),
             'transaction_date'    => 'required|date',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
@@ -154,6 +207,11 @@ class CashBankReceiptController extends Controller
             'items.min'      => 'Minimal harus menambahkan 1 rincian item penerimaan.',
         ]);
 
+        $validItems = collect($request->items ?? [])->filter(fn($i) => !empty($i['chart_of_account_id']) && (float)($i['amount'] ?? 0) > 0);
+        if ($validItems->isEmpty()) {
+            return back()->withInput()->with('error', 'Minimal harus menambahkan 1 rincian item penerimaan dengan nominal lebih dari 0.');
+        }
+
         return DB::transaction(function () use ($request, $cashBankReceipt) {
             $docFile = $cashBankReceipt->document_file;
             if ($request->hasFile('document_file')) {
@@ -164,7 +222,7 @@ class CashBankReceiptController extends Controller
             $totalAmount = collect($request->items ?? [])->sum(fn($i) => (float)($i['amount'] ?? 0));
 
             $cashBankReceipt->update([
-                'company_name'        => $request->company_name,
+                'company_name'        => $request->company_name ?? ($cashBankReceipt->company_name ?? ''),
                 'voucher_number'      => $request->voucher_number,
                 'type'                => $request->type,
                 'transaction_date'    => $request->transaction_date,
@@ -234,7 +292,7 @@ class CashBankReceiptController extends Controller
                 'entry_date'     => $cashBankReceipt->transaction_date,
                 'reference_type' => CashBankReceipt::class,
                 'reference_id'   => $cashBankReceipt->id,
-                'description'    => "Penerimaan Kas/Bank #{$cashBankReceipt->receipt_number} - {$cashBankReceipt->company_name}" . ($cashBankReceipt->notes ? " ({$cashBankReceipt->notes})" : ''),
+                'description'    => "Penerimaan Kas/Bank #{$cashBankReceipt->receipt_number}" . ($cashBankReceipt->company_name ? " - {$cashBankReceipt->company_name}" : '') . ($cashBankReceipt->notes ? " ({$cashBankReceipt->notes})" : ''),
                 'status'         => 'posted',
                 'created_by'     => $userId,
                 'posted_by'      => $userId,
@@ -247,7 +305,7 @@ class CashBankReceiptController extends Controller
                 'chart_of_account_id' => $cashBankReceipt->chart_of_account_id,
                 'debit'               => (float) $cashBankReceipt->amount,
                 'credit'              => 0,
-                'description'         => "Penerimaan Kas/Bank #{$cashBankReceipt->receipt_number} - {$cashBankReceipt->company_name}",
+                'description'         => "Penerimaan Kas/Bank #{$cashBankReceipt->receipt_number}" . ($cashBankReceipt->company_name ? " - {$cashBankReceipt->company_name}" : ''),
             ]);
 
             // Kredit: Akun-akun Pendapatan / Sumber dana dari rincian item
@@ -271,7 +329,8 @@ class CashBankReceiptController extends Controller
                 'posted_at'        => now(),
             ]);
 
-            return back()->with('success', "Cash Bank Receipt {$cashBankReceipt->receipt_number} berhasil diposting dan dijurnal ke Buku Besar.");
+            return redirect()->route('accounting.cash-bank-receipts.index')
+                ->with('success', "Cash Bank Receipt {$cashBankReceipt->receipt_number} berhasil diposting dan dijurnal ke Buku Besar.");
         });
     }
 

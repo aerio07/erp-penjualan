@@ -27,7 +27,7 @@
 
     <x-list-filter-bar 
         :action="route('accounting.cash-bank-receipts.index')" 
-        placeholder="Cari No. Receipt, Voucher, Company, Catatan..." 
+        placeholder="Cari No. Receipt, Voucher, Catatan..." 
         :showDateFilter="true" 
         dateFromParam="date_from" 
         dateToParam="date_to"
@@ -42,7 +42,6 @@
             <option value="">Semua Tipe</option>
             <option value="KAS" {{ request('type') === 'KAS' ? 'selected' : '' }}>KAS</option>
             <option value="BANK" {{ request('type') === 'BANK' ? 'selected' : '' }}>BANK</option>
-            <option value="DP" {{ request('type') === 'DP' ? 'selected' : '' }}>DP</option>
         </select>
 
         <select name="group" class="form-control filter-select">
@@ -62,7 +61,6 @@
                 <th style="text-align:center;">Type</th>
                 <th>Kategori</th>
                 <x-sortable-header column="transaction_date" title="Date" :isDefault="true" />
-                <th>Company</th>
                 <th>Account</th>
                 <x-sortable-header column="amount" title="Jumlah" align="right" />
                 <x-sortable-header column="status" title="Status" align="center" />
@@ -90,7 +88,6 @@
                 </span>
             </td>
             <td>{{ $receipt->transaction_date ? $receipt->transaction_date->format('d/m/Y') : '-' }}</td>
-            <td>{{ $receipt->company_name }}</td>
             <td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $receipt->account->name ?? '-' }}">
                 {{ $receipt->account->name ?? '-' }}
             </td>
