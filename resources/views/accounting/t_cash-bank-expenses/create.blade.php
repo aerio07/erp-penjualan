@@ -45,12 +45,12 @@
                             </small>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">No. Expense</label>
-                            <input type="text" class="form-control" value="" placeholder="(Otomatis terisi saat disimpan)" readonly style="background:#f8fafc; border-style:dashed; color:var(--text-secondary);">
+                            <label class="form-label">No. Expense <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Terkunci - Otomatis Sistem)</span></label>
+                            <input type="text" class="form-control" value="[Auto Generated]" readonly disabled style="background:#f1f5f9; color:#64748b; font-weight:600; cursor:not-allowed;">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">No. Kas/Bank/Giro <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(by System)</span></label>
-                            <input type="text" name="voucher_number" class="form-control" value="{{ old('voucher_number') }}" placeholder="Otomatis terisi saat disimpan" style="background:#f8fafc;">
+                            <label class="form-label">No. Kas/Bank/Giro</label>
+                            <input type="text" name="voucher_number" class="form-control" value="{{ old('voucher_number') }}" placeholder="Contoh: No. Cek / BG / Ref Transfer / BKK">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Notes <span style="color:var(--danger);">*</span></label>

@@ -41,12 +41,12 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">No. Expense</label>
-                            <input type="text" class="form-control" value="{{ $cashBankExpense->expense_number }}" readonly style="background:#f8fafc; font-weight:700; color:var(--primary);">
+                            <label class="form-label">No. Expense <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Terkunci)</span></label>
+                            <input type="text" class="form-control" value="{{ $cashBankExpense->expense_number }}" readonly disabled style="background:#f1f5f9; font-weight:700; color:var(--primary); cursor:not-allowed;">
                         </div>
                         <div class="form-group">
                             <label class="form-label">No. Kas/Bank/Giro</label>
-                            <input type="text" name="voucher_number" class="form-control" value="{{ old('voucher_number', $cashBankExpense->voucher_number) }}">
+                            <input type="text" name="voucher_number" class="form-control" value="{{ old('voucher_number', $cashBankExpense->voucher_number) }}" placeholder="Contoh: No. Cek / BG / Ref Transfer / BKK">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Notes <span style="color:var(--danger);">*</span></label>
