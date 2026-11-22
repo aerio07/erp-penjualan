@@ -25,10 +25,6 @@
     >
         <x-slot:actions>
             @if($cashBankReceipt->isDraft())
-                <a href="{{ route('accounting.cash-bank-receipts.edit', $cashBankReceipt) }}" class="btn btn-secondary">
-                    <i class="fa-solid fa-pen-to-square"></i> Edit
-                </a>
-
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-receipt"
                     data-swal-title="Posting Cash Bank Receipt"
