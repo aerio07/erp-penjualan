@@ -8,7 +8,7 @@ on:
 jobs:
   deploy:
     name: SSH Deploy & PM2 Restart
-    runs-on: ubuntu-latest
+    runs-on: erp-express
 
     steps:
       - name: Checkout code
