@@ -116,7 +116,7 @@ class SalesInvoice extends Model
 
     public function getOutstandingAmountAttribute(): float
     {
-        return max(0, round($this->effective_total_amount - $this->total_paid - $this->total_debit_note_amount - $this->total_credit_note_amount, 2));
+        return max(0, round($this->effective_total_amount - $this->total_paid + $this->total_debit_note_amount - $this->total_credit_note_amount, 2));
     }
 
     public function calculateMaxReturnQty(DeliveryItem $deliveryItem): int

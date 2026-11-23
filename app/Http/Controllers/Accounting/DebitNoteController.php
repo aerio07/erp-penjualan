@@ -148,10 +148,10 @@ class DebitNoteController extends Controller
             'invoices'      => 'required|array|min:1',
             'invoices.*.invoice_number' => 'required|string',
             'invoices.*.dn_amount'      => 'required|numeric|min:0.01',
-            'accounts'      => 'required|array|min:1',
-            'accounts.*.debit_chart_of_account_id'  => 'required|exists:chart_of_accounts,id',
-            'accounts.*.credit_chart_of_account_id' => 'required|exists:chart_of_accounts,id',
-            'accounts.*.dn_amount'                  => 'required|numeric|min:0.01',
+            'accounts'      => 'nullable|array',
+            'accounts.*.debit_chart_of_account_id'  => 'nullable|exists:chart_of_accounts,id',
+            'accounts.*.credit_chart_of_account_id' => 'nullable|exists:chart_of_accounts,id',
+            'accounts.*.dn_amount'                  => 'nullable|numeric|min:0.01',
         ]);
 
         return DB::transaction(function () use ($request) {
@@ -183,7 +183,9 @@ class DebitNoteController extends Controller
                 if ($dnAmount <= 0) continue;
 
                 $remAmount = (float)($inv['remaining_amount'] ?? $dnAmount);
-                $balAmount = max(0, $remAmount - $dnAmount);
+                $balAmount = $request->dn_type === 'AP'
+                    ? max(0, $remAmount - $dnAmount)
+                    : ($remAmount + $dnAmount);
 
                 $debitNote->invoices()->create([
                     'purchase_invoice_id'   => $request->dn_type === 'AP' ? ($inv['invoice_id'] ?? null) : null,
@@ -198,20 +200,24 @@ class DebitNoteController extends Controller
                 ]);
             }
 
-            // Save Accounts
-            foreach ($request->accounts as $acc) {
-                $accDnAmt = (float)($acc['dn_amount'] ?? 0);
-                if ($accDnAmt <= 0) continue;
+            // Save Accounts (Auto-generated or manual if provided)
+            if (!empty($request->accounts) && count($request->accounts) > 0) {
+                foreach ($request->accounts as $acc) {
+                    $accDnAmt = (float)($acc['dn_amount'] ?? 0);
+                    if ($accDnAmt <= 0) continue;
 
-                $debitNote->accounts()->create([
-                    'invoice_number'             => $acc['invoice_number'] ?? null,
-                    'debit_chart_of_account_id'  => $acc['debit_chart_of_account_id'],
-                    'credit_chart_of_account_id' => $acc['credit_chart_of_account_id'],
-                    'outstanding_amount'         => (float)($acc['outstanding_amount'] ?? 0),
-                    'dn_amount'                  => $accDnAmt,
-                    'tax_amount'                 => (float)($acc['tax_amount'] ?? 0),
-                    'notes'                      => $acc['notes'] ?? null,
-                ]);
+                    $debitNote->accounts()->create([
+                        'invoice_number'             => $acc['invoice_number'] ?? null,
+                        'debit_chart_of_account_id'  => $acc['debit_chart_of_account_id'],
+                        'credit_chart_of_account_id' => $acc['credit_chart_of_account_id'],
+                        'outstanding_amount'         => (float)($acc['outstanding_amount'] ?? 0),
+                        'dn_amount'                  => $accDnAmt,
+                        'tax_amount'                 => (float)($acc['tax_amount'] ?? 0),
+                        'notes'                      => $acc['notes'] ?? null,
+                    ]);
+                }
+            } else {
+                $this->dnService->autoGenerateAccounts($debitNote);
             }
 
             return redirect()->route('accounting.debit-notes.index')
@@ -279,10 +285,10 @@ class DebitNoteController extends Controller
             'invoices'      => 'required|array|min:1',
             'invoices.*.invoice_number' => 'required|string',
             'invoices.*.dn_amount'      => 'required|numeric|min:0.01',
-            'accounts'      => 'required|array|min:1',
-            'accounts.*.debit_chart_of_account_id'  => 'required|exists:chart_of_accounts,id',
-            'accounts.*.credit_chart_of_account_id' => 'required|exists:chart_of_accounts,id',
-            'accounts.*.dn_amount'                  => 'required|numeric|min:0.01',
+            'accounts'      => 'nullable|array',
+            'accounts.*.debit_chart_of_account_id'  => 'nullable|exists:chart_of_accounts,id',
+            'accounts.*.credit_chart_of_account_id' => 'nullable|exists:chart_of_accounts,id',
+            'accounts.*.dn_amount'                  => 'nullable|numeric|min:0.01',
         ]);
 
         return DB::transaction(function () use ($request, $debitNote) {
@@ -305,7 +311,9 @@ class DebitNoteController extends Controller
                 if ($dnAmount <= 0) continue;
 
                 $remAmount = (float)($inv['remaining_amount'] ?? $dnAmount);
-                $balAmount = max(0, $remAmount - $dnAmount);
+                $balAmount = $debitNote->dn_type === 'AP'
+                    ? max(0, $remAmount - $dnAmount)
+                    : ($remAmount + $dnAmount);
 
                 $debitNote->invoices()->create([
                     'purchase_invoice_id'   => $debitNote->dn_type === 'AP' ? ($inv['invoice_id'] ?? null) : null,
@@ -322,19 +330,23 @@ class DebitNoteController extends Controller
 
             // Recreate Accounts
             $debitNote->accounts()->delete();
-            foreach ($request->accounts as $acc) {
-                $accDnAmt = (float)($acc['dn_amount'] ?? 0);
-                if ($accDnAmt <= 0) continue;
+            if (!empty($request->accounts) && count($request->accounts) > 0) {
+                foreach ($request->accounts as $acc) {
+                    $accDnAmt = (float)($acc['dn_amount'] ?? 0);
+                    if ($accDnAmt <= 0) continue;
 
-                $debitNote->accounts()->create([
-                    'invoice_number'             => $acc['invoice_number'] ?? null,
-                    'debit_chart_of_account_id'  => $acc['debit_chart_of_account_id'],
-                    'credit_chart_of_account_id' => $acc['credit_chart_of_account_id'],
-                    'outstanding_amount'         => (float)($acc['outstanding_amount'] ?? 0),
-                    'dn_amount'                  => $accDnAmt,
-                    'tax_amount'                 => (float)($acc['tax_amount'] ?? 0),
-                    'notes'                      => $acc['notes'] ?? null,
-                ]);
+                    $debitNote->accounts()->create([
+                        'invoice_number'             => $acc['invoice_number'] ?? null,
+                        'debit_chart_of_account_id'  => $acc['debit_chart_of_account_id'],
+                        'credit_chart_of_account_id' => $acc['credit_chart_of_account_id'],
+                        'outstanding_amount'         => (float)($acc['outstanding_amount'] ?? 0),
+                        'dn_amount'                  => $accDnAmt,
+                        'tax_amount'                 => (float)($acc['tax_amount'] ?? 0),
+                        'notes'                      => $acc['notes'] ?? null,
+                    ]);
+                }
+            } else {
+                $this->dnService->autoGenerateAccounts($debitNote);
             }
 
             return redirect()->route('accounting.debit-notes.index')
@@ -352,7 +364,8 @@ class DebitNoteController extends Controller
     {
         try {
             $this->dnService->post($debitNote);
-            return redirect()->back()->with('success', "Debet Note #{$debitNote->dn_number} berhasil diposting ke jurnal akuntansi dan memotong saldo faktur terkait.");
+            return redirect()->route('accounting.debit-notes.index')
+                ->with('success', "Debet Note #{$debitNote->dn_number} berhasil diposting ke jurnal akuntansi.");
         } catch (\Exception $e) {
             return redirect()->back()->with('error', "Gagal posting: " . $e->getMessage());
         }

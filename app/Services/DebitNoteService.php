@@ -40,9 +40,58 @@ class DebitNoteService
         return (string) $next;
     }
 
+    public function getDefaultAccounts(string $dnType): array
+    {
+        if ($dnType === 'AP') {
+            $debitCoa = ChartOfAccount::where('code', '2-1100')->first()
+                ?? ChartOfAccount::where('type', 'liability')->where(DB::raw('LOWER(name)'), 'like', '%hutang usaha%')->first()
+                ?? ChartOfAccount::where('type', 'liability')->first();
+
+            $creditCoa = ChartOfAccount::where('code', '5-1200')->first()
+                ?? ChartOfAccount::where('code', '5-9900')->first()
+                ?? ChartOfAccount::where('type', 'expense')->first();
+        } else {
+            $debitCoa = ChartOfAccount::where('code', '1-1200')->first()
+                ?? ChartOfAccount::where('type', 'asset')->where(DB::raw('LOWER(name)'), 'like', '%piutang usaha%')->first()
+                ?? ChartOfAccount::where('type', 'asset')->first();
+
+            $creditCoa = ChartOfAccount::where('code', '4-9100')->first()
+                ?? ChartOfAccount::where('code', '4-1100')->first()
+                ?? ChartOfAccount::where('type', 'revenue')->first();
+        }
+
+        return [$debitCoa, $creditCoa];
+    }
+
+    public function autoGenerateAccounts(DebitNote $dn): void
+    {
+        [$debitCoa, $creditCoa] = $this->getDefaultAccounts($dn->dn_type);
+
+        if (!$debitCoa || !$creditCoa) {
+            return;
+        }
+
+        foreach ($dn->invoices as $inv) {
+            $dnAmt = (float) $inv->dn_amount;
+            if ($dnAmt <= 0) {
+                continue;
+            }
+
+            $dn->accounts()->create([
+                'invoice_number'             => $inv->invoice_number,
+                'debit_chart_of_account_id'  => $debitCoa->id,
+                'credit_chart_of_account_id' => $creditCoa->id,
+                'outstanding_amount'         => (float) $inv->remaining_amount,
+                'dn_amount'                  => $dnAmt,
+                'tax_amount'                 => 0,
+                'notes'                      => ($dn->dn_type === 'AP' ? 'Potongan Hutang Usaha' : 'Penambahan Piutang Usaha') . " - {$inv->invoice_number}",
+            ]);
+        }
+    }
+
     /**
      * Post a Debit Note:
-     * 1. Validations (must be draft/in_process or in_approval, must have invoices & accounts, accounts must balance)
+     * 1. Validations (must be draft/in_process or in_approval, must have invoices & accounts)
      * 2. Generate Journal Entry (lines from accounts)
      * 3. Update Debit Note status to 'posted'
      * 4. Check and update affected Purchase / Sales Invoices status if paid off
@@ -56,11 +105,16 @@ class DebitNoteService
         $dn->loadMissing(['invoices', 'accounts.debitAccount', 'accounts.creditAccount']);
 
         if ($dn->invoices->isEmpty()) {
-            throw new RuntimeException("Debit Note harus memiliki minimal 1 detail invoice yang dipotong.");
+            throw new RuntimeException("Debit Note harus memiliki minimal 1 detail invoice.");
         }
 
         if ($dn->accounts->isEmpty()) {
-            throw new RuntimeException("Debit Note harus memiliki minimal 1 alokasi akun COA debet/kredit.");
+            $this->autoGenerateAccounts($dn);
+            $dn->load('accounts.debitAccount', 'accounts.creditAccount');
+        }
+
+        if ($dn->accounts->isEmpty()) {
+            throw new RuntimeException("Gagal menentukan alokasi akun COA debet/kredit otomatis. Pastikan akun COA tersedia.");
         }
 
         $userId = $userId ?? Auth::id() ?? User::first()?->id ?? 1;
@@ -126,7 +180,7 @@ class DebitNoteService
                 'posted_at'        => now(),
             ]);
 
-            // Update related invoices status if outstanding reaches 0
+            // Update related invoices status
             foreach ($dn->invoices as $item) {
                 if ($dn->dn_type === 'AP' && $item->purchase_invoice_id) {
                     $inv = PurchaseInvoice::find($item->purchase_invoice_id);
@@ -135,8 +189,12 @@ class DebitNoteService
                     }
                 } elseif ($dn->dn_type === 'AR' && $item->sales_invoice_id) {
                     $inv = SalesInvoice::find($item->sales_invoice_id);
-                    if ($inv && $inv->outstanding_amount <= 0) {
-                        $inv->update(['status' => SalesInvoiceStatus::Paid]);
+                    if ($inv) {
+                        if ($inv->outstanding_amount <= 0) {
+                            $inv->update(['status' => SalesInvoiceStatus::Paid]);
+                        } else {
+                            $inv->update(['status' => $inv->total_paid > 0 ? SalesInvoiceStatus::Partial : SalesInvoiceStatus::Unpaid]);
+                        }
                     }
                 }
             }
@@ -177,8 +235,12 @@ class DebitNoteService
                     }
                 } elseif ($dn->dn_type === 'AR' && $item->sales_invoice_id) {
                     $inv = SalesInvoice::find($item->sales_invoice_id);
-                    if ($inv && $inv->outstanding_amount > 0 && $inv->status === SalesInvoiceStatus::Paid) {
-                        $inv->update(['status' => $inv->total_paid > 0 ? SalesInvoiceStatus::Partial : SalesInvoiceStatus::Unpaid]);
+                    if ($inv) {
+                        if ($inv->outstanding_amount <= 0 && $inv->status !== SalesInvoiceStatus::Paid) {
+                            $inv->update(['status' => SalesInvoiceStatus::Paid]);
+                        } elseif ($inv->outstanding_amount > 0 && $inv->status === SalesInvoiceStatus::Paid) {
+                            $inv->update(['status' => $inv->total_paid > 0 ? SalesInvoiceStatus::Partial : SalesInvoiceStatus::Unpaid]);
+                        }
                     }
                 }
             }

@@ -27,308 +27,172 @@
                 <span class="badge badge-secondary">Draft</span>
             </div>
             <div class="card-body">
-                <div class="form-row form-row-2" style="gap:24px;">
-                    {{-- Kolom Kiri --}}
-                    <div style="display:flex; flex-direction:column; gap:14px;">
-                        <div class="form-group">
-                            <label class="form-label">No. Debet Note</label>
-                            <input type="text" class="form-control" value="{{ $nextDnNumber }}" readonly style="background:#f8fafc; font-family:monospace; font-weight:700; color:var(--primary);">
-                        </div>
+                <div class="form-row form-row-2" style="gap:16px 24px; margin-bottom:0;">
+                    {{-- Baris 1 Kiri: No. Debet Note --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">No. Debet Note</label>
+                        <input type="text" class="form-control" value="{{ $nextDnNumber }}" readonly style="background:#f8fafc; font-family:monospace; font-weight:700; color:var(--primary); height:42px;">
+                    </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Tanggal Transaksi <span style="color:var(--danger);">*</span></label>
-                            <input type="date" name="dn_date" class="form-control" value="{{ old('dn_date', date('Y-m-d')) }}" required>
-                        </div>
+                    {{-- Baris 1 Kanan: Tanggal Transaksi --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Tanggal Transaksi <span style="color:var(--danger);">*</span></label>
+                        <input type="date" name="dn_date" class="form-control" value="{{ old('dn_date', date('Y-m-d')) }}" required style="height:42px;">
+                    </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Tipe Debet Note <span style="color:var(--danger);">*</span></label>
-                            <select name="dn_type" x-model="dnType" @change="onTypeChange()" class="form-control" required style="font-weight:600;">
-                                <option value="AP">AP (Potong Hutang Vendor)</option>
-                                <option value="AR">AR (Potong Piutang Customer)</option>
+                    {{-- Baris 2 Kiri: Tipe Debet Note --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Tipe Debet Note <span style="color:var(--danger);">*</span></label>
+                        <select name="dn_type" x-model="dnType" @change="onTypeChange()" class="form-control" required style="font-weight:600; height:42px;">
+                            <option value="AP">AP (Potong Hutang Vendor)</option>
+                            <option value="AR">AR (Tambah Piutang Customer)</option>
+                        </select>
+                    </div>
+
+                    {{-- Baris 2 Kanan: Supplier / Customer --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">
+                            <span x-text="dnType === 'AP' ? 'Supplier' : 'Customer'">Supplier</span>
+                            <span style="color:var(--danger);">*</span>
+                        </label>
+                        
+                        {{-- Supplier Selector jika AP --}}
+                        <div x-show="dnType === 'AP'">
+                            <select name="supplier_id" x-model="selectedSupplierId" @change="onPartnerChange()" class="form-control" style="height:42px;">
+                                <option value="">-- Pilih Supplier --</option>
+                                @foreach($suppliers as $sup)
+                                    <option value="{{ $sup->id }}">{{ $sup->name }}</option>
+                                @endforeach
                             </select>
                         </div>
 
-                        <div class="form-group">
-                            <label class="form-label">
-                                <span x-text="dnType === 'AP' ? 'Supplier' : 'Customer'">Supplier</span>
-                                <span style="color:var(--danger);">*</span>
-                            </label>
-                            
-                            {{-- Supplier Selector jika AP --}}
-                            <div x-show="dnType === 'AP'">
-                                <select name="supplier_id" x-model="selectedSupplierId" @change="onPartnerChange()" class="form-control">
-                                    <option value="">-- Pilih Supplier --</option>
-                                    @foreach($suppliers as $sup)
-                                        <option value="{{ $sup->id }}">{{ $sup->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            {{-- Customer Selector jika AR --}}
-                            <div x-show="dnType === 'AR'" style="display:none;">
-                                <select name="customer_id" x-model="selectedCustomerId" @change="onPartnerChange()" class="form-control">
-                                    <option value="">-- Pilih Customer --</option>
-                                    @foreach($customers as $cust)
-                                        <option value="{{ $cust->id }}">{{ $cust->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
+                        {{-- Customer Selector jika AR --}}
+                        <div x-show="dnType === 'AR'" style="display:none;">
+                            <select name="customer_id" x-model="selectedCustomerId" @change="onPartnerChange()" class="form-control" style="height:42px;">
+                                <option value="">-- Pilih Customer --</option>
+                                @foreach($customers as $cust)
+                                    <option value="{{ $cust->id }}">{{ $cust->name }}</option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
 
-                    {{-- Kolom Kanan --}}
-                    <div style="display:flex; flex-direction:column; gap:14px;">
-                        <div class="form-group">
-                            <label class="form-label">Pengaturan Pajak</label>
-                            <div style="display:flex; gap:10px;">
-                                <select name="tax_type" x-model="taxType" @change="onTaxChange()" class="form-control" style="width:50%;">
-                                    <option value="NON TAX">NON TAX</option>
-                                    <option value="PPN 11%">PPN 11%</option>
-                                    <option value="PPN 12%">PPN 12%</option>
-                                </select>
-                                <div style="position:relative; width:50%;">
-                                    <input type="number" step="0.01" name="tax_rate" x-model="taxRate" @input="recalcTotals()" class="form-control" placeholder="0" style="padding-right:24px;">
-                                    <span style="position:absolute; right:10px; top:8px; color:var(--text-secondary); font-size:12px;">%</span>
-                                </div>
-                            </div>
-                        </div>
+                    {{-- Baris 3 Kiri: Keterangan --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Keterangan</label>
+                        <textarea name="notes" class="form-control" rows="2" placeholder="Contoh: Potong selisih 2% biaya kirim" style="resize:vertical;">{{ old('notes') }}</textarea>
+                    </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Total Potongan (DN)</label>
-                            <input type="text" :value="'Rp ' + formatAmount(totalAmount)" readonly class="form-control" style="background:#f8fafc; font-weight:700; color:var(--primary); font-size:15px; text-align:right;">
-                            <input type="hidden" name="total_amount" :value="totalAmount">
+                    {{-- Baris 3 Kanan: Total Potongan / Penambahan (DN) --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" x-text="dnType === 'AP' ? 'Total Potongan (DN)' : 'Total Penambahan (DN)'">Total Potongan (DN)</label>
+                        <div style="background:#f1f5f9; border:1px dashed #cbd5e1; border-radius:8px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; min-height:58px;">
+                            <span style="font-size:12px; color:#64748b; display:inline-flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-calculator" style="color:#94a3b8; font-size:14px;"></i>
+                                <span>Total dari Detail Faktur</span>
+                            </span>
+                            <span style="font-size:18px; font-weight:800; color:#03193c; font-family:monospace;" x-text="'Rp ' + formatAmount(totalAmount)">Rp 0</span>
                         </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Nilai Pajak</label>
-                            <input type="text" :value="'Rp ' + formatAmount(taxAmount)" readonly class="form-control" style="background:#f8fafc; color:var(--text-secondary); text-align:right;">
-                            <input type="hidden" name="tax_amount" :value="taxAmount">
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Keterangan</label>
-                            <textarea name="notes" class="form-control" rows="2" placeholder="Contoh: Potong selisih 2% biaya kirim">{{ old('notes') }}</textarea>
-                        </div>
+                        <input type="hidden" name="total_amount" :value="totalAmount">
                     </div>
                 </div>
             </div>
         </div>
 
-        {{-- Detail Debet Note (Tabs & Tables) --}}
+        {{-- Detail Debet Note (Tabel Faktur) --}}
         <div class="card" style="padding: 0 !important; overflow: hidden; margin-bottom: 24px;">
-
-            {{-- Tab Switcher --}}
-            <div class="card-header" style="padding: 12px 20px; margin: 0; border-bottom: 1px solid #e2e8f0;">
-                <div style="display: flex; align-items: center; gap: 0;">
-                    <button type="button" @click="activeTab = 'invoice'"
-                            :class="activeTab === 'invoice' ? 'btn btn-primary btn-sm' : 'btn btn-light btn-sm'"
-                            style="border-radius: 6px 0 0 6px; font-size: 12px; padding: 6px 16px; font-weight: 600; border-right: none;">
-                        Detail Faktur Dipotong
-                    </button>
-                    <button type="button" @click="activeTab = 'account'"
-                            :class="activeTab === 'account' ? 'btn btn-primary btn-sm' : 'btn btn-light btn-sm'"
-                            style="border-radius: 0 6px 6px 0; font-size: 12px; padding: 6px 16px; font-weight: 600;">
-                        Sub Detail Akun (COA)
-                    </button>
+            <div class="card-header" style="padding: 14px 20px; margin: 0; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h3 style="margin: 0; font-size: 15px; font-weight: 700;">Detail Faktur</h3>
+                    <div style="font-size: 12px; color: #64748b; margin-top: 2px;" x-text="dnType === 'AP' ? 'Daftar tagihan vendor yang akan dipotong oleh Debet Note' : 'Daftar piutang customer yang akan disesuaikan (bertambah)'"></div>
                 </div>
 
-                {{-- Right side action --}}
-                <div>
-                    <template x-if="activeTab === 'invoice'">
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <span style="font-size: 12px; color: #64748b;">
-                                Faktur Dipilih: <strong style="color: #03193c;" x-text="selectedInvoices.length"></strong>
-                            </span>
-                            <button type="button" class="btn btn-primary btn-sm" @click="openInvoiceModal()"
-                                    style="font-size: 12px; padding: 6px 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">
-                                <i class="fa-solid fa-plus" style="font-size: 10px;"></i>
-                                Tambah Faktur dari List
-                            </button>
-                        </div>
-                    </template>
-                    <template x-if="activeTab === 'account'">
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <label style="font-size: 12px; font-weight: 600; color: #64748b; margin: 0;">Pilih Faktur:</label>
-                            <select x-model="selectedInvoiceForAccount" class="form-control"
-                                    style="width: 180px; height: 32px; font-size: 12px; border-radius: 6px; padding: 0 8px;">
-                                <option value="">-- Pilih Faktur --</option>
-                                <template x-for="inv in selectedInvoices" :key="inv.invoice_number">
-                                    <option :value="inv.invoice_number" x-text="inv.invoice_number"></option>
-                                </template>
-                            </select>
-                            <button type="button" class="btn btn-primary btn-sm" @click="addAccountLine()"
-                                    style="font-size: 12px; padding: 6px 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">
-                                <i class="fa-solid fa-plus" style="font-size: 10px;"></i>
-                                Tambah Baris Akun
-                            </button>
-                        </div>
-                    </template>
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="font-size: 12.5px; color: #64748b;">
+                        Faktur Dipilih: <strong style="color: #03193c;" x-text="selectedInvoices.length"></strong>
+                    </span>
+                    <button type="button" class="btn btn-primary btn-sm" @click="openInvoiceModal()"
+                            style="font-size: 12px; padding: 6px 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px;">
+                        <i class="fa-solid fa-list-check" style="font-size: 11px;"></i>
+                        <span>Pilih Faktur dari List</span>
+                    </button>
                 </div>
             </div>
 
-            {{-- TAB 1: Detail Faktur --}}
-            <div x-show="activeTab === 'invoice'">
-                <div class="table-responsive" style="margin-bottom: 0; border: none; border-radius: 0; overflow-x: auto;">
-                    <table class="erp-table" style="width: 100%; min-width: 950px; margin: 0; border-collapse: collapse;">
-                        <thead>
+            <div class="table-responsive" style="margin-bottom: 0; border: none; border-radius: 0; overflow-x: auto;">
+                <table class="erp-table" style="width: 100%; min-width: 950px; margin: 0; border-collapse: collapse;">
+                    <thead>
+                        <tr>
+                            <th style="width: 50px; text-align: center; white-space: nowrap;">No</th>
+                            <th style="min-width: 150px; white-space: nowrap;">No. Invoice</th>
+                            <th style="min-width: 130px; white-space: nowrap;">No. SJ / Reff</th>
+                            <th style="min-width: 100px; text-align: center; white-space: nowrap;">Tanggal</th>
+                            <th style="min-width: 130px; text-align: right; white-space: nowrap;">Sisa Tagihan</th>
+                            <th style="min-width: 120px; text-align: right; white-space: nowrap;">Dibayar</th>
+                            <th style="min-width: 170px; text-align: right; white-space: nowrap;">
+                                <span x-text="dnType === 'AP' ? 'Potongan DN' : 'Penambahan DN'">Potongan DN</span>
+                                <span style="color: #dc2626;">*</span>
+                            </th>
+                            <th style="min-width: 130px; text-align: right; white-space: nowrap;">Sisa Akhir</th>
+                            <th style="width: 60px; text-align: center; white-space: nowrap;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="(inv, idx) in selectedInvoices" :key="inv.invoice_number">
                             <tr>
-                                <th style="width: 50px; text-align: center; white-space: nowrap;">No</th>
-                                <th style="min-width: 150px; white-space: nowrap;">No. Invoice</th>
-                                <th style="min-width: 130px; white-space: nowrap;">No. SJ / Reff</th>
-                                <th style="min-width: 100px; text-align: center; white-space: nowrap;">Tanggal</th>
-                                <th style="min-width: 130px; text-align: right; white-space: nowrap;">Sisa Tagihan</th>
-                                <th style="min-width: 120px; text-align: right; white-space: nowrap;">Dibayar</th>
-                                <th style="min-width: 170px; text-align: right; white-space: nowrap;">Potongan DN <span style="color: #dc2626;">*</span></th>
-                                <th style="min-width: 130px; text-align: right; white-space: nowrap;">Sisa Akhir</th>
-                                <th style="width: 60px; text-align: center; white-space: nowrap;">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template x-for="(inv, idx) in selectedInvoices" :key="inv.invoice_number">
-                                <tr>
-                                    <td style="text-align: center; color: #64748b;" x-text="idx + 1"></td>
-                                    <td style="font-weight: 700; font-family: monospace; color: #03193c;">
-                                        <span x-text="inv.invoice_number"></span>
-                                        <input type="hidden" :name="`invoices[${idx}][invoice_id]`" :value="inv.id">
-                                        <input type="hidden" :name="`invoices[${idx}][invoice_number]`" :value="inv.invoice_number">
-                                        <input type="hidden" :name="`invoices[${idx}][delivery_order_number]`" :value="inv.sj_number">
-                                        <input type="hidden" :name="`invoices[${idx}][invoice_date]`" :value="inv.invoice_date">
-                                    </td>
-                                    <td style="color: #64748b;" x-text="inv.sj_number || '-'"></td>
-                                    <td style="text-align: center;" x-text="inv.invoice_date_formatted || '-'"></td>
-                                    <td style="text-align: right; font-weight: 600;">
-                                        Rp <span x-text="formatAmount(inv.remaining_amount)"></span>
-                                        <input type="hidden" :name="`invoices[${idx}][remaining_amount]`" :value="inv.remaining_amount">
-                                    </td>
-                                    <td style="text-align: right; color: #64748b;">
-                                        Rp <span x-text="formatAmount(inv.paid_amount)"></span>
-                                        <input type="hidden" :name="`invoices[${idx}][paid_amount]`" :value="inv.paid_amount">
-                                    </td>
-                                    <td style="text-align: right;">
-                                        <input type="hidden" :name="`invoices[${idx}][dn_amount]`" :value="inv.dn_amount">
-                                        <input type="text"
-                                               x-model="inv.formatted_dn_amount"
-                                               @focus="$event.target.select()"
-                                               @input="formatDnInput($event, inv)"
-                                               @blur="onDnBlur($event, inv)"
-                                               @keydown.enter.prevent="$event.target.blur()"
-                                               class="form-control"
-                                               style="text-align: right; font-weight: 700; color: #03193c; height: 35px; border-radius: 6px;" required>
-                                    </td>
-                                    <td style="text-align: right; font-weight: 700;">
-                                        Rp <span x-text="formatAmount(inv.balance_amount)"></span>
-                                        <input type="hidden" :name="`invoices[${idx}][balance_amount]`" :value="inv.balance_amount">
-                                    </td>
-                                    <td style="text-align: center;">
-                                        <button type="button" class="btn btn-danger btn-sm btn-icon" @click="removeInvoice(idx)" title="Hapus">
-                                            <i class="fa-solid fa-xmark"></i>
-                                        </button>
-                                    </td>
-                                </tr>
-                            </template>
-                            <tr x-show="selectedInvoices.length === 0">
-                                <td colspan="9" style="text-align: center; padding: 48px 16px; color: #64748b; background: #ffffff;">
-                                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
-                                        <i class="fa-regular fa-file-lines" style="font-size: 32px; color: #94a3b8;"></i>
-                                        <span style="font-size: 13.5px; font-weight: 600; color: #334155;">Belum ada faktur yang dipilih</span>
-                                        <span style="font-size: 12px; color: #94a3b8;">Klik tombol <strong>"Tambah Faktur dari List"</strong> di atas untuk memilih faktur yang akan dipotong.</span>
-                                    </div>
+                                <td style="text-align: center; color: #64748b;" x-text="idx + 1"></td>
+                                <td style="font-weight: 700; font-family: monospace; color: #03193c;">
+                                    <span x-text="inv.invoice_number"></span>
+                                    <input type="hidden" :name="`invoices[${idx}][invoice_id]`" :value="inv.id">
+                                    <input type="hidden" :name="`invoices[${idx}][invoice_number]`" :value="inv.invoice_number">
+                                    <input type="hidden" :name="`invoices[${idx}][delivery_order_number]`" :value="inv.sj_number">
+                                    <input type="hidden" :name="`invoices[${idx}][invoice_date]`" :value="inv.invoice_date">
+                                </td>
+                                <td style="color: #64748b;" x-text="inv.sj_number || '-'"></td>
+                                <td style="text-align: center;" x-text="inv.invoice_date_formatted || '-'"></td>
+                                <td style="text-align: right; font-weight: 600;">
+                                    Rp <span x-text="formatAmount(inv.remaining_amount)"></span>
+                                    <input type="hidden" :name="`invoices[${idx}][remaining_amount]`" :value="inv.remaining_amount">
+                                </td>
+                                <td style="text-align: right; color: #64748b;">
+                                    Rp <span x-text="formatAmount(inv.paid_amount)"></span>
+                                    <input type="hidden" :name="`invoices[${idx}][paid_amount]`" :value="inv.paid_amount">
+                                </td>
+                                <td style="text-align: right;">
+                                    <input type="hidden" :name="`invoices[${idx}][dn_amount]`" :value="inv.dn_amount">
+                                    <input type="text"
+                                           x-model="inv.formatted_dn_amount"
+                                           @focus="$event.target.select()"
+                                           @input="formatDnInput($event, inv)"
+                                           @blur="onDnBlur($event, inv)"
+                                           @keydown.enter.prevent="$event.target.blur()"
+                                           class="form-control"
+                                           style="text-align: right; font-weight: 700; color: #03193c; height: 35px; border-radius: 6px;" required>
+                                </td>
+                                <td style="text-align: right; font-weight: 700;" :style="dnType === 'AP' ? 'color:#03193c;' : 'color:#2563eb;'">
+                                    Rp <span x-text="formatAmount(inv.balance_amount)"></span>
+                                    <input type="hidden" :name="`invoices[${idx}][balance_amount]`" :value="inv.balance_amount">
+                                </td>
+                                <td style="text-align: center;">
+                                    <button type="button" class="btn btn-danger btn-sm btn-icon" @click="removeInvoice(idx)" title="Hapus">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
                                 </td>
                             </tr>
-                        </tbody>
-                    </table>
-                </div>
+                        </template>
+                        <tr x-show="selectedInvoices.length === 0">
+                            <td colspan="9" style="text-align: center; padding: 48px 16px; color: #64748b; background: #ffffff;">
+                                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
+                                    <i class="fa-regular fa-file-lines" style="font-size: 32px; color: #94a3b8;"></i>
+                                    <span style="font-size: 13.5px; font-weight: 600; color: #334155;">Belum ada faktur yang dipilih</span>
+                                    <span style="font-size: 12px; color: #94a3b8;">Klik tombol <strong>"Pilih Faktur dari List"</strong> di atas untuk memilih tagihan.</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
-
-            {{-- TAB 2: Sub Detail Akun --}}
-            <div x-show="activeTab === 'account'" style="display:none;">
-                <div class="table-responsive" style="margin-bottom: 0; border: none; border-radius: 0; overflow-x: auto;">
-                    <table class="erp-table" style="width: 100%; min-width: 1050px; margin: 0; border-collapse: collapse;">
-                            <thead>
-                                <tr>
-                                    <th style="width: 50px; text-align: center; white-space: nowrap;">No</th>
-                                    <th style="min-width: 140px; white-space: nowrap;">No. Invoice</th>
-                                    <th style="min-width: 220px; white-space: nowrap;">Akun COA Debet <span style="color: #dc2626;">*</span></th>
-                                    <th style="min-width: 220px; white-space: nowrap;">Akun COA Kredit <span style="color: #dc2626;">*</span></th>
-                                    <th style="min-width: 130px; text-align: right; white-space: nowrap;">Outstanding</th>
-                                    <th style="min-width: 150px; text-align: right; white-space: nowrap;">DN Amount <span style="color: #dc2626;">*</span></th>
-                                    <th style="min-width: 130px; text-align: right; white-space: nowrap;">Pajak</th>
-                                    <th style="min-width: 180px; white-space: nowrap;">Keterangan</th>
-                                    <th style="width: 60px; text-align: center; white-space: nowrap;">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template x-for="(acc, idx) in accountLines" :key="idx">
-                                    <tr>
-                                        <td style="text-align: center; color: #64748b;" x-text="idx + 1"></td>
-                                        <td style="font-family: monospace; font-weight: 600;">
-                                            <span x-text="acc.invoice_number || '-'"></span>
-                                            <input type="hidden" :name="`accounts[${idx}][invoice_number]`" :value="acc.invoice_number">
-                                        </td>
-                                        <td>
-                                            <select :name="`accounts[${idx}][debit_chart_of_account_id]`" x-model="acc.debit_chart_of_account_id" class="form-control" required style="font-size: 12px; height: 35px; border-radius: 6px;">
-                                                @foreach($accounts as $coa)
-                                                    <option value="{{ $coa->id }}">[{{ $coa->code }}] {{ $coa->name }}</option>
-                                                @endforeach
-                                            </select>
-                                        </td>
-                                        <td>
-                                            <select :name="`accounts[${idx}][credit_chart_of_account_id]`" x-model="acc.credit_chart_of_account_id" class="form-control" required style="font-size: 12px; height: 35px; border-radius: 6px;">
-                                                @foreach($accounts as $coa)
-                                                    <option value="{{ $coa->id }}">[{{ $coa->code }}] {{ $coa->name }}</option>
-                                                @endforeach
-                                            </select>
-                                        </td>
-                                        <td style="text-align: right; color: #64748b;">
-                                            Rp <span x-text="formatAmount(acc.outstanding_amount)"></span>
-                                            <input type="hidden" :name="`accounts[${idx}][outstanding_amount]`" :value="acc.outstanding_amount">
-                                        </td>
-                                        <td style="text-align: right;">
-                                            <input type="hidden" :name="`accounts[${idx}][dn_amount]`" :value="acc.dn_amount">
-                                            <input type="text"
-                                                   x-model="acc.formatted_dn_amount"
-                                                   @focus="$event.target.select()"
-                                                   @input="formatAccDnInput($event, acc)"
-                                                   @blur="onAccDnBlur($event, acc)"
-                                                   @keydown.enter.prevent="$event.target.blur()"
-                                                   class="form-control"
-                                                   style="text-align: right; font-weight: 700; height: 35px; border-radius: 6px;" required>
-                                        </td>
-                                        <td style="text-align: right;">
-                                            <input type="hidden" :name="`accounts[${idx}][tax_amount]`" :value="acc.tax_amount">
-                                            <input type="text"
-                                                   x-model="acc.formatted_tax_amount"
-                                                   @focus="$event.target.select()"
-                                                   @input="formatAccTaxInput($event, acc)"
-                                                   @blur="onAccTaxBlur($event, acc)"
-                                                   @keydown.enter.prevent="$event.target.blur()"
-                                                   class="form-control"
-                                                   style="text-align: right; height: 35px; border-radius: 6px;">
-                                        </td>
-                                        <td>
-                                            <input type="text" :name="`accounts[${idx}][notes]`" x-model="acc.notes" @keydown.enter.prevent="$event.target.blur()" class="form-control" placeholder="Keterangan alokasi..." style="height: 35px; border-radius: 6px;">
-                                        </td>
-                                        <td style="text-align: center;">
-                                            <button type="button" class="btn btn-danger btn-sm btn-icon" @click="removeAccountLine(idx)" title="Hapus">
-                                                <i class="fa-solid fa-xmark"></i>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                </template>
-                                <tr x-show="accountLines.length === 0">
-                                    <td colspan="9" style="text-align: center; padding: 40px 16px; color: #64748b; background: #ffffff;">
-                                        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
-                                            <i class="fa-solid fa-book-open" style="font-size: 28px; color: #94a3b8;"></i>
-                                            <span style="font-size: 13.5px; font-weight: 500;">Belum ada alokasi akun pembukuan.</span>
-                                            <span style="font-size: 12px; color: #94a3b8;">Pilih Faktur di atas lalu klik <strong>"Tambah Baris Akun"</strong> untuk mengatur akun Debet & Kredit.</span>
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+        </div>
 
         <x-form-actions 
             :back-url="route('accounting.debit-notes.index')" 
@@ -343,7 +207,7 @@
             <div style="padding:16px 20px; border-bottom:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; background:#f8fafc;">
                 <div>
                     <h3 style="margin:0; font-size:15px; font-weight:700;">Pilih Faktur Belum Lunas</h3>
-                    <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Centang faktur yang akan dipotong oleh Debet Note</div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Centang faktur yang akan disesuaikan oleh Debet Note</div>
                 </div>
                 <button type="button" @click="showInvoiceModal = false" style="background:transparent; border:none; cursor:pointer; font-size:18px; color:var(--text-secondary);">
                     <i class="fa-solid fa-xmark"></i>
@@ -419,16 +283,9 @@ function debitNoteForm() {
         dnType: 'AP',
         selectedSupplierId: '',
         selectedCustomerId: '',
-        taxType: 'NON TAX',
-        taxRate: 0,
-        taxAmount: 0,
         totalAmount: 0,
-        activeTab: 'invoice',
 
         selectedInvoices: [],
-        accountLines: [],
-        selectedInvoiceForAccount: '',
-
         modalSearchQuery: '',
 
         showInvoiceModal: false,
@@ -438,20 +295,11 @@ function debitNoteForm() {
 
         onTypeChange() {
             this.selectedInvoices = [];
-            this.accountLines = [];
             this.recalcTotals();
         },
 
         onPartnerChange() {
             this.selectedInvoices = [];
-            this.accountLines = [];
-            this.recalcTotals();
-        },
-
-        onTaxChange() {
-            if (this.taxType === 'PPN 11%') this.taxRate = 11;
-            else if (this.taxType === 'PPN 12%') this.taxRate = 12;
-            else this.taxRate = 0;
             this.recalcTotals();
         },
 
@@ -511,6 +359,7 @@ function debitNoteForm() {
                         nextList.push(existingMap.get(inv.id));
                     } else {
                         const defaultDnAmt = 0;
+                        const balAmt = this.dnType === 'AP' ? inv.remaining_amount : inv.remaining_amount;
                         nextList.push({
                             id: inv.id,
                             invoice_number: inv.invoice_number,
@@ -521,7 +370,7 @@ function debitNoteForm() {
                             paid_amount: inv.paid_amount,
                             dn_amount: defaultDnAmt,
                             formatted_dn_amount: '0',
-                            balance_amount: inv.remaining_amount,
+                            balance_amount: balAmt,
                         });
                     }
                 }
@@ -529,14 +378,6 @@ function debitNoteForm() {
 
             this.selectedInvoices = nextList;
             this.showInvoiceModal = false;
-
-            // Auto initialize default account line if empty
-            if (this.accountLines.length === 0 && this.selectedInvoices.length > 0) {
-                this.selectedInvoices.forEach(inv => {
-                    this.createDefaultAccountLine(inv);
-                });
-            }
-
             this.recalcTotals();
         },
 
@@ -555,7 +396,9 @@ function debitNoteForm() {
             }
 
             let num = parseInt(raw, 10) || 0;
-            if (num > inv.remaining_amount) num = inv.remaining_amount;
+            if (this.dnType === 'AP' && num > inv.remaining_amount) {
+                num = inv.remaining_amount;
+            }
             if (num < 0) num = 0;
 
             inv.dn_amount = num;
@@ -589,195 +432,33 @@ function debitNoteForm() {
         },
 
         onInvoiceAmountChange(inv) {
-            if (inv.dn_amount > inv.remaining_amount) {
-                inv.dn_amount = inv.remaining_amount;
-                inv.formatted_dn_amount = this.formatAmount(inv.dn_amount);
-            }
-            if (inv.dn_amount < 0) {
-                inv.dn_amount = 0;
-                inv.formatted_dn_amount = this.formatAmount(0);
-            }
-            inv.balance_amount = Math.max(0, inv.remaining_amount - inv.dn_amount);
-
-            // Sync with account line
-            const matchingAcc = this.accountLines.find(a => a.invoice_number === inv.invoice_number);
-            if (matchingAcc) {
-                matchingAcc.dn_amount = inv.dn_amount;
-                matchingAcc.formatted_dn_amount = this.formatAmount(inv.dn_amount);
-            }
-
-            this.recalcTotals();
-        },
-
-        formatAccDnInput(event, acc) {
-            const input = event.target;
-            const originalValue = input.value || '';
-            const originalCursor = input.selectionEnd || 0;
-            const digitsBeforeCursor = originalValue.slice(0, originalCursor).replace(/\D/g, '').length;
-
-            const raw = originalValue.replace(/\D/g, '');
-            if (!raw) {
-                acc.dn_amount = 0;
-                acc.formatted_dn_amount = '';
-                this.recalcTotals();
-                return;
-            }
-
-            let num = parseInt(raw, 10) || 0;
-            acc.dn_amount = num;
-            const formatted = this.formatAmount(num);
-            acc.formatted_dn_amount = formatted;
-            this.recalcTotals();
-
-            this.$nextTick(() => {
-                let newCursor = 0;
-                let digitsSeen = 0;
-                for (let i = 0; i < formatted.length; i++) {
-                    if (/\d/.test(formatted[i])) {
-                        digitsSeen++;
-                    }
-                    if (digitsSeen >= digitsBeforeCursor) {
-                        newCursor = i + 1;
-                        break;
-                    }
+            if (this.dnType === 'AP') {
+                if (inv.dn_amount > inv.remaining_amount) {
+                    inv.dn_amount = inv.remaining_amount;
+                    inv.formatted_dn_amount = this.formatAmount(inv.dn_amount);
                 }
-                if (digitsBeforeCursor === 0) newCursor = 0;
-                input.setSelectionRange(newCursor, newCursor);
-            });
-        },
-
-        onAccDnBlur(event, acc) {
-            if (!acc.formatted_dn_amount || acc.formatted_dn_amount.trim() === '') {
-                acc.dn_amount = 0;
-                acc.formatted_dn_amount = this.formatAmount(0);
-                this.recalcTotals();
-            }
-        },
-
-        formatAccTaxInput(event, acc) {
-            const input = event.target;
-            const originalValue = input.value || '';
-            const originalCursor = input.selectionEnd || 0;
-            const digitsBeforeCursor = originalValue.slice(0, originalCursor).replace(/\D/g, '').length;
-
-            const raw = originalValue.replace(/\D/g, '');
-            if (!raw) {
-                acc.tax_amount = 0;
-                acc.formatted_tax_amount = '';
-                this.recalcTotals();
-                return;
-            }
-
-            let num = parseInt(raw, 10) || 0;
-            acc.tax_amount = num;
-            const formatted = this.formatAmount(num);
-            acc.formatted_tax_amount = formatted;
-            this.recalcTotals();
-
-            this.$nextTick(() => {
-                let newCursor = 0;
-                let digitsSeen = 0;
-                for (let i = 0; i < formatted.length; i++) {
-                    if (/\d/.test(formatted[i])) {
-                        digitsSeen++;
-                    }
-                    if (digitsSeen >= digitsBeforeCursor) {
-                        newCursor = i + 1;
-                        break;
-                    }
+                if (inv.dn_amount < 0) {
+                    inv.dn_amount = 0;
+                    inv.formatted_dn_amount = this.formatAmount(0);
                 }
-                if (digitsBeforeCursor === 0) newCursor = 0;
-                input.setSelectionRange(newCursor, newCursor);
-            });
-        },
-
-        onAccTaxBlur(event, acc) {
-            if (!acc.formatted_tax_amount || acc.formatted_tax_amount.trim() === '') {
-                acc.tax_amount = 0;
-                acc.formatted_tax_amount = '0';
-                this.recalcTotals();
+                inv.balance_amount = Math.max(0, inv.remaining_amount - inv.dn_amount);
+            } else {
+                if (inv.dn_amount < 0) {
+                    inv.dn_amount = 0;
+                    inv.formatted_dn_amount = this.formatAmount(0);
+                }
+                inv.balance_amount = Number(inv.remaining_amount) + Number(inv.dn_amount);
             }
+            this.recalcTotals();
         },
 
         removeInvoice(idx) {
-            const removed = this.selectedInvoices.splice(idx, 1)[0];
-            if (removed) {
-                this.accountLines = this.accountLines.filter(a => a.invoice_number !== removed.invoice_number);
-            }
+            this.selectedInvoices.splice(idx, 1);
             this.recalcTotals();
-        },
-
-        createDefaultAccountLine(inv) {
-            const defaultDebitId = this.getDefaultDebitCoaId();
-            const defaultCreditId = this.getDefaultCreditCoaId();
-
-            this.accountLines.push({
-                invoice_number: inv.invoice_number,
-                debit_chart_of_account_id: defaultDebitId,
-                credit_chart_of_account_id: defaultCreditId,
-                outstanding_amount: inv.remaining_amount,
-                dn_amount: inv.dn_amount,
-                formatted_dn_amount: this.formatAmount(inv.dn_amount),
-                tax_amount: 0,
-                formatted_tax_amount: '0',
-                notes: 'Potongan DN ' + inv.invoice_number,
-            });
-        },
-
-        addAccountLine() {
-            if (!this.selectedInvoiceForAccount) {
-                alert('Pilih nomor faktur dari dropdown terlebih dahulu.');
-                return;
-            }
-
-            const inv = this.selectedInvoices.find(i => i.invoice_number === this.selectedInvoiceForAccount);
-            const remaining = inv ? inv.remaining_amount : 0;
-            const dnAmt = inv ? inv.dn_amount : 0;
-
-            this.accountLines.push({
-                invoice_number: this.selectedInvoiceForAccount,
-                debit_chart_of_account_id: this.getDefaultDebitCoaId(),
-                credit_chart_of_account_id: this.getDefaultCreditCoaId(),
-                outstanding_amount: remaining,
-                dn_amount: dnAmt,
-                formatted_dn_amount: this.formatAmount(dnAmt),
-                tax_amount: 0,
-                formatted_tax_amount: '0',
-                notes: '',
-            });
-        },
-
-        removeAccountLine(idx) {
-            this.accountLines.splice(idx, 1);
-            this.recalcTotals();
-        },
-
-        getDefaultDebitCoaId() {
-            @php
-                $utangCoa = $accounts->first(fn($a) => str_contains(strtolower($a->name), 'utang usaha') || str_contains($a->code, '2110'));
-                $piutangCoa = $accounts->first(fn($a) => str_contains(strtolower($a->name), 'piutang usaha') || str_contains($a->code, '1120'));
-            @endphp
-            if (this.dnType === 'AP') {
-                return {{ $utangCoa?->id ?? ($accounts->first()?->id ?? 1) }};
-            }
-            return {{ $piutangCoa?->id ?? ($accounts->first()?->id ?? 1) }};
-        },
-
-        getDefaultCreditCoaId() {
-            @php
-                $pphCoa = $accounts->first(fn($a) => str_contains(strtolower($a->name), 'pph') || str_contains(strtolower($a->name), 'pendapatan lain') || str_contains(strtolower($a->name), 'potongan'));
-            @endphp
-            return {{ $pphCoa?->id ?? ($accounts->skip(1)->first()?->id ?? 2) }};
         },
 
         recalcTotals() {
-            const sumDnAmt = this.selectedInvoices.reduce((acc, curr) => acc + (parseFloat(curr.dn_amount) || 0), 0);
-            this.totalAmount = sumDnAmt;
-            if (this.taxRate > 0) {
-                this.taxAmount = (this.totalAmount * (this.taxRate / 100));
-            } else {
-                this.taxAmount = 0;
-            }
+            this.totalAmount = this.selectedInvoices.reduce((acc, curr) => acc + (parseFloat(curr.dn_amount) || 0), 0);
         },
 
         formatAmount(val) {
@@ -787,23 +468,15 @@ function debitNoteForm() {
         beforeSubmit(e) {
             if (this.selectedInvoices.length === 0) {
                 e.preventDefault();
-                alert('Harap pilih minimal 1 faktur pada Tab "1. Detail Faktur Dipotong".');
-                this.activeTab = 'invoice';
-                return;
-            }
-
-            if (this.accountLines.length === 0) {
-                e.preventDefault();
-                alert('Harap tentukan minimal 1 baris alokasi akun pada Tab "2. Sub Detail Akun (COA)".');
-                this.activeTab = 'account';
+                alert('Harap pilih minimal 1 faktur pada tabel detail.');
                 return;
             }
 
             const hasZeroDn = this.selectedInvoices.some(i => (parseFloat(i.dn_amount) || 0) <= 0);
             if (hasZeroDn) {
                 e.preventDefault();
-                alert('Harap masukkan nominal Potongan DN (lebih besar dari 0) pada faktur yang dipilih.');
-                this.activeTab = 'invoice';
+                const term = this.dnType === 'AP' ? 'Potongan DN' : 'Penambahan DN';
+                alert('Harap masukkan nominal ' + term + ' (lebih besar dari 0) pada faktur yang dipilih.');
                 return;
             }
         }
