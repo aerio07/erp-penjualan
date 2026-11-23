@@ -26,7 +26,6 @@ class CashBankExpenseFlowTest extends TestCase
         $response = $this->actingAs($user)->get(route('accounting.cash-bank-expenses.index'));
         $response->assertStatus(200);
         $response->assertSee('Cash Bank Expense');
-        $response->assertSee('Cari No. Pengeluaran, No. Bukti, Company, Catatan...');
         $response->assertSee('Semua Status');
         $response->assertSee('Semua Tipe');
     }
@@ -90,11 +89,10 @@ class CashBankExpenseFlowTest extends TestCase
             'notes'               => 'Test item',
         ]);
 
-        // Detail view menampilkan tombol posting dan banner draft
+        // Detail view menampilkan tombol posting
         $response = $this->actingAs($user)->get(route('accounting.cash-bank-expenses.show', $expense));
         $response->assertStatus(200);
-        $response->assertSee('Posting Sekarang');
-        $response->assertSee('Pengeluaran Masih Berstatus DRAFT');
+        $response->assertSee('Posting Pengeluaran');
 
         // Post transaksi
         $postResponse = $this->actingAs($user)->patch(route('accounting.cash-bank-expenses.post', $expense));

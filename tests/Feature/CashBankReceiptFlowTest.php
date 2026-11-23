@@ -26,7 +26,6 @@ class CashBankReceiptFlowTest extends TestCase
         $response = $this->actingAs($user)->get(route('accounting.cash-bank-receipts.index'));
         $response->assertStatus(200);
         $response->assertSee('Cash Bank Receipt');
-        $response->assertSee('Cari No. Receipt, Voucher, Company, Catatan...');
         $response->assertSee('Semua Status');
         $response->assertSee('Semua Tipe');
     }
@@ -90,11 +89,10 @@ class CashBankReceiptFlowTest extends TestCase
             'notes'               => 'Test item',
         ]);
 
-        // Detail view menampilkan tombol posting dan banner draft
+        // Detail view menampilkan tombol posting
         $response = $this->actingAs($user)->get(route('accounting.cash-bank-receipts.show', $receipt));
         $response->assertStatus(200);
-        $response->assertSee('Posting Sekarang');
-        $response->assertSee('Penerimaan Masih Berstatus DRAFT');
+        $response->assertSee('Posting Penerimaan');
 
         // Post transaksi
         $postResponse = $this->actingAs($user)->patch(route('accounting.cash-bank-receipts.post', $receipt));

@@ -73,46 +73,59 @@
                 <span class="badge badge-{{ $cashBankExpense->status === 'posted' ? 'done' : 'secondary' }}">{{ ucfirst($cashBankExpense->status) }}</span>
             </div>
             <div class="card-body">
-                <div class="form-row form-row-2" style="gap:20px;">
-                    <div style="display:flex; flex-direction:column; gap:12px;">
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Expense</div>
-                            <div style="font-weight:700; font-family:monospace; color:var(--primary);">{{ $cashBankExpense->expense_number }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Kas/Bank/Giro</div>
-                            <div style="font-family:monospace;">{{ $cashBankExpense->voucher_number ?? '-' }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Type</div>
-                            <span class="badge badge-{{ $cashBankExpense->type === 'KAS' ? 'confirmed' : 'primary' }}">{{ $cashBankExpense->type }}</span>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Notes</div>
-                            <div>{{ $cashBankExpense->notes ?? '-' }}</div>
-                        </div>
+                <div class="form-row form-row-2" style="gap:16px 24px; margin-bottom:0;">
+                    {{-- Baris 1 Kiri: No. Expense --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Expense</div>
+                        <div style="font-weight:700; font-family:monospace; font-size:15px; color:var(--primary);">{{ $cashBankExpense->expense_number }}</div>
                     </div>
-                    <div style="display:flex; flex-direction:column; gap:12px;">
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Tanggal</div>
-                            <div style="font-weight:600;">{{ $cashBankExpense->transaction_date ? $cashBankExpense->transaction_date->format('d/m/Y') : '-' }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Kategori</div>
-                            <div style="font-weight:600;">{{ $cashBankExpense->group_label }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Account</div>
-                            <div style="font-weight:600;">[{{ $cashBankExpense->account->code ?? '' }}] {{ $cashBankExpense->account->name ?? '-' }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Reference</div>
-                            <div>{{ $cashBankExpense->reference_number ?? '-' }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Dibuat Oleh</div>
-                            <div>{{ $cashBankExpense->creator->name ?? '-' }}</div>
-                        </div>
+
+                    {{-- Baris 1 Kanan: Tanggal Transaksi --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Tanggal Transaksi</div>
+                        <div style="font-weight:600; font-size:14px;">{{ $cashBankExpense->transaction_date ? $cashBankExpense->transaction_date->format('d F Y') : '-' }}</div>
+                    </div>
+
+                    {{-- Baris 2 Kiri: Type --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Tipe Kas / Bank</div>
+                        <span class="badge badge-{{ $cashBankExpense->type === 'KAS' ? 'confirmed' : 'primary' }}" style="font-size:12px;">{{ $cashBankExpense->type }}</span>
+                    </div>
+
+                    {{-- Baris 2 Kanan: Akun Kas / Bank --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Akun Kas / Bank (Sumber Dana)</div>
+                        <div style="font-weight:700; color:var(--text-primary);">[{{ $cashBankExpense->account->code ?? '' }}] {{ $cashBankExpense->account->name ?? '-' }}</div>
+                    </div>
+
+                    {{-- Baris 3 Kiri: No. Kas/Bank/Giro --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Kas/Bank/Giro</div>
+                        <div style="font-family:monospace; font-weight:600;">{{ $cashBankExpense->voucher_number ?? '-' }}</div>
+                    </div>
+
+                    {{-- Baris 3 Kanan: No. Reference --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Reference</div>
+                        <div>{{ $cashBankExpense->reference_number ?? '-' }}</div>
+                    </div>
+
+                    {{-- Baris 4 Kiri: Kategori --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Kategori / Group</div>
+                        <div style="font-weight:600;">{{ $cashBankExpense->group_label }}</div>
+                    </div>
+
+                    {{-- Baris 4 Kanan: Dibuat Oleh --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Dibuat Oleh</div>
+                        <div>{{ $cashBankExpense->creator->name ?? '-' }}</div>
+                    </div>
+
+                    {{-- Baris 5: Keterangan (Span 2) --}}
+                    <div style="grid-column: span 2;">
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Keterangan / Notes</div>
+                        <div style="color:var(--text-primary);">{{ $cashBankExpense->notes ?? '-' }}</div>
                     </div>
                 </div>
                 @if($cashBankExpense->document_file)

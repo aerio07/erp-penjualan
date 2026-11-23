@@ -73,46 +73,59 @@
                 <span class="badge badge-{{ $cashBankReceipt->status === 'posted' ? 'done' : 'secondary' }}">{{ ucfirst($cashBankReceipt->status) }}</span>
             </div>
             <div class="card-body">
-                <div class="form-row form-row-2" style="gap:20px;">
-                    <div style="display:flex; flex-direction:column; gap:12px;">
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Receipt</div>
-                            <div style="font-weight:700; font-family:monospace; color:var(--primary);">{{ $cashBankReceipt->receipt_number }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Kas/Bank/Giro</div>
-                            <div style="font-family:monospace;">{{ $cashBankReceipt->voucher_number ?? '-' }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Type</div>
-                            <span class="badge badge-{{ $cashBankReceipt->type === 'KAS' ? 'confirmed' : ($cashBankReceipt->type === 'BANK' ? 'primary' : 'warning') }}">{{ $cashBankReceipt->type }}</span>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Notes</div>
-                            <div>{{ $cashBankReceipt->notes ?? '-' }}</div>
-                        </div>
+                <div class="form-row form-row-2" style="gap:16px 24px; margin-bottom:0;">
+                    {{-- Baris 1 Kiri: No. Receipt --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Receipt</div>
+                        <div style="font-weight:700; font-family:monospace; font-size:15px; color:var(--primary);">{{ $cashBankReceipt->receipt_number }}</div>
                     </div>
-                    <div style="display:flex; flex-direction:column; gap:12px;">
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Tanggal</div>
-                            <div style="font-weight:600;">{{ $cashBankReceipt->transaction_date ? $cashBankReceipt->transaction_date->format('d/m/Y') : '-' }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Kategori</div>
-                            <div style="font-weight:600;">{{ $cashBankReceipt->group_label }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Account</div>
-                            <div style="font-weight:600;">[{{ $cashBankReceipt->account->code ?? '' }}] {{ $cashBankReceipt->account->name ?? '-' }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Reference</div>
-                            <div>{{ $cashBankReceipt->reference_number ?? '-' }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Dibuat Oleh</div>
-                            <div>{{ $cashBankReceipt->creator->name ?? '-' }}</div>
-                        </div>
+
+                    {{-- Baris 1 Kanan: Tanggal Transaksi --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Tanggal Transaksi</div>
+                        <div style="font-weight:600; font-size:14px;">{{ $cashBankReceipt->transaction_date ? $cashBankReceipt->transaction_date->format('d F Y') : '-' }}</div>
+                    </div>
+
+                    {{-- Baris 2 Kiri: Type --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Tipe Kas / Bank</div>
+                        <span class="badge badge-{{ $cashBankReceipt->type === 'KAS' ? 'confirmed' : ($cashBankReceipt->type === 'BANK' ? 'primary' : 'warning') }}" style="font-size:12px;">{{ $cashBankReceipt->type }}</span>
+                    </div>
+
+                    {{-- Baris 2 Kanan: Akun Kas / Bank --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Akun Kas / Bank (Rekening Tujuan)</div>
+                        <div style="font-weight:700; color:var(--text-primary);">[{{ $cashBankReceipt->account->code ?? '' }}] {{ $cashBankReceipt->account->name ?? '-' }}</div>
+                    </div>
+
+                    {{-- Baris 3 Kiri: No. Kas/Bank/Giro --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Kas/Bank/Giro</div>
+                        <div style="font-family:monospace; font-weight:600;">{{ $cashBankReceipt->voucher_number ?? '-' }}</div>
+                    </div>
+
+                    {{-- Baris 3 Kanan: No. Reference --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Reference</div>
+                        <div>{{ $cashBankReceipt->reference_number ?? '-' }}</div>
+                    </div>
+
+                    {{-- Baris 4 Kiri: Kategori --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Kategori / Group</div>
+                        <div style="font-weight:600;">{{ $cashBankReceipt->group_label }}</div>
+                    </div>
+
+                    {{-- Baris 4 Kanan: Dibuat Oleh --}}
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Dibuat Oleh</div>
+                        <div>{{ $cashBankReceipt->creator->name ?? '-' }}</div>
+                    </div>
+
+                    {{-- Baris 5: Keterangan (Span 2) --}}
+                    <div style="grid-column: span 2;">
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Keterangan / Notes</div>
+                        <div style="color:var(--text-primary);">{{ $cashBankReceipt->notes ?? '-' }}</div>
                     </div>
                 </div>
                 @if($cashBankReceipt->document_file)

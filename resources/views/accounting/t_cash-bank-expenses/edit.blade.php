@@ -19,74 +19,95 @@
         @csrf @method('PUT')
 
         <div class="card" style="margin-bottom:20px;">
-            <div class="card-header"><h3>Informasi Pengeluaran</h3></div>
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+                <h3>Informasi Pengeluaran</h3>
+                <span class="badge badge-secondary">{{ ucfirst($cashBankExpense->status) }}</span>
+            </div>
             <div class="card-body">
-                <div class="form-row form-row-2" style="gap:20px;">
-                    {{-- Kiri --}}
-                    <div style="display:flex; flex-direction:column; gap:14px;">
-                        <div class="form-group">
-                            <label class="form-label">Type <span style="color:var(--danger);">*</span></label>
-                            <select name="type" class="form-control" x-model="type" @change="onTypeChange()" required>
-                                <option value="KAS">KAS</option>
-                                <option value="BANK">BANK</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Akun Kas / Bank (Sumber Dana) <span style="color:var(--danger);">*</span></label>
-                            <select name="chart_of_account_id" class="form-control" x-model="chartOfAccountId" required>
-                                <option value="">-- Pilih Akun Kas / Bank --</option>
-                                <template x-for="acc in availableAccounts" :key="acc.id">
-                                    <option :value="acc.id" :selected="acc.id == chartOfAccountId" x-text="'[' + acc.code + '] ' + acc.name"></option>
-                                </template>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">No. Expense <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Terkunci)</span></label>
-                            <input type="text" class="form-control" value="{{ $cashBankExpense->expense_number }}" readonly disabled style="background:#f1f5f9; font-weight:700; color:var(--primary); cursor:not-allowed;">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">No. Kas/Bank/Giro</label>
-                            <input type="text" name="voucher_number" class="form-control" value="{{ old('voucher_number', $cashBankExpense->voucher_number) }}" placeholder="Contoh: No. Cek / BG / Ref Transfer / BKK">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Notes <span style="color:var(--danger);">*</span></label>
-                            <textarea name="notes" class="form-control" rows="3" required>{{ old('notes', $cashBankExpense->notes) }}</textarea>
-                        </div>
+                <div class="form-row form-row-2" style="gap:16px 24px; margin-bottom:0;">
+                    {{-- Baris 1 Kiri: No. Expense --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">No. Expense <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Terkunci)</span></label>
+                        <input type="text" class="form-control" value="{{ $cashBankExpense->expense_number }}" readonly disabled style="background:#f1f5f9; font-weight:700; color:var(--primary); cursor:not-allowed; height:42px;">
                     </div>
 
-                    {{-- Kanan --}}
-                    <div style="display:flex; flex-direction:column; gap:14px;">
-                        <div class="form-group">
-                            <label class="form-label">Status</label>
-                            <input type="text" class="form-control" value="{{ ucfirst($cashBankExpense->status) }}" readonly style="background:#f8fafc;">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Date</label>
-                            <input type="date" name="transaction_date" class="form-control" value="{{ old('transaction_date', $cashBankExpense->transaction_date?->format('Y-m-d')) }}">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Kategori / Group</label>
-                            <select name="group" class="form-control">
-                                <option value="">-- Pilih Kategori --</option>
-                                @foreach($groups as $grpKey => $grpLabel)
-                                <option value="{{ $grpKey }}" {{ old('group', $cashBankExpense->group) === $grpKey ? 'selected' : '' }}>{{ $grpLabel }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">No. Reference</label>
-                            <input type="text" name="reference_number" class="form-control" value="{{ old('reference_number', $cashBankExpense->reference_number) }}">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Upload Document (Opsional)</label>
-                            <input type="file" name="document_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
-                            @if($cashBankExpense->document_file)
-                            <div style="font-size:12px; margin-top:4px;"><a href="{{ Storage::url($cashBankExpense->document_file) }}" target="_blank" style="color:var(--primary);">Lihat file saat ini</a></div>
-                            @endif
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Amount</label>
-                            <div class="form-control" style="background:#f8fafc; font-weight:700; color:var(--danger);">IDR <span x-text="formatAmount(totalAmount)"></span></div>
+                    {{-- Baris 1 Kanan: Tanggal Transaksi --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Tanggal Transaksi (Date) <span style="color:var(--danger);">*</span></label>
+                        <input type="date" name="transaction_date" class="form-control" value="{{ old('transaction_date', $cashBankExpense->transaction_date?->format('Y-m-d')) }}" required style="height:42px;">
+                    </div>
+
+                    {{-- Baris 2 Kiri: Type --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Type <span style="color:var(--danger);">*</span></label>
+                        <select name="type" class="form-control" x-model="type" @change="onTypeChange()" required style="font-weight:600; height:42px;">
+                            <option value="KAS">KAS</option>
+                            <option value="BANK">BANK</option>
+                        </select>
+                    </div>
+
+                    {{-- Baris 2 Kanan: Akun Kas / Bank (Sumber Dana) --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Akun Kas / Bank (Sumber Dana) <span style="color:var(--danger);">*</span></label>
+                        <select name="chart_of_account_id" class="form-control" x-model="chartOfAccountId" required style="height:42px;">
+                            <option value="">-- Pilih Akun Kas / Bank --</option>
+                            <template x-for="acc in availableAccounts" :key="acc.id">
+                                <option :value="acc.id" :selected="acc.id == chartOfAccountId" x-text="'[' + acc.code + '] ' + acc.name"></option>
+                            </template>
+                        </select>
+                    </div>
+
+                    {{-- Baris 3 Kiri: No. Kas/Bank/Giro --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">No. Kas/Bank/Giro</label>
+                        <input type="text" name="voucher_number" class="form-control" value="{{ old('voucher_number', $cashBankExpense->voucher_number) }}" placeholder="Contoh: No. Cek / BG / Ref Transfer / BKK" style="height:42px;">
+                    </div>
+
+                    {{-- Baris 3 Kanan: No. Reference --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">No. Reference</label>
+                        <input type="text" name="reference_number" class="form-control" value="{{ old('reference_number', $cashBankExpense->reference_number) }}" placeholder="Contoh: No. Faktur / Referensi Dokumen" style="height:42px;">
+                    </div>
+
+                    {{-- Baris 4 Kiri: Kategori / Group --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Kategori / Group</label>
+                        <select name="group" class="form-control" style="height:42px;">
+                            <option value="">-- Pilih Kategori --</option>
+                            @foreach($groups as $grpKey => $grpLabel)
+                            <option value="{{ $grpKey }}" {{ old('group', $cashBankExpense->group) === $grpKey ? 'selected' : '' }}>{{ $grpLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    {{-- Baris 4 Kanan: Upload Document --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Upload Document (Opsional)</label>
+                        <input type="file" name="document_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" style="height:42px; padding:6px 12px;">
+                        @if($cashBankExpense->document_file)
+                        <div style="font-size:11px; margin-top:3px;"><a href="{{ Storage::url($cashBankExpense->document_file) }}" target="_blank" style="color:var(--primary);">Lihat file saat ini</a></div>
+                        @else
+                        <div style="font-size:11px; color:var(--text-secondary); margin-top:3px;">PDF, JPG, PNG maks 5MB</div>
+                        @endif
+                    </div>
+
+                    {{-- Baris 5 Kiri: Notes --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Notes (Keterangan) <span style="color:var(--danger);">*</span></label>
+                        <textarea name="notes" class="form-control" rows="2" placeholder="Masukkan keterangan transaksi pengeluaran..." required style="resize:vertical;">{{ old('notes', $cashBankExpense->notes) }}</textarea>
+                    </div>
+
+                    {{-- Baris 5 Kanan: Amount Summary Box --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Total Pengeluaran (Amount)</label>
+                        <div style="background:#f1f5f9; border:1px dashed #cbd5e1; border-radius:8px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; min-height:58px;">
+                            <span style="font-size:12px; color:#64748b; display:inline-flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-calculator" style="color:#94a3b8; font-size:14px;"></i>
+                                <span>Total dari Detail Items</span>
+                            </span>
+                            <span style="font-size:18px; font-weight:800; color:#dc2626; font-family:monospace;">
+                                IDR <span x-text="formatAmount(totalAmount)"></span>
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -96,7 +117,7 @@
         <div class="card" style="margin-bottom:20px;">
             <div class="card-body" style="padding:20px;">
                 <h3 style="margin:0 0 16px; font-size:16px; font-weight:700;">Cash Bank Expense Detail</h3>
-                <button type="button" class="btn btn-primary btn-sm" style="margin-bottom:16px;" @click="addItem()"><i class="fa-solid fa-plus"></i> + Add to List</button>
+                <button type="button" class="btn btn-primary btn-sm" style="margin-bottom:16px;" @click="addItem()"><i class="fa-solid fa-plus"></i> Add to List</button>
                 <div class="table-responsive">
                     <table class="erp-table">
                         <thead>
