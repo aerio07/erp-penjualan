@@ -98,31 +98,19 @@
                         <div style="font-weight:700; color:var(--text-primary);">[{{ $cashBankExpense->account->code ?? '' }}] {{ $cashBankExpense->account->name ?? '-' }}</div>
                     </div>
 
-                    {{-- Baris 3 Kiri: No. Kas/Bank/Giro --}}
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Kas/Bank/Giro</div>
-                        <div style="font-family:monospace; font-weight:600;">{{ $cashBankExpense->voucher_number ?? '-' }}</div>
-                    </div>
-
-                    {{-- Baris 3 Kanan: No. Reference --}}
+                    {{-- Baris 3 Kiri: No. Reference --}}
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Reference</div>
                         <div>{{ $cashBankExpense->reference_number ?? '-' }}</div>
                     </div>
 
-                    {{-- Baris 4 Kiri: Kategori --}}
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Kategori / Group</div>
-                        <div style="font-weight:600;">{{ $cashBankExpense->group_label }}</div>
-                    </div>
-
-                    {{-- Baris 4 Kanan: Dibuat Oleh --}}
+                    {{-- Baris 3 Kanan: Dibuat Oleh --}}
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Dibuat Oleh</div>
                         <div>{{ $cashBankExpense->creator->name ?? '-' }}</div>
                     </div>
 
-                    {{-- Baris 5: Keterangan (Span 2) --}}
+                    {{-- Baris 4: Keterangan (Span 2) --}}
                     <div style="grid-column: span 2;">
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Keterangan / Notes</div>
                         <div style="color:var(--text-primary);">{{ $cashBankExpense->notes ?? '-' }}</div>

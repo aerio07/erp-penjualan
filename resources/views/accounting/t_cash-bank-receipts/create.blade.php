@@ -76,42 +76,37 @@
                         @enderror
                     </div>
 
-                    {{-- Baris 3 Kiri: No. Kas/Bank/Giro --}}
-                    <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">No. Kas/Bank/Giro</label>
-                        <input type="text" name="voucher_number" class="form-control" value="{{ old('voucher_number') }}" placeholder="Contoh: No. Cek / BG / Ref Transfer / BKM" style="height:42px;">
-                    </div>
-
-                    {{-- Baris 3 Kanan: No. Reference --}}
+                    {{-- Baris 3 Kiri: No. Reference --}}
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label">No. Reference</label>
                         <input type="text" name="reference_number" class="form-control" value="{{ old('reference_number') }}" placeholder="Contoh: No. Faktur / Referensi Dokumen" style="height:42px;">
                     </div>
 
-                    {{-- Baris 4 Kiri: Kategori / Group --}}
-                    <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Kategori / Group <span style="color:#ef4444; font-weight:700;">*</span></label>
-                        <select name="group" class="form-control" required style="height:42px; {{ $errors->has('group') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
-                            <option value="">-- Pilih Kategori --</option>
-                            @foreach($groups as $grpKey => $grpLabel)
-                            <option value="{{ $grpKey }}" {{ old('group') === $grpKey ? 'selected' : '' }}>{{ $grpLabel }}</option>
-                            @endforeach
-                        </select>
-                        @error('group')
-                        <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
-                            <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
-                        </div>
-                        @enderror
-                    </div>
-
-                    {{-- Baris 4 Kanan: Upload Document --}}
-                    <div class="form-group" style="margin-bottom:0;">
+                    {{-- Baris 3 Kanan: Upload Document --}}
+                    <div class="form-group" style="margin-bottom:0;" x-data="{ fileName: '', fileUrl: '' }">
                         <label class="form-label">Upload Document</label>
-                        <input type="file" name="document_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" style="height:42px; padding:6px 12px;">
-                        <div style="font-size:11px; color:var(--text-secondary); margin-top:3px;">PDF, JPG, PNG maks 5MB</div>
+                        <input type="file" name="document_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" style="height:42px; padding:6px 12px;"
+                               @change="
+                                   const f = $event.target.files[0];
+                                   if (f) {
+                                       fileName = f.name;
+                                       fileUrl = URL.createObjectURL(f);
+                                   } else {
+                                       fileName = '';
+                                       fileUrl = '';
+                                   }
+                               ">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+                            <span style="font-size:11px; color:var(--text-secondary);">PDF, JPG, PNG maks 5MB</span>
+                            <template x-if="fileUrl">
+                                <a :href="fileUrl" target="_blank" style="color:var(--primary); font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Lihat File (<span x-text="fileName"></span>)
+                                </a>
+                            </template>
+                        </div>
                     </div>
 
-                    {{-- Baris 5 Kiri: Notes --}}
+                    {{-- Baris 4 Kiri: Notes --}}
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label">Notes (Keterangan) <span style="color:#ef4444; font-weight:700;">*</span></label>
                         <textarea name="notes" class="form-control" rows="2" placeholder="Masukkan keterangan transaksi penerimaan..." required style="resize:vertical; {{ $errors->has('notes') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">{{ old('notes') }}</textarea>
@@ -122,10 +117,10 @@
                         @enderror
                     </div>
 
-                    {{-- Baris 5 Kanan: Total Penerimaan (Amount) --}}
+                    {{-- Baris 4 Kanan: Total Penerimaan (Amount) --}}
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label">Total Penerimaan (Amount)</label>
-                        <input type="text" class="form-control" :value="'IDR ' + formatAmount(totalAmount)" readonly disabled style="background:#f1f5f9; color:#1e293b; font-weight:600; cursor:not-allowed; height:42px;">
+                        <input type="text" class="form-control" :value="'IDR ' + formatAmount(totalAmount)" readonly disabled tabindex="-1" style="background:#f1f5f9; color:#1e293b; font-weight:600; cursor:default; height:42px; pointer-events:none; user-select:none;">
                     </div>
                 </div>
             </div>
