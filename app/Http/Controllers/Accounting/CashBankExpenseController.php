@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Accounting;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppInterface;
 use App\Models\CashBankExpense;
 use App\Models\CashBankExpenseItem;
 use App\Models\ChartOfAccount;
@@ -15,6 +16,7 @@ use App\Traits\GeneratesDocumentNumber;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -42,60 +44,82 @@ class CashBankExpenseController extends Controller
         return view('accounting.cash-bank-expenses.index', compact('expenses', 'groups'));
     }
 
-    protected function getKasAccounts()
+    /**
+     * Ambil daftar Chart of Account dari Interface Akuntansi berdasarkan kode/nama variabel.
+     */
+    protected function getAccountsFromInterface(string $variableName): Collection
     {
-        // Cari akun induk KAS (nama 'Kas' atau kode '1-1100')
-        $kasParent = ChartOfAccount::where('is_active', true)
-            ->where(function ($q) {
-                $q->whereRaw('LOWER(name) = ?', ['kas'])
-                  ->orWhere('code', '1-1100');
-            })->first();
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($variableName) {
+                $q->where(function ($sub) use ($variableName) {
+                    $sub->whereRaw('LOWER(value1) = ?', [strtolower($variableName)])
+                        ->orWhereRaw('LOWER(code) = ?', [strtolower($variableName)]);
+                });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
 
-        if ($kasParent && $kasParent->children()->where('is_active', true)->exists()) {
-            return $kasParent->children()->where('is_active', true)->orderBy('code')->get();
+        if (!$interface || $interface->details->isEmpty()) {
+            return collect();
         }
 
-        return ChartOfAccount::where('is_active', true)
-            ->where(function ($q) {
-                $q->whereRaw('LOWER(name) LIKE ?', ['%kas%'])
-                  ->orWhere('code', 'like', '1-110%');
-            })
-            ->whereRaw('LOWER(name) NOT LIKE ?', ['%bank%'])
-            ->orderBy('code')
-            ->get();
+        return $interface->details
+            ->map(fn($detail) => $detail->chartOfAccount)
+            ->filter(fn($coa) => $coa && $coa->is_active)
+            ->sortBy('code')
+            ->values();
     }
 
-    protected function getBankAccounts()
+    protected function getKasAccounts(): Collection
     {
-        // Cari akun induk BANK (nama 'Bank' atau kode '1-1150' atau '1-1100')
-        $bankParent = ChartOfAccount::where('is_active', true)
-            ->where(function ($q) {
-                $q->whereRaw('LOWER(name) = ?', ['bank'])
-                  ->orWhere('code', '1-1150');
-            })->first();
-
-        if ($bankParent && $bankParent->children()->where('is_active', true)->exists()) {
-            return $bankParent->children()->where('is_active', true)->orderBy('code')->get();
+        $accounts = $this->getAccountsFromInterface('var_kas');
+        if ($accounts->isNotEmpty()) {
+            return $accounts;
         }
 
-        return ChartOfAccount::where('is_active', true)
-            ->where(function ($q) {
-                $q->whereRaw('LOWER(name) LIKE ?', ['%bank%'])
-                  ->orWhere('code', 'like', '1-111%')
-                  ->orWhere('code', 'like', '1-112%');
-            })
+        return ChartOfAccount::getActiveKasAccounts();
+    }
+
+    protected function getBankAccounts(): Collection
+    {
+        $accounts = $this->getAccountsFromInterface('var_bank');
+        if ($accounts->isNotEmpty()) {
+            return $accounts;
+        }
+
+        return ChartOfAccount::getActiveBankAccounts();
+    }
+
+    protected function getExpenseAccounts(): Collection
+    {
+        $accounts = $this->getAccountsFromInterface('var_cash_bank_expense');
+        if ($accounts->isNotEmpty()) {
+            return $accounts;
+        }
+
+        $fallback = ChartOfAccount::where('type', 'expense')
+            ->where('is_active', true)
+            ->whereDoesntHave('children')
             ->orderBy('code')
             ->get();
+
+        if ($fallback->isEmpty()) {
+            $fallback = ChartOfAccount::where('is_active', true)
+                ->whereDoesntHave('children')
+                ->orderBy('code')
+                ->get();
+        }
+
+        return $fallback;
     }
 
     public function create(): View
     {
         $kasAccounts = $this->getKasAccounts();
         $bankAccounts = $this->getBankAccounts();
-        $accounts = ChartOfAccount::where('type', 'expense')->where('is_active', true)->orderBy('code')->get();
-        if ($accounts->isEmpty()) {
-            $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
-        }
+        $accounts = $this->getExpenseAccounts();
         $groups = CashBankExpense::GROUPS;
 
         return view('accounting.cash-bank-expenses.create', compact('kasAccounts', 'bankAccounts', 'accounts', 'groups'));
@@ -103,10 +127,20 @@ class CashBankExpenseController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        if ($request->has('items') && is_array($request->items)) {
+            $cleanedItems = $request->items;
+            foreach ($cleanedItems as &$item) {
+                if (isset($item['amount']) && is_string($item['amount'])) {
+                    $item['amount'] = (float) str_replace(['.', ','], ['', '.'], $item['amount']);
+                }
+            }
+            $request->merge(['items' => $cleanedItems]);
+        }
+
         $request->validate([
             'company_name'        => 'nullable|string|max:255',
             'type'                => 'required|in:KAS,BANK',
-            'group'               => 'nullable|string|in:' . implode(',', array_keys(CashBankExpense::GROUPS)),
+            'group'               => 'required|string|in:' . implode(',', array_keys(CashBankExpense::GROUPS)),
             'transaction_date'    => 'required|date',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
             'notes'               => 'required|string',
@@ -116,8 +150,17 @@ class CashBankExpenseController extends Controller
             'items.*.amount'      => 'required|numeric|min:0.01',
             'items.*.notes'       => 'required|string',
         ], [
-            'items.required' => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
-            'items.min'      => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
+            'transaction_date.required'    => 'Tanggal transaksi wajib diisi.',
+            'type.required'                => 'Tipe (KAS / BANK) wajib dipilih.',
+            'chart_of_account_id.required' => 'Akun Kas / Bank (Sumber Dana) wajib dipilih.',
+            'group.required'               => 'Kategori / Group wajib dipilih.',
+            'notes.required'               => 'Notes (keterangan) wajib diisi.',
+            'items.required'               => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
+            'items.min'                    => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
+            'items.*.chart_of_account_id.required' => 'Kode akun pada rincian item wajib dipilih.',
+            'items.*.amount.required'      => 'Jumlah nominal pada rincian item wajib diisi.',
+            'items.*.amount.min'           => 'Jumlah nominal minimal Rp 1.',
+            'items.*.notes.required'       => 'Catatan detail pada rincian item wajib diisi.',
         ]);
 
         return DB::transaction(function () use ($request) {
@@ -169,13 +212,27 @@ class CashBankExpenseController extends Controller
     public function edit(CashBankExpense $cashBankExpense): View
     {
         abort_if($cashBankExpense->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat diedit.');
-        $cashBankExpense->load(['items.account']);
+        $cashBankExpense->load(['items.account', 'account']);
         $kasAccounts = $this->getKasAccounts();
         $bankAccounts = $this->getBankAccounts();
-        $accounts = ChartOfAccount::where('type', 'expense')->where('is_active', true)->orderBy('code')->get();
-        if ($accounts->isEmpty()) {
-            $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
+        $accounts = $this->getExpenseAccounts();
+
+        // Pastikan akun sumber dana yang tersimpan tetap ada di pilihan
+        if ($cashBankExpense->account) {
+            if ($cashBankExpense->type === 'KAS' && !$kasAccounts->contains('id', $cashBankExpense->account->id)) {
+                $kasAccounts->prepend($cashBankExpense->account);
+            } elseif ($cashBankExpense->type === 'BANK' && !$bankAccounts->contains('id', $cashBankExpense->account->id)) {
+                $bankAccounts->prepend($cashBankExpense->account);
+            }
         }
+
+        // Pastikan akun detail item yang tersimpan tetap ada di pilihan
+        foreach ($cashBankExpense->items as $item) {
+            if ($item->account && !$accounts->contains('id', $item->account->id)) {
+                $accounts->prepend($item->account);
+            }
+        }
+
         $groups = CashBankExpense::GROUPS;
 
         return view('accounting.cash-bank-expenses.edit', compact('cashBankExpense', 'kasAccounts', 'bankAccounts', 'accounts', 'groups'));
@@ -185,10 +242,20 @@ class CashBankExpenseController extends Controller
     {
         abort_if($cashBankExpense->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat diubah.');
 
+        if ($request->has('items') && is_array($request->items)) {
+            $cleanedItems = $request->items;
+            foreach ($cleanedItems as &$item) {
+                if (isset($item['amount']) && is_string($item['amount'])) {
+                    $item['amount'] = (float) str_replace(['.', ','], ['', '.'], $item['amount']);
+                }
+            }
+            $request->merge(['items' => $cleanedItems]);
+        }
+
         $request->validate([
             'company_name'        => 'nullable|string|max:255',
             'type'                => 'required|in:KAS,BANK',
-            'group'               => 'nullable|string|in:' . implode(',', array_keys(CashBankExpense::GROUPS)),
+            'group'               => 'required|string|in:' . implode(',', array_keys(CashBankExpense::GROUPS)),
             'transaction_date'    => 'required|date',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
             'notes'               => 'required|string',
@@ -198,8 +265,17 @@ class CashBankExpenseController extends Controller
             'items.*.amount'      => 'required|numeric|min:0.01',
             'items.*.notes'       => 'required|string',
         ], [
-            'items.required' => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
-            'items.min'      => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
+            'transaction_date.required'    => 'Tanggal transaksi wajib diisi.',
+            'type.required'                => 'Tipe (KAS / BANK) wajib dipilih.',
+            'chart_of_account_id.required' => 'Akun Kas / Bank (Sumber Dana) wajib dipilih.',
+            'group.required'               => 'Kategori / Group wajib dipilih.',
+            'notes.required'               => 'Notes (keterangan) wajib diisi.',
+            'items.required'               => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
+            'items.min'                    => 'Minimal harus menambahkan 1 rincian item pengeluaran.',
+            'items.*.chart_of_account_id.required' => 'Kode akun pada rincian item wajib dipilih.',
+            'items.*.amount.required'      => 'Jumlah nominal pada rincian item wajib diisi.',
+            'items.*.amount.min'           => 'Jumlah nominal minimal Rp 1.',
+            'items.*.notes.required'       => 'Catatan detail pada rincian item wajib diisi.',
         ]);
 
         return DB::transaction(function () use ($request, $cashBankExpense) {

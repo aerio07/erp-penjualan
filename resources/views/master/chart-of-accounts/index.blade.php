@@ -87,7 +87,7 @@
                     @php $isChild = !empty($acc->parent_id); @endphp
                     <tr style="{{ $isChild ? 'background: #fafbfc;' : 'background: #ffffff;' }}">
                         <td style="font-family: monospace; font-size: 13px; font-weight: 700; white-space: nowrap;">
-                            <a href="{{ route('master.chart-of-accounts.show', $acc) }}" style="color: {{ $meta['color'] }}; text-decoration: none;" title="Lihat Mutasi">
+                            <a href="{{ route('master.chart-of-accounts.show', $acc) }}" style="color: {{ $meta['color'] }}; text-decoration: none;" title="Lihat Detail CoA">
                                 {{ $acc->code }}
                             </a>
                         </td>
@@ -145,7 +145,7 @@
                         </td>
                         <td class="col-actions">
                             <div style="display: flex; gap: 8px; justify-content: center; align-items: center;">
-                                <a href="{{ route('master.chart-of-accounts.show', $acc) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Mutasi Jurnal">
+                                <a href="{{ route('master.chart-of-accounts.show', $acc) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail CoA">
                                     <i class="fa-solid fa-eye"></i>
                                 </a>
                                 <a href="{{ route('master.chart-of-accounts.edit', $acc) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit Akun">

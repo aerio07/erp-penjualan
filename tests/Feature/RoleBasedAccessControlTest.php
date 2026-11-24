@@ -54,7 +54,7 @@ class RoleBasedAccessControlTest extends TestCase
         $dashResponse = $this->actingAs($finance)->get(route('dashboard'));
         $dashResponse->assertOk();
         $dashResponse->assertSee('Akuntansi');
-        $dashResponse->assertSee('Invoice Pembelian');
+        $dashResponse->assertSee('Faktur Pembelian');
         $dashResponse->assertSee('Invoice Penjualan');
         $dashResponse->assertDontSee('User Management');
     }

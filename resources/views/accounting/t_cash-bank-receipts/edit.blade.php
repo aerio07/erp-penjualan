@@ -15,7 +15,7 @@
     </div>
     @endif
 
-    <form method="POST" action="{{ route('accounting.cash-bank-receipts.update', $cashBankReceipt) }}" enctype="multipart/form-data" @submit="submitForm($event)">
+    <form method="POST" action="{{ route('accounting.cash-bank-receipts.update', $cashBankReceipt) }}" enctype="multipart/form-data" @submit="if(!validateForm($event)) return false;">
         @csrf @method('PUT')
 
         <div class="card" style="margin-bottom:20px;">
@@ -33,28 +33,43 @@
 
                     {{-- Baris 1 Kanan: Tanggal Transaksi --}}
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Tanggal Transaksi (Date) <span style="color:var(--danger);">*</span></label>
-                        <input type="date" name="transaction_date" class="form-control" value="{{ old('transaction_date', $cashBankReceipt->transaction_date?->format('Y-m-d')) }}" required style="height:42px;">
+                        <label class="form-label">Tanggal Transaksi (Date) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <input type="date" name="transaction_date" class="form-control" value="{{ old('transaction_date', $cashBankReceipt->transaction_date?->format('Y-m-d')) }}" required style="height:42px; {{ $errors->has('transaction_date') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
+                        @error('transaction_date')
+                        <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                            <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                        </div>
+                        @enderror
                     </div>
 
                     {{-- Baris 2 Kiri: Type --}}
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Type <span style="color:var(--danger);">*</span></label>
-                        <select name="type" class="form-control" x-model="type" @change="onTypeChange()" required style="font-weight:600; height:42px;">
+                        <label class="form-label">Type <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <select name="type" class="form-control" x-model="type" @change="onTypeChange()" required style="font-weight:600; height:42px; {{ $errors->has('type') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
                             <option value="KAS">KAS</option>
                             <option value="BANK">BANK</option>
                         </select>
+                        @error('type')
+                        <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                            <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                        </div>
+                        @enderror
                     </div>
 
                     {{-- Baris 2 Kanan: Akun Kas / Bank (Rekening Tujuan) --}}
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Akun Kas / Bank (Rekening Tujuan) <span style="color:var(--danger);">*</span></label>
-                        <select name="chart_of_account_id" class="form-control" x-model="chartOfAccountId" required style="height:42px;">
+                        <label class="form-label">Akun Kas / Bank (Rekening Tujuan) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <select name="chart_of_account_id" class="form-control" x-model="chartOfAccountId" required style="height:42px; {{ $errors->has('chart_of_account_id') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
                             <option value="">-- Pilih Akun Kas / Bank --</option>
                             <template x-for="acc in availableAccounts" :key="acc.id">
                                 <option :value="acc.id" :selected="acc.id == chartOfAccountId" x-text="'[' + acc.code + '] ' + acc.name"></option>
                             </template>
                         </select>
+                        @error('chart_of_account_id')
+                        <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                            <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                        </div>
+                        @enderror
                     </div>
 
                     {{-- Baris 3 Kiri: No. Kas/Bank/Giro --}}
@@ -71,13 +86,18 @@
 
                     {{-- Baris 4 Kiri: Kategori / Group --}}
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Kategori / Group</label>
-                        <select name="group" class="form-control" style="height:42px;">
+                        <label class="form-label">Kategori / Group <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <select name="group" class="form-control" required style="height:42px; {{ $errors->has('group') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
                             <option value="">-- Pilih Kategori --</option>
                             @foreach($groups as $grpKey => $grpLabel)
                             <option value="{{ $grpKey }}" {{ old('group', $cashBankReceipt->group) === $grpKey ? 'selected' : '' }}>{{ $grpLabel }}</option>
                             @endforeach
                         </select>
+                        @error('group')
+                        <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                            <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                        </div>
+                        @enderror
                     </div>
 
                     {{-- Baris 4 Kanan: Upload Document --}}
@@ -93,22 +113,19 @@
 
                     {{-- Baris 5 Kiri: Notes --}}
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Notes (Keterangan) <span style="color:var(--danger);">*</span></label>
-                        <textarea name="notes" class="form-control" rows="2" placeholder="Masukkan keterangan transaksi penerimaan..." required style="resize:vertical;">{{ old('notes', $cashBankReceipt->notes) }}</textarea>
+                        <label class="form-label">Notes (Keterangan) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <textarea name="notes" class="form-control" rows="2" placeholder="Masukkan keterangan transaksi penerimaan..." required style="resize:vertical; {{ $errors->has('notes') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">{{ old('notes', $cashBankReceipt->notes) }}</textarea>
+                        @error('notes')
+                        <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                            <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                        </div>
+                        @enderror
                     </div>
 
-                    {{-- Baris 5 Kanan: Amount Summary Box --}}
+                    {{-- Baris 5 Kanan: Total Penerimaan (Amount) --}}
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label">Total Penerimaan (Amount)</label>
-                        <div style="background:#f1f5f9; border:1px dashed #cbd5e1; border-radius:8px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; min-height:58px;">
-                            <span style="font-size:12px; color:#64748b; display:inline-flex; align-items:center; gap:6px;">
-                                <i class="fa-solid fa-calculator" style="color:#94a3b8; font-size:14px;"></i>
-                                <span>Total dari Detail Items</span>
-                            </span>
-                            <span style="font-size:18px; font-weight:800; color:#059669; font-family:monospace;">
-                                IDR <span x-text="formatAmount(totalAmount)"></span>
-                            </span>
-                        </div>
+                        <input type="text" class="form-control" :value="'IDR ' + formatAmount(totalAmount)" readonly disabled style="background:#f1f5f9; color:#1e293b; font-weight:600; cursor:not-allowed; height:42px;">
                     </div>
                 </div>
             </div>
@@ -117,16 +134,21 @@
         <div class="card" style="margin-bottom:20px;">
             <div class="card-body" style="padding:20px;">
                 <h3 style="margin:0 0 16px; font-size:16px; font-weight:700;">Cash Bank Receipt Detail</h3>
+                @error('items')
+                <div style="color:#ef4444; font-size:12px; font-weight:600; margin-bottom:12px; display:flex; align-items:center; gap:4px; background:#fef2f2; padding:8px 12px; border-radius:6px; border:1px solid #fecaca;">
+                    <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                </div>
+                @enderror
                 <button type="button" class="btn btn-primary btn-sm" style="margin-bottom:16px;" @click="addItem()"><i class="fa-solid fa-plus"></i> Add to List</button>
                 <div class="table-responsive">
                     <table class="erp-table">
                         <thead>
                             <tr>
                                 <th style="width:50px;">No</th>
-                                <th>Kode Akun</th>
+                                <th>Kode Akun <span style="color:#ef4444; font-weight:700;">*</span></th>
                                 <th>Deskripsi</th>
-                                <th style="text-align:right;">Jumlah</th>
-                                <th>Catatan Detail <span style="color:var(--danger);">*</span></th>
+                                <th style="text-align:right;">Jumlah <span style="color:#ef4444; font-weight:700;">*</span></th>
+                                <th>Catatan Detail <span style="color:#ef4444; font-weight:700;">*</span></th>
                                 <th style="text-align:center;">Action</th>
                             </tr>
                         </thead>
@@ -136,14 +158,25 @@
                                     <td style="text-align:center;" x-text="idx+1"></td>
                                     <td>
                                         <select :name="`items[${idx}][chart_of_account_id]`" class="form-control" x-model="item.chart_of_account_id" required style="min-width:200px;">
-                                            <option value="">-- Pilih Akun Pendapatan --</option>
+                                            <option value="">-- Pilih Akun --</option>
                                             @foreach($accounts as $acc)
                                             <option value="{{ $acc->id }}">[{{ $acc->code }}] {{ $acc->name }}</option>
                                             @endforeach
                                         </select>
                                     </td>
                                     <td><input type="text" :name="`items[${idx}][description]`" class="form-control" x-model="item.description" placeholder="Deskripsi..."></td>
-                                    <td><input type="number" :name="`items[${idx}][amount]`" class="form-control" x-model.number="item.amount" @input="calcTotal()" min="0" step="1" style="text-align:right; min-width:130px;"></td>
+                                    <td>
+                                        <input type="text" 
+                                               inputmode="numeric" 
+                                               :value="formatRupiah(item.amount)" 
+                                               @input="onAmountInput(item, $event)" 
+                                               @focus="$event.target.select()" 
+                                               @blur="if(item.amount) $event.target.value = formatRupiah(item.amount)" 
+                                               class="form-control" 
+                                               placeholder="0" 
+                                               style="text-align:right; min-width:130px; font-weight:600;">
+                                        <input type="hidden" :name="`items[${idx}][amount]`" :value="item.amount">
+                                    </td>
                                     <td><input type="text" :name="`items[${idx}][notes]`" class="form-control" x-model="item.notes" placeholder="Catatan..." required style="min-width:160px;"></td>
                                     <td style="text-align:center;"><button type="button" class="btn btn-danger btn-sm btn-icon" @click="removeItem(idx)"><i class="fa-solid fa-trash"></i></button></td>
                                 </tr>
@@ -217,13 +250,70 @@ function cashBankEditForm(existingItems) {
         formatAmount(val) {
             return new Intl.NumberFormat('id-ID').format(val || 0);
         },
-        submitForm(e) {
-            const valid = this.items.filter(i => i.chart_of_account_id && parseFloat(i.amount) > 0);
-            if (valid.length === 0) {
+        formatRupiah(val) {
+            if (val === undefined || val === null || val === '') return '';
+            let num = typeof val === 'number' ? Math.round(val) : parseInt(String(val).replace(/\D/g, ''), 10);
+            if (isNaN(num) || num === 0) return '';
+            return new Intl.NumberFormat('id-ID').format(num);
+        },
+        unformatRupiah(val) {
+            if (val === undefined || val === null || val === '') return 0;
+            if (typeof val === 'number') return Math.round(val);
+            let digits = String(val).replace(/\D/g, '');
+            return digits ? parseInt(digits, 10) : 0;
+        },
+        onAmountInput(item, e) {
+            let oldVal = e.target.value;
+            let oldCursor = e.target.selectionStart;
+            let digitsBefore = oldVal.slice(0, oldCursor).replace(/\D/g, '').length;
+
+            let digits = oldVal.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+            let formatted = digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+            e.target.value = formatted;
+
+            let newCursor = formatted.length;
+            if (digitsBefore === 0) {
+                newCursor = 0;
+            } else {
+                let count = 0;
+                for (let i = 0; i < formatted.length; i++) {
+                    if (/\d/.test(formatted[i])) count++;
+                    if (count === digitsBefore) {
+                        newCursor = i + 1;
+                        break;
+                    }
+                }
+            }
+            e.target.setSelectionRange(newCursor, newCursor);
+
+            item.amount = digits ? parseInt(digits, 10) : 0;
+            this.calcTotal();
+        },
+        validateForm(e) {
+            if (this.items.length === 0) {
+                alert('Minimal harus menambahkan 1 rincian item penerimaan.');
                 e.preventDefault();
-                alert('Detail penerimaan harus memiliki minimal 1 item dengan akun dan jumlah lebih dari 0.');
                 return false;
             }
+            for (let i = 0; i < this.items.length; i++) {
+                let it = this.items[i];
+                if (!it.chart_of_account_id) {
+                    alert('Baris ke-' + (i + 1) + ': Kode Akun wajib dipilih.');
+                    e.preventDefault();
+                    return false;
+                }
+                if (!it.amount || it.amount <= 0) {
+                    alert('Baris ke-' + (i + 1) + ': Jumlah nominal harus lebih dari 0.');
+                    e.preventDefault();
+                    return false;
+                }
+                if (!it.notes || !it.notes.trim()) {
+                    alert('Baris ke-' + (i + 1) + ': Catatan Detail wajib diisi.');
+                    e.preventDefault();
+                    return false;
+                }
+            }
+            return true;
         }
     }
 }

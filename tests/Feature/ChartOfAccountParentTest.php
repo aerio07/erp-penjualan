@@ -243,4 +243,121 @@ class ChartOfAccountParentTest extends TestCase
         $response->assertSee('JE-TEST-001');
         $response->assertSee('5.000.000');
     }
+
+    public function test_dynamic_hierarchical_leaf_accounts_for_kas_and_bank(): void
+    {
+        // Induk Kas & Bank
+        $kasBankInduk = ChartOfAccount::create([
+            'code'           => '1-1000',
+            'name'           => 'Kas & Bank',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        // Induk Kas
+        $kasInduk = ChartOfAccount::create([
+            'parent_id'      => $kasBankInduk->id,
+            'code'           => '1-1100',
+            'name'           => 'Kas',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        // Anak Kas: Kas Kecil & Kas Besar
+        $kasKecil = ChartOfAccount::create([
+            'parent_id'      => $kasInduk->id,
+            'code'           => '1-1101',
+            'name'           => 'Kas Kecil',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        $kasBesar = ChartOfAccount::create([
+            'parent_id'      => $kasInduk->id,
+            'code'           => '1-1102',
+            'name'           => 'Kas Besar',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        // Sub-anak (Cucu) di bawah Kas Kecil: Kas IDR & Kas USD
+        $kasIdr = ChartOfAccount::create([
+            'parent_id'      => $kasKecil->id,
+            'code'           => '1-1101-01',
+            'name'           => 'Kas Kecil IDR',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        $kasUsd = ChartOfAccount::create([
+            'parent_id'      => $kasKecil->id,
+            'code'           => '1-1101-02',
+            'name'           => 'Kas Kecil USD',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        // Induk Bank
+        $bankInduk = ChartOfAccount::create([
+            'parent_id'      => $kasBankInduk->id,
+            'code'           => '1-1150',
+            'name'           => 'Bank',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        // Anak Bank: BCA, Mandiri, BNI
+        $bankBca = ChartOfAccount::create([
+            'parent_id'      => $bankInduk->id,
+            'code'           => '1-1110',
+            'name'           => 'Bank BCA',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        $bankMandiri = ChartOfAccount::create([
+            'parent_id'      => $bankInduk->id,
+            'code'           => '1-1120',
+            'name'           => 'Bank Mandiri',
+            'type'           => 'asset',
+            'normal_balance' => 'debit',
+            'is_active'      => true,
+        ]);
+
+        // 1. Verifikasi getActiveKasAccounts hanya menghasilkan akun leaf (ujung)
+        $kasLeaves = ChartOfAccount::getActiveKasAccounts();
+        $kasCodes = $kasLeaves->pluck('code')->all();
+
+        // Kas Kecil bukan leaf karena punya anak (Kas IDR & Kas USD)
+        $this->assertNotContains('1-1100', $kasCodes, 'Induk Kas tidak boleh muncul');
+        $this->assertNotContains('1-1101', $kasCodes, 'Kas Kecil tidak boleh muncul karena punya sub-anak');
+        $this->assertContains('1-1101-01', $kasCodes, 'Kas Kecil IDR harus muncul');
+        $this->assertContains('1-1101-02', $kasCodes, 'Kas Kecil USD harus muncul');
+        $this->assertContains('1-1102', $kasCodes, 'Kas Besar harus muncul');
+
+        // 2. Verifikasi getActiveBankAccounts
+        $bankLeaves = ChartOfAccount::getActiveBankAccounts();
+        $bankCodes = $bankLeaves->pluck('code')->all();
+
+        $this->assertNotContains('1-1150', $bankCodes, 'Induk Bank tidak boleh muncul');
+        $this->assertContains('1-1110', $bankCodes, 'Bank BCA harus muncul');
+        $this->assertContains('1-1120', $bankCodes, 'Bank Mandiri harus muncul');
+
+        // 3. Verifikasi pada tampilan Cash Bank Expense create form
+        $response = $this->actingAs($this->finance)->get(route('accounting.cash-bank-expenses.create'));
+        $response->assertStatus(200);
+        $response->assertSee('Kas Kecil IDR');
+        $response->assertSee('Kas Kecil USD');
+        $response->assertSee('Kas Besar');
+        $response->assertSee('Bank BCA');
+        $response->assertSee('Bank Mandiri');
+    }
 }

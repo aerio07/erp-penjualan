@@ -10,6 +10,7 @@ use App\Http\Controllers\Master\SupplierController;
 use App\Http\Controllers\Master\CustomerController;
 use App\Http\Controllers\Master\ChartOfAccountController;
 use App\Http\Controllers\Master\UserController;
+use App\Http\Controllers\Master\GeneralController;
 // Purchase
 use App\Http\Controllers\Purchase\PurchaseRequestController;
 use App\Http\Controllers\Purchase\PurchaseOrderController;
@@ -42,6 +43,7 @@ use App\Http\Controllers\Accounting\CashBankReceiptController;
 use App\Http\Controllers\Accounting\CashBankExpenseController;
 use App\Http\Controllers\Accounting\DebitNoteController;
 use App\Http\Controllers\Accounting\CreditNoteController;
+use App\Http\Controllers\Accounting\InterfaceController;
 // Approval
 use App\Http\Controllers\ApprovalController;
 use Illuminate\Support\Facades\Route;
@@ -74,6 +76,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('suppliers', SupplierController::class);
         Route::patch('customers/{customer}/toggle-status', [CustomerController::class, 'toggleStatus'])->name('customers.toggle-status');
         Route::resource('customers', CustomerController::class);
+        Route::resource('generals', GeneralController::class);
     });
 
     Route::middleware('role:admin,finance')->prefix('master')->name('master.')->group(function () {
@@ -212,6 +215,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('periods/{period}', [PeriodController::class, 'show'])->name('periods.show');
         Route::post('periods/{period}/close', [PeriodController::class, 'close'])->name('periods.close');
         Route::post('periods/{period}/reopen', [PeriodController::class, 'reopen'])->name('periods.reopen');
+
+        // Interface Akuntansi (Mapping General -> CoA)
+        Route::patch('interfaces/{interface}/toggle-status', [InterfaceController::class, 'toggleStatus'])->name('interfaces.toggle-status');
+        Route::resource('interfaces', InterfaceController::class);
 
         Route::prefix('reports')->name('reports.')->group(function () {
             Route::get('ledger', [ReportController::class, 'ledger'])->name('ledger');

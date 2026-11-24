@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Accounting;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppInterface;
 use App\Models\CashBankReceipt;
 use App\Models\CashBankReceiptItem;
 use App\Models\ChartOfAccount;
@@ -15,6 +16,7 @@ use App\Traits\GeneratesDocumentNumber;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -42,60 +44,82 @@ class CashBankReceiptController extends Controller
         return view('accounting.cash-bank-receipts.index', compact('receipts', 'groups'));
     }
 
-    protected function getKasAccounts()
+    /**
+     * Ambil daftar Chart of Account dari Interface Akuntansi berdasarkan kode/nama variabel.
+     */
+    protected function getAccountsFromInterface(string $variableName): Collection
     {
-        // Cari akun induk KAS (nama 'Kas' atau kode '1-1100')
-        $kasParent = ChartOfAccount::where('is_active', true)
-            ->where(function ($q) {
-                $q->whereRaw('LOWER(name) = ?', ['kas'])
-                  ->orWhere('code', '1-1100');
-            })->first();
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($variableName) {
+                $q->where(function ($sub) use ($variableName) {
+                    $sub->whereRaw('LOWER(value1) = ?', [strtolower($variableName)])
+                        ->orWhereRaw('LOWER(code) = ?', [strtolower($variableName)]);
+                });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
 
-        if ($kasParent && $kasParent->children()->where('is_active', true)->exists()) {
-            return $kasParent->children()->where('is_active', true)->orderBy('code')->get();
+        if (!$interface || $interface->details->isEmpty()) {
+            return collect();
         }
 
-        return ChartOfAccount::where('is_active', true)
-            ->where(function ($q) {
-                $q->whereRaw('LOWER(name) LIKE ?', ['%kas%'])
-                  ->orWhere('code', 'like', '1-110%');
-            })
-            ->whereRaw('LOWER(name) NOT LIKE ?', ['%bank%'])
-            ->orderBy('code')
-            ->get();
+        return $interface->details
+            ->map(fn($detail) => $detail->chartOfAccount)
+            ->filter(fn($coa) => $coa && $coa->is_active)
+            ->sortBy('code')
+            ->values();
     }
 
-    protected function getBankAccounts()
+    protected function getKasAccounts(): Collection
     {
-        // Cari akun induk BANK (nama 'Bank' atau kode '1-1150' atau '1-1100')
-        $bankParent = ChartOfAccount::where('is_active', true)
-            ->where(function ($q) {
-                $q->whereRaw('LOWER(name) = ?', ['bank'])
-                  ->orWhere('code', '1-1150');
-            })->first();
-
-        if ($bankParent && $bankParent->children()->where('is_active', true)->exists()) {
-            return $bankParent->children()->where('is_active', true)->orderBy('code')->get();
+        $accounts = $this->getAccountsFromInterface('var_kas');
+        if ($accounts->isNotEmpty()) {
+            return $accounts;
         }
 
-        return ChartOfAccount::where('is_active', true)
-            ->where(function ($q) {
-                $q->whereRaw('LOWER(name) LIKE ?', ['%bank%'])
-                  ->orWhere('code', 'like', '1-111%')
-                  ->orWhere('code', 'like', '1-112%');
-            })
+        return ChartOfAccount::getActiveKasAccounts();
+    }
+
+    protected function getBankAccounts(): Collection
+    {
+        $accounts = $this->getAccountsFromInterface('var_bank');
+        if ($accounts->isNotEmpty()) {
+            return $accounts;
+        }
+
+        return ChartOfAccount::getActiveBankAccounts();
+    }
+
+    protected function getReceiptAccounts(): Collection
+    {
+        $accounts = $this->getAccountsFromInterface('var_cash_bank_receipt');
+        if ($accounts->isNotEmpty()) {
+            return $accounts;
+        }
+
+        $fallback = ChartOfAccount::where('type', 'revenue')
+            ->where('is_active', true)
+            ->whereDoesntHave('children')
             ->orderBy('code')
             ->get();
+
+        if ($fallback->isEmpty()) {
+            $fallback = ChartOfAccount::where('is_active', true)
+                ->whereDoesntHave('children')
+                ->orderBy('code')
+                ->get();
+        }
+
+        return $fallback;
     }
 
     public function create(): View
     {
         $kasAccounts = $this->getKasAccounts();
         $bankAccounts = $this->getBankAccounts();
-        $accounts = ChartOfAccount::where('type', 'revenue')->where('is_active', true)->orderBy('code')->get();
-        if ($accounts->isEmpty()) {
-            $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
-        }
+        $accounts = $this->getReceiptAccounts();
         $groups = CashBankReceipt::GROUPS;
 
         return view('accounting.cash-bank-receipts.create', compact('kasAccounts', 'bankAccounts', 'accounts', 'groups'));
@@ -103,10 +127,20 @@ class CashBankReceiptController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        if ($request->has('items') && is_array($request->items)) {
+            $cleanedItems = $request->items;
+            foreach ($cleanedItems as &$item) {
+                if (isset($item['amount']) && is_string($item['amount'])) {
+                    $item['amount'] = (float) str_replace(['.', ','], ['', '.'], $item['amount']);
+                }
+            }
+            $request->merge(['items' => $cleanedItems]);
+        }
+
         $request->validate([
             'company_name'        => 'nullable|string|max:255',
             'type'                => 'required|in:KAS,BANK',
-            'group'               => 'nullable|string|in:' . implode(',', array_keys(CashBankReceipt::GROUPS)),
+            'group'               => 'required|string|in:' . implode(',', array_keys(CashBankReceipt::GROUPS)),
             'transaction_date'    => 'required|date',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
             'notes'               => 'required|string',
@@ -116,8 +150,17 @@ class CashBankReceiptController extends Controller
             'items.*.amount'      => 'required|numeric|min:0.01',
             'items.*.notes'       => 'required|string',
         ], [
-            'items.required' => 'Minimal harus menambahkan 1 rincian item penerimaan.',
-            'items.min'      => 'Minimal harus menambahkan 1 rincian item penerimaan.',
+            'transaction_date.required'    => 'Tanggal transaksi wajib diisi.',
+            'type.required'                => 'Tipe (KAS / BANK) wajib dipilih.',
+            'chart_of_account_id.required' => 'Akun Kas / Bank (Sumber Dana) wajib dipilih.',
+            'group.required'               => 'Kategori / Group wajib dipilih.',
+            'notes.required'               => 'Notes (keterangan) wajib diisi.',
+            'items.required'               => 'Minimal harus menambahkan 1 rincian item penerimaan.',
+            'items.min'                    => 'Minimal harus menambahkan 1 rincian item penerimaan.',
+            'items.*.chart_of_account_id.required' => 'Kode akun pada rincian item wajib dipilih.',
+            'items.*.amount.required'      => 'Jumlah nominal pada rincian item wajib diisi.',
+            'items.*.amount.min'           => 'Jumlah nominal minimal Rp 1.',
+            'items.*.notes.required'       => 'Catatan detail pada rincian item wajib diisi.',
         ]);
 
         $validItems = collect($request->items ?? [])->filter(fn($i) => !empty($i['chart_of_account_id']) && (float)($i['amount'] ?? 0) > 0);
@@ -174,13 +217,27 @@ class CashBankReceiptController extends Controller
     public function edit(CashBankReceipt $cashBankReceipt): View
     {
         abort_if($cashBankReceipt->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat diedit.');
-        $cashBankReceipt->load(['items.account']);
+        $cashBankReceipt->load(['items.account', 'account']);
         $kasAccounts = $this->getKasAccounts();
         $bankAccounts = $this->getBankAccounts();
-        $accounts = ChartOfAccount::where('type', 'revenue')->where('is_active', true)->orderBy('code')->get();
-        if ($accounts->isEmpty()) {
-            $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
+        $accounts = $this->getReceiptAccounts();
+
+        // Pastikan akun sumber dana yang tersimpan tetap ada di pilihan
+        if ($cashBankReceipt->account) {
+            if ($cashBankReceipt->type === 'KAS' && !$kasAccounts->contains('id', $cashBankReceipt->account->id)) {
+                $kasAccounts->prepend($cashBankReceipt->account);
+            } elseif ($cashBankReceipt->type === 'BANK' && !$bankAccounts->contains('id', $cashBankReceipt->account->id)) {
+                $bankAccounts->prepend($cashBankReceipt->account);
+            }
         }
+
+        // Pastikan akun detail item yang tersimpan tetap ada di pilihan
+        foreach ($cashBankReceipt->items as $item) {
+            if ($item->account && !$accounts->contains('id', $item->account->id)) {
+                $accounts->prepend($item->account);
+            }
+        }
+
         $groups = CashBankReceipt::GROUPS;
 
         return view('accounting.cash-bank-receipts.edit', compact('cashBankReceipt', 'kasAccounts', 'bankAccounts', 'accounts', 'groups'));
@@ -190,10 +247,20 @@ class CashBankReceiptController extends Controller
     {
         abort_if($cashBankReceipt->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat diubah.');
 
+        if ($request->has('items') && is_array($request->items)) {
+            $cleanedItems = $request->items;
+            foreach ($cleanedItems as &$item) {
+                if (isset($item['amount']) && is_string($item['amount'])) {
+                    $item['amount'] = (float) str_replace(['.', ','], ['', '.'], $item['amount']);
+                }
+            }
+            $request->merge(['items' => $cleanedItems]);
+        }
+
         $request->validate([
             'company_name'        => 'nullable|string|max:255',
             'type'                => 'required|in:KAS,BANK',
-            'group'               => 'nullable|string|in:' . implode(',', array_keys(CashBankReceipt::GROUPS)),
+            'group'               => 'required|string|in:' . implode(',', array_keys(CashBankReceipt::GROUPS)),
             'transaction_date'    => 'required|date',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
             'notes'               => 'required|string',
@@ -203,8 +270,17 @@ class CashBankReceiptController extends Controller
             'items.*.amount'      => 'required|numeric|min:0.01',
             'items.*.notes'       => 'required|string',
         ], [
-            'items.required' => 'Minimal harus menambahkan 1 rincian item penerimaan.',
-            'items.min'      => 'Minimal harus menambahkan 1 rincian item penerimaan.',
+            'transaction_date.required'    => 'Tanggal transaksi wajib diisi.',
+            'type.required'                => 'Tipe (KAS / BANK) wajib dipilih.',
+            'chart_of_account_id.required' => 'Akun Kas / Bank (Sumber Dana) wajib dipilih.',
+            'group.required'               => 'Kategori / Group wajib dipilih.',
+            'notes.required'               => 'Notes (keterangan) wajib diisi.',
+            'items.required'               => 'Minimal harus menambahkan 1 rincian item penerimaan.',
+            'items.min'                    => 'Minimal harus menambahkan 1 rincian item penerimaan.',
+            'items.*.chart_of_account_id.required' => 'Kode akun pada rincian item wajib dipilih.',
+            'items.*.amount.required'      => 'Jumlah nominal pada rincian item wajib diisi.',
+            'items.*.amount.min'           => 'Jumlah nominal minimal Rp 1.',
+            'items.*.notes.required'       => 'Catatan detail pada rincian item wajib diisi.',
         ]);
 
         $validItems = collect($request->items ?? [])->filter(fn($i) => !empty($i['chart_of_account_id']) && (float)($i['amount'] ?? 0) > 0);

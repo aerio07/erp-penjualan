@@ -7,271 +7,284 @@
     $selectedParent = isset($parentAccounts) && $selectedParentId ? $parentAccounts->firstWhere('id', $selectedParentId) : null;
     $initialParentName = $selectedParent ? $selectedParent->name : (isset($chartOfAccount) && $chartOfAccount->parent ? $chartOfAccount->parent->name : '');
     $initialParentCode = $selectedParent ? $selectedParent->code : (isset($chartOfAccount) && $chartOfAccount->parent ? $chartOfAccount->parent->code : '');
+    $initialType = old('type', $selectedParent ? $selectedParent->type : ($chartOfAccount->type ?? 'asset'));
+    $initialActive = old('is_active', isset($chartOfAccount) ? ($chartOfAccount->is_active ? '1' : '0') : '1');
+    $initialBalance = old('normal_balance', $chartOfAccount->normal_balance ?? ($initialType === 'asset' || $initialType === 'expense' ? 'debit' : 'credit'));
+
+    $parentsList = [];
+    if (isset($parentAccounts)) {
+        foreach ($parentAccounts as $p) {
+            $parentsList[] = [
+                'id'      => $p->id,
+                'code'    => $p->code,
+                'name'    => $p->name,
+                'type'    => $p->type,
+                'balance' => $p->normal_balance,
+            ];
+        }
+    }
+    $allParentsJson = json_encode($parentsList);
 @endphp
 
 @section('content')
-<div class="animate-in" x-data="{
-    code: '{{ old('code', $chartOfAccount->code ?? '') }}',
-    subCode: '',
-    name: '{{ old('name', $chartOfAccount->name ?? '') }}',
-    type: '{{ old('type', $chartOfAccount->type ?? 'asset') }}',
-    normalBalance: '{{ old('normal_balance', $chartOfAccount->normal_balance ?? 'debit') }}',
-    parentId: '{{ $selectedParentId }}',
-    parentName: '{{ $initialParentName }}',
-    parentCode: '{{ $initialParentCode }}',
-    description: '{{ old('description', $chartOfAccount->description ?? '') }}',
-    isActive: {{ old('is_active', $chartOfAccount->is_active ?? true) ? 'true' : 'false' }},
-
-    init() {
-        if (this.parentCode && this.code) {
-            if (this.code.startsWith(this.parentCode + '-')) {
-                this.subCode = this.code.substring((this.parentCode + '-').length);
-            } else if (this.code.startsWith(this.parentCode)) {
-                this.subCode = this.code.substring(this.parentCode.length).replace(/^[-\.]/, '');
-            } else {
-                this.subCode = this.code;
-            }
-        } else {
-            this.subCode = this.code;
-        }
-        this.updateFullCode();
-    },
-
-    onParentChange(e) {
-        const sel = e.target;
-        const opt = sel.options[sel.selectedIndex];
-        this.parentId = sel.value;
-        this.parentName = opt.getAttribute('data-name') || '';
-        this.parentCode = opt.getAttribute('data-code') || '';
-        const pType = opt.getAttribute('data-type');
-        const pBal = opt.getAttribute('data-balance');
-        if (pType) { this.type = pType; }
-        if (pBal) { this.normalBalance = pBal; }
-        this.updateFullCode();
-    },
-
-    updateFullCode() {
-        const raw = (this.subCode || '').trim().toUpperCase();
-        if (this.parentCode) {
-            if (raw.startsWith(this.parentCode + '-')) {
-                this.code = raw;
-            } else if (raw.startsWith(this.parentCode)) {
-                const rest = raw.substring(this.parentCode.length).replace(/^[-\.]/, '');
-                this.code = rest ? this.parentCode + '-' + rest : this.parentCode;
-            } else {
-                const cleanSub = raw.replace(/^[-\.]/, '');
-                this.code = cleanSub ? this.parentCode + '-' + cleanSub : '';
-            }
-        } else {
-            this.code = raw;
-        }
-    },
-
-    onTypeChange(newType) {
-        this.type = newType;
-        if (newType === 'asset' || newType === 'expense') {
-            this.normalBalance = 'debit';
-        } else {
-            this.normalBalance = 'credit';
-        }
-    }
-}">
+<div class="animate-in max-w-4xl mx-auto" x-data="coaFormData()">
     <x-page-header 
-        :title="isset($chartOfAccount) ? 'Edit Akun: ' . $chartOfAccount->name : 'Tambah Akun CoA Baru'" 
-        subtitle="Konfigurasikan kode akun, hierarki induk, tipe kategori, dan saldo normal pembukuan" 
+        :title="isset($chartOfAccount) ? 'Edit Akun: ' . $chartOfAccount->name : 'Tambah Akun CoA'" 
+        subtitle="Kelola konfigurasi akun Chart of Accounts sistem akuntansi" 
         :back-url="route('master.chart-of-accounts.index')" 
     />
 
-    <div style="display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start;">
-        {{-- Form Column --}}
-        <div class="card" style="flex:1 1 560px; min-width:320px;">
-            <div class="card-header" style="background:#fafbfc;">
-                <h3><i class="fa-solid fa-file-pen" style="color:var(--primary); margin-right:8px;"></i> Formulir Informasi Akun</h3>
+    @if($errors->any())
+        <div class="mb-4 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg">
+            <div class="font-bold mb-1">Periksa kembali isian form:</div>
+            <ul class="list-disc list-inside text-xs">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+                <h3 class="text-lg font-bold text-slate-800">{{ isset($chartOfAccount) ? 'Form Edit Akun CoA' : 'Form Tambah Akun CoA' }}</h3>
+                <p class="text-xs text-slate-500">Isi parameter akun Chart of Account dengan teliti</p>
             </div>
-            <div class="card-body">
-                <form method="POST" action="{{ isset($chartOfAccount) ? route('master.chart-of-accounts.update', $chartOfAccount) : route('master.chart-of-accounts.store') }}" id="coaForm">
-                    @csrf
-                    @if(isset($chartOfAccount)) @method('PUT') @endif
+        </div>
 
-                    {{-- Row 1: Akun Induk & Kode Akun --}}
-                    <div class="form-row form-row-2">
-                        <div class="form-group">
-                            <label class="form-label">
-                                <i class="fa-solid fa-sitemap text-primary"></i> Akun Induk (Parent Account)
-                            </label>
-                            <select name="parent_id" class="form-control {{ $errors->has('parent_id') ? 'is-invalid' : '' }}" @change="onParentChange($event)">
-                                <option value="" data-name="" data-code="" data-type="" data-balance="">-- Tidak Ada (Akun Utama / Tingkat Teratas) --</option>
-                                @if(isset($parentAccounts))
-                                @foreach($parentAccounts as $p)
-                                <option value="{{ $p->id }}" data-name="{{ $p->name }}" data-code="{{ $p->code }}" data-type="{{ $p->type }}" data-balance="{{ $p->normal_balance }}"
-                                    {{ $selectedParentId == $p->id ? 'selected' : '' }}>
-                                    [{{ $p->code }}] {{ $p->name }} ({{ ucfirst($p->type) }})
-                                </option>
-                                @endforeach
-                                @endif
-                            </select>
-                            <span class="form-text" style="font-size:11px; color:var(--text-secondary); margin-top:3px; display:block;">Pilih akun induk jika akun ini merupakan sub-akun.</span>
-                            @error('parent_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        </div>
+        <form method="POST" action="{{ isset($chartOfAccount) ? route('master.chart-of-accounts.update', $chartOfAccount) : route('master.chart-of-accounts.store') }}" id="coaForm">
+            @csrf
+            @if(isset($chartOfAccount)) @method('PUT') @endif
 
-                        <div class="form-group">
-                            <label class="form-label">Kode Akun <span style="color:var(--danger);">*</span></label>
-                            <input type="hidden" name="code" :value="code">
-                            <div style="display:flex; align-items:stretch;">
-                                <template x-if="parentCode">
-                                    <span style="display:inline-flex; align-items:center; padding:0 12px; background:#f1f5f9; color:var(--primary); font-family:monospace; font-weight:700; font-size:13px; border:1px solid #cbd5e1; border-right:none; border-radius:6px 0 0 6px; user-select:none; white-space:nowrap;"
-                                          x-text="parentCode + ' -'">
-                                    </span>
-                                </template>
-                                <input type="text" x-model="subCode" @input="updateFullCode()"
-                                    :style="parentCode ? 'border-top-left-radius:0; border-bottom-left-radius:0;' : ''"
-                                    class="form-control {{ $errors->has('code') ? 'is-invalid' : '' }}"
-                                    required :placeholder="parentCode ? 'Contoh: 01, 10, 001' : 'Contoh: 1-1100, 1-1110, 5-2100'"
-                                    style="font-family:monospace; font-weight:700; text-transform:uppercase;">
-                            </div>
-                            @if(!$errors->has('code'))
-                            <span class="form-text" style="font-size:11px; color:var(--text-secondary); margin-top:3px; display:block;">
-                                <template x-if="parentCode">
-                                    <span>Kode akun induk (<strong x-text="parentCode"></strong>) otomatis terpasang sebagai awalan. Cukup masukkan kode akun langsung. Kode lengkap: <code x-text="code || '(Belum diisi)'"></code></span>
-                                </template>
-                                <template x-if="!parentCode">
-                                    <span>Format standar: <code>1-xxxx</code> (Aset), <code>2-xxxx</code> (Kewajiban), dst.</span>
-                                </template>
+            <div class="p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Baris 1 - Kiri: Tipe Akun (Dipilih lebih dulu) -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tipe Akun</label>
+                        <select name="type" x-model="type" @change="onTypeChange($event.target.value)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none {{ $errors->has('type') ? 'border-rose-500' : '' }}" required>
+                            <option value="asset">Aset (Aktiva)</option>
+                            <option value="liability">Kewajiban (Hutang)</option>
+                            <option value="equity">Ekuitas (Modal)</option>
+                            <option value="revenue">Pendapatan (Penjualan)</option>
+                            <option value="expense">Beban (Biaya Operasional)</option>
+                        </select>
+                        @error('type')
+                            <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Baris 1 - Kanan: Akun Induk (Otomatis difilter sesuai Tipe Akun) -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Akun Induk</label>
+                        <select name="parent_id" x-ref="parentSelect" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none {{ $errors->has('parent_id') ? 'border-rose-500' : '' }}" @change="onParentChange($event)">
+                            <option value="">-- Tidak Ada (Akun Induk Utama) --</option>
+                        </select>
+                        <span class="text-[11px] text-slate-400 mt-1 block">Daftar akun induk difilter otomatis sesuai tipe akun yang dipilih.</span>
+                        @error('parent_id')
+                            <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Baris 2 - Kiri: Kode Akun (Prefix Otomatis Berjenjang) -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Akun</label>
+                        <input type="hidden" name="code" :value="code">
+                        <div class="flex">
+                            <span class="inline-flex items-center px-3 text-xs font-mono font-bold text-slate-700 bg-slate-100 border border-r-0 border-slate-300 rounded-l-lg select-none whitespace-nowrap"
+                                  x-text="activePrefix">
                             </span>
-                            @endif
-                            @error('code')
-                            <div class="invalid-feedback" style="display:flex; align-items:flex-start; gap:6px; color:#b91c1c; font-size:12px; margin-top:6px; background:#fef2f2; padding:8px 10px; border-radius:6px; border:1px solid #fecaca;">
-                                <i class="fa-solid fa-circle-exclamation" style="margin-top:2px; flex-shrink:0;"></i>
-                                <span>{{ $message }}</span>
-                            </div>
-                            @enderror
+                            <input type="text" x-model="subCode" @input="updateFullCode()"
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-r-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono font-bold uppercase {{ $errors->has('code') ? 'border-rose-500' : '' }}"
+                                required :placeholder="parentCode ? 'Contoh: 01 atau 01-01' : 'Contoh: 1000 atau 1100'">
                         </div>
+                        <span class="text-[11px] text-slate-500 mt-1 block">
+                            Kode lengkap: <strong class="font-mono text-slate-800" x-text="code || '(Belum diisi)'"></strong>
+                        </span>
+                        @error('code')
+                            <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
 
-                    {{-- Row 2: Nama Akun & Tipe Akun --}}
-                    <div class="form-row form-row-2" style="margin-top:12px;">
-                        <div class="form-group">
-                            <label class="form-label">Nama Akun <span style="color:var(--danger);">*</span></label>
-                            <input type="text" name="name" x-model="name" value="{{ old('name', $chartOfAccount->name ?? '') }}"
-                                class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}" required placeholder="Contoh: Bank BCA, Kas Toko, Piutang Dagang">
-                            @error('name')
-                            <div class="invalid-feedback" style="display:flex; align-items:flex-start; gap:6px; color:#b91c1c; font-size:12px; margin-top:6px; background:#fef2f2; padding:8px 10px; border-radius:6px; border:1px solid #fecaca;">
-                                <i class="fa-solid fa-circle-exclamation" style="margin-top:2px; flex-shrink:0;"></i>
-                                <span>{{ $message }}</span>
-                            </div>
-                            @enderror
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Tipe Akun (Kategori) <span style="color:var(--danger);">*</span></label>
-                            <select name="type" x-model="type" @change="onTypeChange($event.target.value)" class="form-control {{ $errors->has('type') ? 'is-invalid' : '' }}" required>
-                                <option value="asset">Aset (Aktiva)</option>
-                                <option value="liability">Kewajiban (Hutang)</option>
-                                <option value="equity">Ekuitas (Modal)</option>
-                                <option value="revenue">Pendapatan (Penjualan)</option>
-                                <option value="expense">Beban / Biaya Operasional</option>
-                            </select>
-                            @error('type')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
+                    <!-- Baris 2 - Kanan: Saldo Normal (Debit / Kredit) -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Debit / Kredit (Saldo Normal)</label>
+                        <select name="normal_balance" x-model="normalBalance" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none {{ $errors->has('normal_balance') ? 'border-rose-500' : '' }}" required>
+                            <option value="debit">Debit</option>
+                            <option value="credit">Kredit</option>
+                        </select>
+                        @error('normal_balance')
+                            <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
 
-                    {{-- Row 3: Normal Balance & Keterangan --}}
-                    <div class="form-row form-row-2" style="margin-top:12px;">
-                        <div class="form-group">
-                            <label class="form-label">Normal Balance (Saldo Normal) <span style="color:var(--danger);">*</span></label>
-                            <div style="display:flex; gap:16px; padding:10px 14px; background:#f8fafc; border-radius:8px; border:1px solid var(--border);">
-                                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600;">
-                                    <input type="radio" name="normal_balance" value="debit" x-model="normalBalance" required>
-                                    <span style="color:#2563eb;"><i class="fa-solid fa-arrow-down" style="font-size:11px; margin-right:2px;"></i> Debit</span>
-                                    <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Aset & Beban)</span>
-                                </label>
-                                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600;">
-                                    <input type="radio" name="normal_balance" value="credit" x-model="normalBalance" required>
-                                    <span style="color:#dc2626;"><i class="fa-solid fa-arrow-up" style="font-size:11px; margin-right:2px;"></i> Kredit</span>
-                                    <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Hutang, Modal, Omset)</span>
-                                </label>
-                            </div>
-                            @error('normal_balance')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Keterangan / Fungsi Akun</label>
-                            <textarea name="description" x-model="description" class="form-control" rows="2" placeholder="Catatan kegunaan akun dalam transaksi...">{{ old('description', $chartOfAccount->description ?? '') }}</textarea>
-                        </div>
+                    <!-- Baris 3 - Kiri: Nama Akun -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Akun</label>
+                        <input type="text" name="name" x-model="name" value="{{ old('name', $chartOfAccount->name ?? '') }}"
+                            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none {{ $errors->has('name') ? 'border-rose-500' : '' }}"
+                            required placeholder="Contoh: Kas Toko, Bank BCA, Piutang Usaha">
+                        @error('name')
+                            <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
 
-                    <div class="form-group" style="margin-top:14px;">
-                        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; background:#f8fafc; padding:10px 14px; border-radius:8px; border:1px solid var(--border); width:fit-content;">
-                            <input type="checkbox" name="is_active" value="1" x-model="isActive" style="width:18px; height:18px; cursor:pointer;">
-                            <span style="font-size:14px; font-weight:600; color:var(--text-primary);">Status Akun Aktif (Dapat Dijurnal)</span>
-                        </label>
+                    <!-- Baris 3 - Kanan: Status Aktif -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                        <select name="is_active" x-model="isActive" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="1">Aktif</option>
+                            <option value="0">Nonaktif</option>
+                        </select>
+                        @error('is_active')
+                            <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
 
-                    <x-form-actions 
-                        :cancel-url="route('master.chart-of-accounts.index')" 
-                        :submit-label="isset($chartOfAccount) ? 'Perbarui Akun' : 'Simpan Akun CoA'" 
-                    />
-                </form>
-            </div>
-        </div>
-
-        {{-- Interactive Live Preview & Accounting Guide --}}
-        <div style="flex:0 0 340px; min-width:280px; display:flex; flex-direction:column; gap:20px;">
-            {{-- Live Mockup Preview Card --}}
-            <div class="card" style="border-top:3px solid var(--primary); background:#ffffff;">
-                <div class="card-header" style="background:#fafbfc;">
-                    <h3 style="font-size:14px; display:flex; align-items:center; gap:6px;">
-                        <i class="fa-solid fa-eye" style="color:var(--primary);"></i> Live Preview Akun
-                    </h3>
-                </div>
-                <div class="card-body" style="padding:18px;">
-                    <div style="padding:14px; background:#f8fafc; border-radius:10px; border:1px solid var(--border);">
-                        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
-                            <span style="font-family:monospace; font-size:14px; font-weight:800; color:var(--primary);" x-text="code || 'KODE-AKUN'"></span>
-                            <span class="badge" style="font-size:10px; text-transform:uppercase;"
-                                :class="normalBalance === 'debit' ? 'badge-confirmed' : 'badge-pending'"
-                                x-text="normalBalance.toUpperCase()"></span>
-                        </div>
-                        <div style="font-size:15px; font-weight:700; color:#1e293b; margin-bottom:6px;" x-text="name || 'Nama Akun Akan Tampil Di Sini'"></div>
-                        
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px;">
-                            <span style="display:inline-block; font-weight:600; text-transform:capitalize;" x-text="type"></span>
-                            <template x-if="parentName">
-                                <span> · Sub-akun dari: <strong style="color:var(--primary);" x-text="'[' + parentCode + '] ' + parentName"></strong></span>
-                            </template>
-                            <template x-if="!parentName">
-                                <span style="color:#64748b;"> · Akun Induk Level 1</span>
-                            </template>
-                        </div>
-
-                        <div style="font-size:12px; color:#64748b; font-style:italic;" x-text="description || 'Belum ada keterangan'"></div>
-
-                        <div style="margin-top:10px; padding-top:8px; border-top:1px dashed #cbd5e1; display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-size:11px; color:#64748b;">Status:</span>
-                            <span class="badge" :class="isActive ? 'badge-done' : 'badge-cancelled'" x-text="isActive ? 'Aktif' : 'Nonaktif'"></span>
-                        </div>
+                    <!-- Baris 4 - Full Width: Keterangan -->
+                    <div class="col-span-1 md:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan</label>
+                        <textarea name="description" x-model="description" rows="3" placeholder="Catatan atau fungsi akun (opsional)..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">{{ old('description', $chartOfAccount->description ?? '') }}</textarea>
+                        @error('description')
+                            <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
             </div>
 
-            {{-- Accounting Tip Card --}}
-            <div class="card" style="background:#f0f9ff; border:1px solid #bae6fd;">
-                <div class="card-body" style="padding:16px;">
-                    <div style="font-size:13px; font-weight:700; color:#0369a1; margin-bottom:6px; display:flex; align-items:center; gap:6px;">
-                        <i class="fa-solid fa-lightbulb" style="color:#0284c7;"></i> Panduan Akuntansi (CoA)
-                    </div>
-                    <ul style="font-size:12px; color:#0c4a6e; margin:0; padding-left:18px; line-height:1.6;">
-                        <li><strong>Aset & Beban</strong> bertambah di posisi <strong>Debit</strong>.</li>
-                        <li><strong>Kewajiban, Modal & Pendapatan</strong> bertambah di posisi <strong>Kredit</strong>.</li>
-                        <li>Memilih <strong>Akun Induk</strong> otomatis menyesuaikan Tipe, Normal Balance, dan awalan Kode Akun.</li>
-                    </ul>
-                </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+                <a href="{{ route('master.chart-of-accounts.index') }}" class="btn btn-secondary">
+                    Batal
+                </a>
+                <button type="submit" class="btn btn-primary">
+                    {{ isset($chartOfAccount) ? 'Perbarui Akun' : 'Simpan Akun CoA' }}
+                </button>
             </div>
-        </div>
+        </form>
     </div>
 </div>
+
+<script>
+function coaFormData() {
+    return {
+        allParents: {!! $allParentsJson !!},
+        code: '{{ old('code', $chartOfAccount->code ?? '') }}',
+        subCode: '',
+        name: '{{ old('name', $chartOfAccount->name ?? '') }}',
+        type: '{{ $initialType }}',
+        normalBalance: '{{ $initialBalance }}',
+        parentId: '{{ $selectedParentId }}',
+        parentName: '{{ $initialParentName }}',
+        parentCode: '{{ $initialParentCode }}',
+        description: '{{ old('description', $chartOfAccount->description ?? '') }}',
+        isActive: '{{ $initialActive }}',
+
+        get categoryPrefix() {
+            switch (this.type) {
+                case 'asset': return '1';
+                case 'liability': return '2';
+                case 'equity': return '3';
+                case 'revenue': return '4';
+                case 'expense': return '5';
+                default: return '1';
+            }
+        },
+
+        get activePrefix() {
+            if (this.parentCode) {
+                return this.parentCode + '-';
+            }
+            return this.categoryPrefix + '-';
+        },
+
+        init() {
+            this.renderParentOptions();
+            const prefix = this.activePrefix;
+            if (this.code) {
+                if (this.code.startsWith(prefix)) {
+                    this.subCode = this.code.substring(prefix.length);
+                } else if (this.parentCode && this.code.startsWith(this.parentCode + '-')) {
+                    this.subCode = this.code.substring((this.parentCode + '-').length);
+                } else if (this.code.startsWith(this.categoryPrefix + '-')) {
+                    this.subCode = this.code.substring((this.categoryPrefix + '-').length);
+                } else {
+                    this.subCode = this.code;
+                }
+            }
+            this.updateFullCode();
+        },
+
+        renderParentOptions() {
+            const sel = this.$refs.parentSelect;
+            if (!sel) return;
+            const currentVal = this.parentId;
+            sel.innerHTML = '<option value="">-- Tidak Ada (Akun Induk Utama) --</option>';
+            const filtered = this.allParents.filter(p => p.type === this.type);
+            filtered.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = `[${p.code}] ${p.name}`;
+                if (String(p.id) === String(currentVal)) {
+                    opt.selected = true;
+                }
+                sel.appendChild(opt);
+            });
+        },
+
+        onTypeChange(newType) {
+            this.type = newType;
+            if (newType === 'asset' || newType === 'expense') {
+                this.normalBalance = 'debit';
+            } else {
+                this.normalBalance = 'credit';
+            }
+
+            // Jika akun induk saat ini tipenya berbeda, reset
+            const currentParent = this.allParents.find(p => String(p.id) === String(this.parentId));
+            if (currentParent && currentParent.type !== newType) {
+                this.parentId = '';
+                this.parentName = '';
+                this.parentCode = '';
+            }
+
+            this.updateFullCode();
+            this.renderParentOptions();
+        },
+
+        onParentChange(e) {
+            const sel = e.target;
+            this.parentId = sel.value;
+            const selected = this.allParents.find(p => String(p.id) === String(this.parentId));
+            if (selected) {
+                this.parentName = selected.name;
+                this.parentCode = selected.code;
+                if (selected.balance) {
+                    this.normalBalance = selected.balance;
+                }
+            } else {
+                this.parentName = '';
+                this.parentCode = '';
+            }
+            this.updateFullCode();
+        },
+
+        updateFullCode() {
+            const prefix = this.activePrefix;
+            let raw = (this.subCode || '').trim().toUpperCase();
+
+            // Bersihkan jika user tak sengaja mengetik ulang awalan prefix
+            if (raw.startsWith(prefix)) {
+                raw = raw.substring(prefix.length);
+                this.subCode = raw;
+            } else if (raw.startsWith(this.categoryPrefix + '-')) {
+                raw = raw.substring((this.categoryPrefix + '-').length);
+                this.subCode = raw;
+            }
+
+            const cleanSub = raw.replace(/^[-.]+/, '');
+            this.code = cleanSub ? prefix + cleanSub : (raw ? prefix + raw : '');
+        }
+    };
+}
+</script>
 @endsection

@@ -1366,6 +1366,9 @@
                     @if($isAdmin || $isSales || $isFinance)
                     <a href="{{ route('master.customers.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.customers.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Customer</a>
                     @endif
+                    @if($isAdmin || $isPurchasing || $isGudang || $isSales || $isFinance)
+                    <a href="{{ route('master.generals.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.generals.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">General</a>
+                    @endif
                     @if($isAdmin || $isFinance)
                     <a href="{{ route('master.chart-of-accounts.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.chart-of-accounts.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Chart of Accounts</a>
                     @endif
@@ -1543,7 +1546,7 @@
             <div class="sidebar-section-title">Finance & Akuntansi</div>
 
             @php 
-                $isAccMasterRoute = request()->routeIs('accounting.opening-balance.*') || request()->routeIs('accounting.periods.*');
+                $isAccMasterRoute = request()->routeIs('accounting.opening-balance.*') || request()->routeIs('accounting.periods.*') || request()->routeIs('accounting.interfaces.*');
                 $isAccReportRoute = request()->is('accounting/reports/*') || request()->routeIs('accounting.reports.*');
                 $isAccTransRoute = request()->routeIs('accounting.journals.*') || request()->routeIs('sales.payments.*') || request()->routeIs('purchase.payments.*') || request()->routeIs('accounting.cash-bank-receipts.*') || request()->routeIs('accounting.cash-bank-expenses.*') || request()->routeIs('accounting.debit-notes.*') || request()->routeIs('accounting.credit-notes.*');
                 $isAccountingRoute = $isAccMasterRoute || $isAccReportRoute || $isAccTransRoute;
@@ -1566,6 +1569,7 @@
                         <div x-show="subOpen" @if(!$isAccMasterRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
                             <a href="{{ route('accounting.opening-balance.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.opening-balance.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Saldo Awal Neraca</a>
                             <a href="{{ route('accounting.periods.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.periods.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Periode & Closing</a>
+                            <a href="{{ route('accounting.interfaces.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.interfaces.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Interface Akun (COA)</a>
                         </div>
                     </div>
 

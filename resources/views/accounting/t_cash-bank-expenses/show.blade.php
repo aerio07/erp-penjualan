@@ -156,7 +156,7 @@
                 <div style="display:flex; flex-direction:column; gap:16px;">
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary);">Total Pengeluaran</div>
-                        <div style="font-size:26px; font-weight:800; color:var(--danger);">
+                        <div style="font-size:16px; font-weight:700; color:#1e293b;">
                             Rp {{ number_format($cashBankExpense->amount, 0, ',', '.') }}
                         </div>
                     </div>
