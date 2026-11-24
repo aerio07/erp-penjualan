@@ -158,15 +158,11 @@
         <div>
             <div class="meta-row">
                 <span class="meta-label">Tipe Kredit Note:</span>
-                <span class="meta-value">{{ $creditNote->cn_type }} ({{ $creditNote->cn_type === 'AR' ? 'Potong Piutang Customer' : 'Potong Hutang Vendor' }})</span>
+                <span class="meta-value">{{ $creditNote->cn_type }} ({{ $creditNote->cn_type === 'AR' ? 'Piutang Customer' : 'Hutang Vendor' }})</span>
             </div>
             <div class="meta-row">
                 <span class="meta-label">{{ $creditNote->cn_type === 'AR' ? 'Customer / Toko:' : 'Supplier / Vendor:' }}</span>
                 <span class="meta-value">{{ $creditNote->partner_name }}</span>
-            </div>
-            <div class="meta-row">
-                <span class="meta-label">Unit Bisnis:</span>
-                <span class="meta-value">{{ $creditNote->business_unit }}</span>
             </div>
             <div class="meta-row">
                 <span class="meta-label">Keterangan:</span>
@@ -182,15 +178,11 @@
                 <span class="meta-label">No. Draft:</span>
                 <span class="meta-value">{{ $creditNote->draft_number ?: $creditNote->id }}</span>
             </div>
-            <div class="meta-row">
-                <span class="meta-label">Pengaturan Pajak:</span>
-                <span class="meta-value">{{ $creditNote->tax_type }} ({{ $creditNote->tax_rate }}%)</span>
-            </div>
         </div>
     </div>
 
-    <!-- Tabel 1: Detail Faktur yang Dipotong -->
-    <div style="font-weight:700; margin-bottom:6px; color:#334155; font-size:10.5px;">DETAIL FAKTUR YANG DIPOTONG:</div>
+    <!-- Tabel 1: Detail Faktur -->
+    <div style="font-weight:700; margin-bottom:6px; color:#334155; font-size:10.5px;">DETAIL FAKTUR:</div>
     <table>
         <thead>
             <tr>
@@ -198,9 +190,9 @@
                 <th>No. Invoice</th>
                 <th>No. Surat Jalan / Reff</th>
                 <th class="text-center">Tanggal Inv</th>
-                <th class="text-right">Sisa Tagihan</th>
-                <th class="text-right">Potongan CN</th>
-                <th class="text-right">Sisa Akhir</th>
+                <th class="text-right">Sisa Tagihan Awal</th>
+                <th class="text-right">Nilai CN</th>
+                <th class="text-right">Sisa Tagihan Akhir</th>
             </tr>
         </thead>
         <tbody>
@@ -227,7 +219,6 @@
                 <th>Akun Debet</th>
                 <th>Akun Kredit</th>
                 <th class="text-right">Nominal CN</th>
-                <th class="text-right">Pajak</th>
                 <th>Keterangan</th>
             </tr>
         </thead>
@@ -238,7 +229,6 @@
                 <td class="font-bold">{{ $acc->debitAccount->code ?? '' }} - {{ $acc->debitAccount->name ?? '-' }}</td>
                 <td class="font-bold">{{ $acc->creditAccount->code ?? '' }} - {{ $acc->creditAccount->name ?? '-' }}</td>
                 <td class="text-right font-bold">Rp {{ number_format($acc->cn_amount, 2, ',', '.') }}</td>
-                <td class="text-right">Rp {{ number_format($acc->tax_amount, 2, ',', '.') }}</td>
                 <td>{{ $acc->notes ?: '-' }}</td>
             </tr>
             @endforeach
@@ -249,17 +239,11 @@
     <div class="total-box">
         <table class="total-table">
             <tr>
-                <td class="font-bold">Total Potongan CN:</td>
+                <td class="font-bold">Total Penambahan CN:</td>
                 <td class="text-right font-bold" style="font-size:13px; color:#0369a1;">
                     Rp {{ number_format($creditNote->total_amount, 2, ',', '.') }}
                 </td>
             </tr>
-            @if($creditNote->tax_amount > 0)
-            <tr>
-                <td class="font-bold">Total Pajak:</td>
-                <td class="text-right font-bold">Rp {{ number_format($creditNote->tax_amount, 2, ',', '.') }}</td>
-            </tr>
-            @endif
         </table>
     </div>
 

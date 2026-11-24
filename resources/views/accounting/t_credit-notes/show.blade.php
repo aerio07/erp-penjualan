@@ -81,10 +81,6 @@
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">{{ $creditNote->cn_type === 'AR' ? 'Customer' : 'Supplier' }}</div>
                         <div style="font-weight:700; font-size:14px; color:var(--text-primary);">{{ $creditNote->partner_name }}</div>
                     </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Unit Bisnis</div>
-                        <div style="font-weight:600;">{{ $creditNote->business_unit }}</div>
-                    </div>
                 </div>
 
                 <div style="display:flex; flex-direction:column; gap:10px;">
@@ -93,14 +89,10 @@
                         <div style="font-weight:600;">{{ $creditNote->cn_date ? $creditNote->cn_date->format('d F Y') : '-' }}</div>
                     </div>
                     <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Total Potongan (CN)</div>
-                        <div style="font-size:18px; font-weight:800; color:var(--primary);">
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Total Penambahan (CN)</div>
+                        <div style="font-size:16px; font-weight:700; color:#1e293b;">
                             Rp {{ number_format($creditNote->total_amount, 0, ',', '.') }}
                         </div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Pengaturan Pajak</div>
-                        <div style="font-weight:600;">{{ $creditNote->tax_type }} ({{ $creditNote->tax_rate }}%) &bull; Rp {{ number_format($creditNote->tax_amount, 0, ',', '.') }}</div>
                     </div>
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Keterangan</div>
@@ -111,10 +103,10 @@
         </div>
     </div>
 
-    {{-- Detail Faktur yang Dipotong --}}
+    {{-- Detail Faktur --}}
     <div class="card" style="margin-bottom:20px; padding:0; overflow:hidden;">
         <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; background:#f8fafc; border-bottom:1px solid #e2e8f0; margin:0;">
-            <h3 style="font-size:15px; font-weight:700; margin:0; color:#0e1b35;">Faktur yang Dipotong (Invoices)</h3>
+            <h3 style="font-size:15px; font-weight:700; margin:0; color:#0e1b35;">Detail Faktur</h3>
             <span style="font-size:12px; color:var(--text-secondary); font-weight:600;">Total: {{ $creditNote->invoices->count() }} Faktur</span>
         </div>
         <div class="card-body" style="padding:0;">
@@ -128,7 +120,7 @@
                             <th style="min-width:100px; text-align:center; white-space:nowrap;">Tanggal Inv</th>
                             <th style="min-width:130px; text-align:right; white-space:nowrap;">Sisa Tagihan Awal</th>
                             <th style="min-width:120px; text-align:right; white-space:nowrap;">Dibayar</th>
-                            <th style="min-width:140px; text-align:right; font-weight:700; color:var(--primary); white-space:nowrap;">Potongan CN</th>
+                            <th style="min-width:140px; text-align:right; font-weight:700; color:var(--primary); white-space:nowrap;">Nilai CN</th>
                             <th style="min-width:130px; text-align:right; white-space:nowrap;">Sisa Tagihan Akhir</th>
                         </tr>
                     </thead>

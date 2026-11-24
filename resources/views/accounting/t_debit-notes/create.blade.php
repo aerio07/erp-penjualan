@@ -36,45 +36,66 @@
 
                     {{-- Baris 1 Kanan: Tanggal Transaksi --}}
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Tanggal Transaksi <span style="color:var(--danger);">*</span></label>
-                        <input type="date" name="dn_date" class="form-control" value="{{ old('dn_date', date('Y-m-d')) }}" required style="height:42px;">
+                        <label class="form-label">Tanggal Transaksi <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <input type="date" name="dn_date" class="form-control @error('dn_date') is-invalid @enderror" value="{{ old('dn_date', date('Y-m-d')) }}" required style="height:42px;">
+                        @error('dn_date')
+                            <div style="color:#ef4444; font-size:12px; margin-top:4px; font-weight:500;">
+                                <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                            </div>
+                        @enderror
                     </div>
 
                     {{-- Baris 2 Kiri: Tipe Debet Note --}}
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Tipe Debet Note <span style="color:var(--danger);">*</span></label>
-                        <select name="dn_type" x-model="dnType" @change="onTypeChange()" class="form-control" required style="font-weight:600; height:42px;">
+                        <label class="form-label">Tipe Debet Note <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <select name="dn_type" x-model="dnType" @change="onTypeChange()" class="form-control @error('dn_type') is-invalid @enderror" required style="font-weight:600; height:42px;">
                             <option value="AP">AP (Potong Hutang Vendor)</option>
                             <option value="AR">AR (Tambah Piutang Customer)</option>
                         </select>
+                        @error('dn_type')
+                            <div style="color:#ef4444; font-size:12px; margin-top:4px; font-weight:500;">
+                                <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                            </div>
+                        @enderror
                     </div>
 
                     {{-- Baris 2 Kanan: Supplier / Customer --}}
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label">
                             <span x-text="dnType === 'AP' ? 'Supplier' : 'Customer'">Supplier</span>
-                            <span style="color:var(--danger);">*</span>
+                            <span style="color:#ef4444; font-weight:700;">*</span>
                         </label>
                         
                         {{-- Supplier Selector jika AP --}}
                         <div x-show="dnType === 'AP'">
-                            <select name="supplier_id" x-model="selectedSupplierId" @change="onPartnerChange()" class="form-control" style="height:42px;">
+                            <select name="supplier_id" x-model="selectedSupplierId" @change="onPartnerChange()" class="form-control @error('supplier_id') is-invalid @enderror" style="height:42px;">
                                 <option value="">-- Pilih Supplier --</option>
                                 @foreach($suppliers as $sup)
-                                    <option value="{{ $sup->id }}">{{ $sup->name }}</option>
+                                    <option value="{{ $sup->id }}" {{ old('supplier_id') == $sup->id ? 'selected' : '' }}>{{ $sup->name }}</option>
                                 @endforeach
                             </select>
                         </div>
 
                         {{-- Customer Selector jika AR --}}
                         <div x-show="dnType === 'AR'" style="display:none;">
-                            <select name="customer_id" x-model="selectedCustomerId" @change="onPartnerChange()" class="form-control" style="height:42px;">
+                            <select name="customer_id" x-model="selectedCustomerId" @change="onPartnerChange()" class="form-control @error('customer_id') is-invalid @enderror" style="height:42px;">
                                 <option value="">-- Pilih Customer --</option>
                                 @foreach($customers as $cust)
-                                    <option value="{{ $cust->id }}">{{ $cust->name }}</option>
+                                    <option value="{{ $cust->id }}" {{ old('customer_id') == $cust->id ? 'selected' : '' }}>{{ $cust->name }}</option>
                                 @endforeach
                             </select>
                         </div>
+
+                        @error('supplier_id')
+                            <div x-show="dnType === 'AP'" style="color:#ef4444; font-size:12px; margin-top:4px; font-weight:500;">
+                                <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                            </div>
+                        @enderror
+                        @error('customer_id')
+                            <div x-show="dnType === 'AR'" style="color:#ef4444; font-size:12px; margin-top:4px; font-weight:500;">
+                                <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                            </div>
+                        @enderror
                     </div>
 
                     {{-- Baris 3 Kiri: Keterangan --}}
@@ -86,13 +107,8 @@
                     {{-- Baris 3 Kanan: Total Potongan / Penambahan (DN) --}}
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label" x-text="dnType === 'AP' ? 'Total Potongan (DN)' : 'Total Penambahan (DN)'">Total Potongan (DN)</label>
-                        <div style="background:#f1f5f9; border:1px dashed #cbd5e1; border-radius:8px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; min-height:58px;">
-                            <span style="font-size:12px; color:#64748b; display:inline-flex; align-items:center; gap:6px;">
-                                <i class="fa-solid fa-calculator" style="color:#94a3b8; font-size:14px;"></i>
-                                <span>Total dari Detail Faktur</span>
-                            </span>
-                            <span style="font-size:18px; font-weight:800; color:#03193c; font-family:monospace;" x-text="'Rp ' + formatAmount(totalAmount)">Rp 0</span>
-                        </div>
+                        <input type="text" :value="'Rp ' + formatAmount(totalAmount)" readonly tabindex="-1" class="form-control"
+                               style="background:#f8fafc; font-weight:600; color:#1e293b; font-size:14px; text-align:right; height:42px; pointer-events:none; user-select:none; cursor:default;">
                         <input type="hidden" name="total_amount" :value="totalAmount">
                     </div>
                 </div>
@@ -131,7 +147,7 @@
                             <th style="min-width: 120px; text-align: right; white-space: nowrap;">Dibayar</th>
                             <th style="min-width: 170px; text-align: right; white-space: nowrap;">
                                 <span x-text="dnType === 'AP' ? 'Potongan DN' : 'Penambahan DN'">Potongan DN</span>
-                                <span style="color: #dc2626;">*</span>
+                                <span style="color: #ef4444; font-weight:700;">*</span>
                             </th>
                             <th style="min-width: 130px; text-align: right; white-space: nowrap;">Sisa Akhir</th>
                             <th style="width: 60px; text-align: center; white-space: nowrap;">Aksi</th>
@@ -167,6 +183,7 @@
                                            @blur="onDnBlur($event, inv)"
                                            @keydown.enter.prevent="$event.target.blur()"
                                            class="form-control"
+                                           placeholder="0"
                                            style="text-align: right; font-weight: 700; color: #03193c; height: 35px; border-radius: 6px;" required>
                                 </td>
                                 <td style="text-align: right; font-weight: 700;" :style="dnType === 'AP' ? 'color:#03193c;' : 'color:#2563eb;'">
@@ -192,6 +209,11 @@
                     </tbody>
                 </table>
             </div>
+            @error('invoices')
+                <div style="color:#ef4444; font-size:12px; padding:8px 20px; font-weight:500; background:#fef2f2; border-top:1px solid #fee2e2;">
+                    <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                </div>
+            @enderror
         </div>
 
         <x-form-actions 

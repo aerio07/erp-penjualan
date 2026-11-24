@@ -139,9 +139,18 @@ class CreditNoteController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $sanitizedInvoices = $request->invoices;
+        if (is_array($sanitizedInvoices)) {
+            foreach ($sanitizedInvoices as $k => $inv) {
+                if (isset($inv['cn_amount']) && is_string($inv['cn_amount'])) {
+                    $sanitizedInvoices[$k]['cn_amount'] = str_replace(['.', ','], ['', '.'], $inv['cn_amount']);
+                }
+            }
+            $request->merge(['invoices' => $sanitizedInvoices]);
+        }
+
         $request->validate([
             'cn_type'       => 'required|in:AP,AR',
-            'business_unit' => 'nullable|string',
             'cn_date'       => 'required|date',
             'notes'         => 'nullable|string',
             'supplier_id'   => 'required_if:cn_type,AP|nullable|exists:suppliers,id',
@@ -149,10 +158,14 @@ class CreditNoteController extends Controller
             'invoices'      => 'required|array|min:1',
             'invoices.*.invoice_number' => 'required|string',
             'invoices.*.cn_amount'      => 'required|numeric|min:0.01',
-            'accounts'      => 'required|array|min:1',
-            'accounts.*.debit_chart_of_account_id'  => 'required|exists:chart_of_accounts,id',
-            'accounts.*.credit_chart_of_account_id' => 'required|exists:chart_of_accounts,id',
-            'accounts.*.cn_amount'                  => 'required|numeric|min:0.01',
+        ], [
+            'cn_type.required'      => 'Tipe Kredit Note wajib dipilih.',
+            'cn_date.required'      => 'Tanggal Transaksi wajib diisi.',
+            'supplier_id.required_if' => 'Supplier wajib dipilih untuk Kredit Note AP.',
+            'customer_id.required_if' => 'Customer wajib dipilih untuk Kredit Note AR.',
+            'invoices.required'     => 'Minimal 1 detail faktur harus ditambahkan.',
+            'invoices.min'          => 'Minimal 1 detail faktur harus ditambahkan.',
+            'invoices.*.cn_amount.min' => 'Nilai Kredit Note (CN) harus lebih besar dari 0.',
         ]);
 
         return DB::transaction(function () use ($request) {
@@ -160,32 +173,31 @@ class CreditNoteController extends Controller
             $draftNumber = $this->cnService->generateDraftNumber();
 
             $totalAmt = collect($request->invoices)->sum(fn($i) => (float)($i['cn_amount'] ?? 0));
-            $taxAmt = (float)($request->tax_amount ?? 0);
 
             $creditNote = CreditNote::create([
                 'draft_number'  => $draftNumber,
                 'cn_number'     => $cnNumber,
                 'cn_type'       => $request->cn_type,
-                'business_unit' => $request->business_unit ?? 'BECCA',
+                'business_unit' => 'PUSAT',
                 'supplier_id'   => $request->cn_type === 'AP' ? $request->supplier_id : null,
                 'customer_id'   => $request->cn_type === 'AR' ? $request->customer_id : null,
                 'cn_date'       => $request->cn_date,
-                'tax_type'      => $request->tax_type ?? 'NON TAX',
-                'tax_rate'      => (float)($request->tax_rate ?? 0),
-                'tax_amount'    => $taxAmt,
+                'tax_type'      => 'NON TAX',
+                'tax_rate'      => 0,
+                'tax_amount'    => 0,
                 'total_amount'  => $totalAmt,
                 'status'        => 'draft',
                 'notes'         => $request->notes,
                 'created_by'    => Auth::id() ?? 1,
             ]);
 
-            // Save Invoices
+            // Save Invoices - Sisa akhir bertambah sesuai request
             foreach ($request->invoices as $inv) {
                 $cnAmount = (float)($inv['cn_amount'] ?? 0);
                 if ($cnAmount <= 0) continue;
 
-                $remAmount = (float)($inv['remaining_amount'] ?? $cnAmount);
-                $balAmount = max(0, $remAmount - $cnAmount);
+                $remAmount = (float)($inv['remaining_amount'] ?? 0);
+                $balAmount = $remAmount + $cnAmount;
 
                 $creditNote->invoices()->create([
                     'purchase_invoice_id'   => $request->cn_type === 'AP' ? ($inv['invoice_id'] ?? null) : null,
@@ -200,20 +212,24 @@ class CreditNoteController extends Controller
                 ]);
             }
 
-            // Save Accounts
-            foreach ($request->accounts as $acc) {
-                $accCnAmt = (float)($acc['cn_amount'] ?? 0);
-                if ($accCnAmt <= 0) continue;
+            // Auto-generate Sub Detail Akun (COA) otomatis jika tidak dikirim dari form
+            if (!empty($request->accounts) && is_array($request->accounts)) {
+                foreach ($request->accounts as $acc) {
+                    $accCnAmt = (float)($acc['cn_amount'] ?? 0);
+                    if ($accCnAmt <= 0) continue;
 
-                $creditNote->accounts()->create([
-                    'invoice_number'             => $acc['invoice_number'] ?? null,
-                    'debit_chart_of_account_id'  => $acc['debit_chart_of_account_id'],
-                    'credit_chart_of_account_id' => $acc['credit_chart_of_account_id'],
-                    'outstanding_amount'         => (float)($acc['outstanding_amount'] ?? 0),
-                    'cn_amount'                  => $accCnAmt,
-                    'tax_amount'                 => (float)($acc['tax_amount'] ?? 0),
-                    'notes'                      => $acc['notes'] ?? null,
-                ]);
+                    $creditNote->accounts()->create([
+                        'invoice_number'             => $acc['invoice_number'] ?? null,
+                        'debit_chart_of_account_id'  => $acc['debit_chart_of_account_id'],
+                        'credit_chart_of_account_id' => $acc['credit_chart_of_account_id'],
+                        'outstanding_amount'         => (float)($acc['outstanding_amount'] ?? 0),
+                        'cn_amount'                  => $accCnAmt,
+                        'tax_amount'                 => (float)($acc['tax_amount'] ?? 0),
+                        'notes'                      => $acc['notes'] ?? null,
+                    ]);
+                }
+            } else {
+                $this->cnService->autoGenerateAccounts($creditNote);
             }
 
             return redirect()->route('accounting.credit-notes.index')
@@ -275,41 +291,50 @@ class CreditNoteController extends Controller
                 ->with('error', 'Hanya dokumen berstatus Draft yang dapat diedit.');
         }
 
+        $sanitizedInvoices = $request->invoices;
+        if (is_array($sanitizedInvoices)) {
+            foreach ($sanitizedInvoices as $k => $inv) {
+                if (isset($inv['cn_amount']) && is_string($inv['cn_amount'])) {
+                    $sanitizedInvoices[$k]['cn_amount'] = str_replace(['.', ','], ['', '.'], $inv['cn_amount']);
+                }
+            }
+            $request->merge(['invoices' => $sanitizedInvoices]);
+        }
+
         $request->validate([
             'cn_date'       => 'required|date',
-            'business_unit' => 'nullable|string',
             'notes'         => 'nullable|string',
             'invoices'      => 'required|array|min:1',
             'invoices.*.invoice_number' => 'required|string',
             'invoices.*.cn_amount'      => 'required|numeric|min:0.01',
-            'accounts'      => 'required|array|min:1',
-            'accounts.*.debit_chart_of_account_id'  => 'required|exists:chart_of_accounts,id',
-            'accounts.*.credit_chart_of_account_id' => 'required|exists:chart_of_accounts,id',
-            'accounts.*.cn_amount'                  => 'required|numeric|min:0.01',
+        ], [
+            'cn_date.required'      => 'Tanggal Transaksi wajib diisi.',
+            'invoices.required'     => 'Minimal 1 detail faktur harus ditambahkan.',
+            'invoices.min'          => 'Minimal 1 detail faktur harus ditambahkan.',
+            'invoices.*.cn_amount.min' => 'Nilai Kredit Note (CN) harus lebih besar dari 0.',
         ]);
 
         return DB::transaction(function () use ($request, $creditNote) {
             $totalAmt = collect($request->invoices)->sum(fn($i) => (float)($i['cn_amount'] ?? 0));
-            $taxAmt = (float)($request->tax_amount ?? 0);
 
             $creditNote->update([
                 'cn_date'       => $request->cn_date,
-                'business_unit' => $request->business_unit ?? $creditNote->business_unit,
-                'tax_type'      => $request->tax_type ?? 'NON TAX',
-                'tax_rate'      => (float)($request->tax_rate ?? 0),
-                'tax_amount'    => $taxAmt,
+                'business_unit' => $creditNote->business_unit ?: 'PUSAT',
+                'tax_type'      => 'NON TAX',
+                'tax_rate'      => 0,
+                'tax_amount'    => 0,
                 'total_amount'  => $totalAmt,
                 'notes'         => $request->notes,
             ]);
 
-            // Recreate Invoices
+            // Recreate Invoices - Sisa akhir bertambah sesuai request
             $creditNote->invoices()->delete();
             foreach ($request->invoices as $inv) {
                 $cnAmount = (float)($inv['cn_amount'] ?? 0);
                 if ($cnAmount <= 0) continue;
 
-                $remAmount = (float)($inv['remaining_amount'] ?? $cnAmount);
-                $balAmount = max(0, $remAmount - $cnAmount);
+                $remAmount = (float)($inv['remaining_amount'] ?? 0);
+                $balAmount = $remAmount + $cnAmount;
 
                 $creditNote->invoices()->create([
                     'purchase_invoice_id'   => $creditNote->cn_type === 'AP' ? ($inv['invoice_id'] ?? null) : null,
@@ -324,21 +349,25 @@ class CreditNoteController extends Controller
                 ]);
             }
 
-            // Recreate Accounts
+            // Recreate Accounts - Auto-generate jika tidak diisi manual
             $creditNote->accounts()->delete();
-            foreach ($request->accounts as $acc) {
-                $accCnAmt = (float)($acc['cn_amount'] ?? 0);
-                if ($accCnAmt <= 0) continue;
+            if (!empty($request->accounts) && is_array($request->accounts)) {
+                foreach ($request->accounts as $acc) {
+                    $accCnAmt = (float)($acc['cn_amount'] ?? 0);
+                    if ($accCnAmt <= 0) continue;
 
-                $creditNote->accounts()->create([
-                    'invoice_number'             => $acc['invoice_number'] ?? null,
-                    'debit_chart_of_account_id'  => $acc['debit_chart_of_account_id'],
-                    'credit_chart_of_account_id' => $acc['credit_chart_of_account_id'],
-                    'outstanding_amount'         => (float)($acc['outstanding_amount'] ?? 0),
-                    'cn_amount'                  => $accCnAmt,
-                    'tax_amount'                 => (float)($acc['tax_amount'] ?? 0),
-                    'notes'                      => $acc['notes'] ?? null,
-                ]);
+                    $creditNote->accounts()->create([
+                        'invoice_number'             => $acc['invoice_number'] ?? null,
+                        'debit_chart_of_account_id'  => $acc['debit_chart_of_account_id'],
+                        'credit_chart_of_account_id' => $acc['credit_chart_of_account_id'],
+                        'outstanding_amount'         => (float)($acc['outstanding_amount'] ?? 0),
+                        'cn_amount'                  => $accCnAmt,
+                        'tax_amount'                 => (float)($acc['tax_amount'] ?? 0),
+                        'notes'                      => $acc['notes'] ?? null,
+                    ]);
+                }
+            } else {
+                $this->cnService->autoGenerateAccounts($creditNote);
             }
 
             return redirect()->route('accounting.credit-notes.index')

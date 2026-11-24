@@ -139,6 +139,16 @@ class DebitNoteController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $sanitizedInvoices = $request->invoices;
+        if (is_array($sanitizedInvoices)) {
+            foreach ($sanitizedInvoices as $k => $inv) {
+                if (isset($inv['dn_amount']) && is_string($inv['dn_amount'])) {
+                    $sanitizedInvoices[$k]['dn_amount'] = str_replace(['.', ','], ['', '.'], $inv['dn_amount']);
+                }
+            }
+            $request->merge(['invoices' => $sanitizedInvoices]);
+        }
+
         $request->validate([
             'dn_type'       => 'required|in:AP,AR',
             'dn_date'       => 'required|date',
@@ -152,6 +162,14 @@ class DebitNoteController extends Controller
             'accounts.*.debit_chart_of_account_id'  => 'nullable|exists:chart_of_accounts,id',
             'accounts.*.credit_chart_of_account_id' => 'nullable|exists:chart_of_accounts,id',
             'accounts.*.dn_amount'                  => 'nullable|numeric|min:0.01',
+        ], [
+            'dn_type.required'        => 'Tipe Debet Note wajib dipilih.',
+            'dn_date.required'        => 'Tanggal Transaksi wajib diisi.',
+            'supplier_id.required_if' => 'Supplier wajib dipilih untuk Debet Note AP.',
+            'customer_id.required_if' => 'Customer wajib dipilih untuk Debet Note AR.',
+            'invoices.required'       => 'Minimal 1 detail faktur harus ditambahkan.',
+            'invoices.min'            => 'Minimal 1 detail faktur harus ditambahkan.',
+            'invoices.*.dn_amount.min' => 'Nilai Debet Note (DN) harus lebih besar dari 0.',
         ]);
 
         return DB::transaction(function () use ($request) {
@@ -279,6 +297,16 @@ class DebitNoteController extends Controller
                 ->with('error', 'Hanya dokumen berstatus Draft yang dapat diedit.');
         }
 
+        $sanitizedInvoices = $request->invoices;
+        if (is_array($sanitizedInvoices)) {
+            foreach ($sanitizedInvoices as $k => $inv) {
+                if (isset($inv['dn_amount']) && is_string($inv['dn_amount'])) {
+                    $sanitizedInvoices[$k]['dn_amount'] = str_replace(['.', ','], ['', '.'], $inv['dn_amount']);
+                }
+            }
+            $request->merge(['invoices' => $sanitizedInvoices]);
+        }
+
         $request->validate([
             'dn_date'       => 'required|date',
             'notes'         => 'nullable|string',
@@ -289,6 +317,11 @@ class DebitNoteController extends Controller
             'accounts.*.debit_chart_of_account_id'  => 'nullable|exists:chart_of_accounts,id',
             'accounts.*.credit_chart_of_account_id' => 'nullable|exists:chart_of_accounts,id',
             'accounts.*.dn_amount'                  => 'nullable|numeric|min:0.01',
+        ], [
+            'dn_date.required'        => 'Tanggal Transaksi wajib diisi.',
+            'invoices.required'       => 'Minimal 1 detail faktur harus ditambahkan.',
+            'invoices.min'            => 'Minimal 1 detail faktur harus ditambahkan.',
+            'invoices.*.dn_amount.min' => 'Nilai Debet Note (DN) harus lebih besar dari 0.',
         ]);
 
         return DB::transaction(function () use ($request, $debitNote) {

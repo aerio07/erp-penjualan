@@ -37,8 +37,13 @@
 
                     {{-- Baris 1 Kanan: Tanggal Transaksi --}}
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Tanggal Transaksi <span style="color:var(--danger);">*</span></label>
-                        <input type="date" name="dn_date" class="form-control" value="{{ old('dn_date', $debitNote->dn_date?->format('Y-m-d')) }}" required style="height:42px;">
+                        <label class="form-label">Tanggal Transaksi <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <input type="date" name="dn_date" class="form-control @error('dn_date') is-invalid @enderror" value="{{ old('dn_date', $debitNote->dn_date?->format('Y-m-d')) }}" required style="height:42px;">
+                        @error('dn_date')
+                            <div style="color:#ef4444; font-size:12px; margin-top:4px; font-weight:500;">
+                                <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                            </div>
+                        @enderror
                     </div>
 
                     {{-- Baris 2 Kiri: Tipe Debet Note --}}
@@ -70,13 +75,8 @@
                     {{-- Baris 3 Kanan: Total Potongan / Penambahan (DN) --}}
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label">{{ $debitNote->dn_type === 'AP' ? 'Total Potongan (DN)' : 'Total Penambahan (DN)' }}</label>
-                        <div style="background:#f1f5f9; border:1px dashed #cbd5e1; border-radius:8px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; min-height:58px;">
-                            <span style="font-size:12px; color:#64748b; display:inline-flex; align-items:center; gap:6px;">
-                                <i class="fa-solid fa-calculator" style="color:#94a3b8; font-size:14px;"></i>
-                                <span>Total dari Detail Faktur</span>
-                            </span>
-                            <span style="font-size:18px; font-weight:800; color:#03193c; font-family:monospace;" x-text="'Rp ' + formatAmount(totalAmount)">Rp {{ number_format($debitNote->total_amount, 0, ',', '.') }}</span>
-                        </div>
+                        <input type="text" :value="'Rp ' + formatAmount(totalAmount)" readonly tabindex="-1" class="form-control"
+                               style="background:#f8fafc; font-weight:600; color:#1e293b; font-size:14px; text-align:right; height:42px; pointer-events:none; user-select:none; cursor:default;">
                         <input type="hidden" name="total_amount" :value="totalAmount">
                     </div>
                 </div>
@@ -117,7 +117,7 @@
                             <th style="min-width: 120px; text-align: right; white-space: nowrap;">Dibayar</th>
                             <th style="min-width: 170px; text-align: right; white-space: nowrap;">
                                 {{ $debitNote->dn_type === 'AP' ? 'Potongan DN' : 'Penambahan DN' }}
-                                <span style="color: #dc2626;">*</span>
+                                <span style="color: #ef4444; font-weight:700;">*</span>
                             </th>
                             <th style="min-width: 130px; text-align: right; white-space: nowrap;">Sisa Akhir</th>
                             <th style="width: 60px; text-align: center; white-space: nowrap;">Aksi</th>
@@ -153,6 +153,7 @@
                                            @blur="onDnBlur($event, inv)"
                                            @keydown.enter.prevent="$event.target.blur()"
                                            class="form-control"
+                                           placeholder="0"
                                            style="text-align: right; font-weight: 700; color: #03193c; height: 35px; border-radius: 6px;" required>
                                 </td>
                                 <td style="text-align: right; font-weight: 700;" style="{{ $debitNote->dn_type === 'AP' ? 'color:#03193c;' : 'color:#2563eb;' }}">
@@ -178,6 +179,12 @@
                     </tbody>
                 </table>
             </div>
+            @error('invoices')
+                <div style="color:#ef4444; font-size:12px; padding:8px 20px; font-weight:500; background:#fef2f2; border-top:1px solid #fee2e2;">
+                    <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                </div>
+            @enderror
+        </div>
         </div>
 
         <x-form-actions 

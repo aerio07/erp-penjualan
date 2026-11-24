@@ -40,6 +40,61 @@ class CreditNoteService
         return (string) $next;
     }
 
+    public function getDefaultAccounts(string $cnType): array
+    {
+        if ($cnType === 'AP') {
+            // Untuk PI (Purchase Invoice / Hutang Usaha)
+            // Sisi Kredit: Hutang Usaha (bertambah hutang)
+            // Sisi Debet: Beban/Biaya/Penyesuaian
+            $creditCoa = ChartOfAccount::where('code', '2-1100')->first()
+                ?? ChartOfAccount::where('type', 'liability')->where(DB::raw('LOWER(name)'), 'like', '%hutang usaha%')->first()
+                ?? ChartOfAccount::where('type', 'liability')->first();
+
+            $debitCoa = ChartOfAccount::where('code', '5-1200')->first()
+                ?? ChartOfAccount::where('code', '5-9900')->first()
+                ?? ChartOfAccount::where('type', 'expense')->first();
+        } else {
+            // Untuk SI (Sales Invoice / Piutang Usaha)
+            // Sisi Debet: Piutang Usaha (bertambah piutang)
+            // Sisi Kredit: Pendapatan/Penyesuaian
+            $debitCoa = ChartOfAccount::where('code', '1-1200')->first()
+                ?? ChartOfAccount::where('type', 'asset')->where(DB::raw('LOWER(name)'), 'like', '%piutang usaha%')->first()
+                ?? ChartOfAccount::where('type', 'asset')->first();
+
+            $creditCoa = ChartOfAccount::where('code', '4-9100')->first()
+                ?? ChartOfAccount::where('code', '4-1100')->first()
+                ?? ChartOfAccount::where('type', 'revenue')->first();
+        }
+
+        return [$debitCoa, $creditCoa];
+    }
+
+    public function autoGenerateAccounts(CreditNote $cn): void
+    {
+        [$debitCoa, $creditCoa] = $this->getDefaultAccounts($cn->cn_type);
+
+        if (!$debitCoa || !$creditCoa) {
+            return;
+        }
+
+        foreach ($cn->invoices as $inv) {
+            $cnAmt = (float) $inv->cn_amount;
+            if ($cnAmt <= 0) {
+                continue;
+            }
+
+            $cn->accounts()->create([
+                'invoice_number'             => $inv->invoice_number,
+                'debit_chart_of_account_id'  => $debitCoa->id,
+                'credit_chart_of_account_id' => $creditCoa->id,
+                'outstanding_amount'         => (float) $inv->remaining_amount,
+                'cn_amount'                  => $cnAmt,
+                'tax_amount'                 => 0,
+                'notes'                      => ($cn->cn_type === 'AP' ? 'Penyesuaian Hutang Usaha' : 'Penyesuaian Piutang Usaha') . " - {$inv->invoice_number}",
+            ]);
+        }
+    }
+
     /**
      * Post a Credit Note:
      * 1. Validations (must be draft, must have invoices & accounts)
@@ -56,11 +111,16 @@ class CreditNoteService
         $cn->loadMissing(['invoices', 'accounts.debitAccount', 'accounts.creditAccount']);
 
         if ($cn->invoices->isEmpty()) {
-            throw new RuntimeException("Credit Note harus memiliki minimal 1 detail invoice yang dipotong.");
+            throw new RuntimeException("Credit Note harus memiliki minimal 1 detail invoice.");
         }
 
         if ($cn->accounts->isEmpty()) {
-            throw new RuntimeException("Credit Note harus memiliki minimal 1 alokasi akun COA debet/kredit.");
+            $this->autoGenerateAccounts($cn);
+            $cn->load('accounts.debitAccount', 'accounts.creditAccount');
+        }
+
+        if ($cn->accounts->isEmpty()) {
+            throw new RuntimeException("Gagal menentukan alokasi akun COA debet/kredit otomatis. Pastikan akun COA tersedia.");
         }
 
         $userId = $userId ?? Auth::id() ?? User::first()?->id ?? 1;
