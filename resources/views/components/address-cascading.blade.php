@@ -15,13 +15,14 @@
     class="w-full space-y-3"
     @click.outside="closeAll()"
     @keydown.escape.window="closeAll()"
+    @validate-address.window="validateFields()"
 >
     {{-- Cascading Dropdowns Grid --}}
     <div class="p-3.5 bg-slate-50/80 rounded-lg border border-slate-200">
         <div class="text-xs font-bold text-[#0e1b35] uppercase tracking-wider mb-2.5 flex items-center justify-between">
             <div class="flex items-center gap-1.5">
                 <i class="fa-solid fa-map-location-dot text-primary"></i>
-                <span>Pilih Wilayah Administratif</span>
+                <span>Pilih Wilayah Administratif @if($required)<span style="color:#ef4444; font-weight:700;">*</span>@endif</span>
             </div>
             <span class="text-[11px] font-normal text-slate-500 normal-case">Ketik untuk mencari atau scroll opsi</span>
         </div>
@@ -31,7 +32,7 @@
             {{-- 1. PROVINSI (Searchable Dropdown + Required Native Validation) --}}
             <div class="form-group mb-0 relative">
                 <label class="form-label text-[11px] font-semibold text-slate-700 mb-1 flex items-center justify-between">
-                    <span>1. Provinsi @if($required)<span style="color:var(--danger);">*</span>@endif</span>
+                    <span>1. Provinsi @if($required)<span style="color:#ef4444; font-weight:700;">*</span>@endif</span>
                     <span x-show="loadingProvince" class="text-primary text-[10px]"><i class="fa-solid fa-circle-notch fa-spin"></i></span>
                 </label>
 
@@ -55,7 +56,7 @@
                     type="button"
                     @click="openProvince = !openProvince; openRegency = false; openDistrict = false; openVillage = false; if(openProvince) $nextTick(() => $refs.searchProvinceInput?.focus())"
                     class="form-control"
-                    :class="{ 'border-primary ring-1 ring-primary/20': openProvince }"
+                    :class="{ 'border-primary ring-1 ring-primary/20': openProvince, 'is-invalid': fieldErrors.province }"
                     style="display: flex !important; align-items: center !important; justify-content: space-between !important; cursor: pointer; user-select: none; background-color: #fff; height: 38px !important; border-radius: 0.5rem; padding: 0 0.65rem !important; box-sizing: border-box !important;"
                 >
                     <span 
@@ -140,12 +141,18 @@
                         </template>
                     </div>
                 </div>
+                <template x-if="fieldErrors.province">
+                    <div style="color:#b91c1c; font-size:11px; margin-top:4px; font-weight:600; display:flex; align-items:center; gap:4px;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span x-text="fieldErrors.province"></span>
+                    </div>
+                </template>
             </div>
 
             {{-- 2. KABUPATEN / KOTA (Searchable Dropdown + Required Native Validation) --}}
             <div class="form-group mb-0 relative">
                 <label class="form-label text-[11px] font-semibold text-slate-700 mb-1 flex items-center justify-between">
-                    <span>2. Kabupaten / Kota @if($required)<span style="color:var(--danger);">*</span>@endif</span>
+                    <span>2. Kabupaten / Kota @if($required)<span style="color:#ef4444; font-weight:700;">*</span>@endif</span>
                     <span x-show="loadingRegency" class="text-primary text-[10px]"><i class="fa-solid fa-circle-notch fa-spin"></i></span>
                 </label>
 
@@ -171,6 +178,7 @@
                     class="form-control"
                     :class="{ 
                         'border-primary ring-1 ring-primary/20': openRegency,
+                        'is-invalid': fieldErrors.regency,
                         'bg-slate-100/90 text-slate-400 cursor-not-allowed border-slate-200': !selectedProvince || regencies.length === 0 || loadingRegency 
                     }"
                     style="display: flex !important; align-items: center !important; justify-content: space-between !important; cursor: pointer; user-select: none; background-color: #fff; height: 38px !important; border-radius: 0.5rem; padding: 0 0.65rem !important; box-sizing: border-box !important;"
@@ -257,12 +265,18 @@
                         </template>
                     </div>
                 </div>
+                <template x-if="fieldErrors.regency">
+                    <div style="color:#b91c1c; font-size:11px; margin-top:4px; font-weight:600; display:flex; align-items:center; gap:4px;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span x-text="fieldErrors.regency"></span>
+                    </div>
+                </template>
             </div>
 
             {{-- 3. KECAMATAN (Searchable Dropdown + Required Native Validation) --}}
             <div class="form-group mb-0 relative">
                 <label class="form-label text-[11px] font-semibold text-slate-700 mb-1 flex items-center justify-between">
-                    <span>3. Kecamatan @if($required)<span style="color:var(--danger);">*</span>@endif</span>
+                    <span>3. Kecamatan @if($required)<span style="color:#ef4444; font-weight:700;">*</span>@endif</span>
                     <span x-show="loadingDistrict" class="text-primary text-[10px]"><i class="fa-solid fa-circle-notch fa-spin"></i></span>
                 </label>
 
@@ -288,6 +302,7 @@
                     class="form-control"
                     :class="{ 
                         'border-primary ring-1 ring-primary/20': openDistrict,
+                        'is-invalid': fieldErrors.district,
                         'bg-slate-100/90 text-slate-400 cursor-not-allowed border-slate-200': !selectedRegency || districts.length === 0 || loadingDistrict 
                     }"
                     style="display: flex !important; align-items: center !important; justify-content: space-between !important; cursor: pointer; user-select: none; background-color: #fff; height: 38px !important; border-radius: 0.5rem; padding: 0 0.65rem !important; box-sizing: border-box !important;"
@@ -374,12 +389,18 @@
                         </template>
                     </div>
                 </div>
+                <template x-if="fieldErrors.district">
+                    <div style="color:#b91c1c; font-size:11px; margin-top:4px; font-weight:600; display:flex; align-items:center; gap:4px;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span x-text="fieldErrors.district"></span>
+                    </div>
+                </template>
             </div>
 
             {{-- 4. KELURAHAN / DESA (Searchable Dropdown) --}}
             <div class="form-group mb-0 relative">
                 <label class="form-label text-[11px] font-semibold text-slate-700 mb-1 flex items-center justify-between">
-                    <span>4. Kelurahan / Desa</span>
+                    <span>4. Kelurahan / Desa @if($required)<span style="color:#ef4444; font-weight:700;">*</span>@endif</span>
                     <span x-show="loadingVillage" class="text-primary text-[10px]"><i class="fa-solid fa-circle-notch fa-spin"></i></span>
                 </label>
 
@@ -390,6 +411,7 @@
                     class="form-control"
                     :class="{ 
                         'border-primary ring-1 ring-primary/20': openVillage,
+                        'is-invalid': fieldErrors.village,
                         'bg-slate-100/90 text-slate-400 cursor-not-allowed border-slate-200': !selectedDistrict || villages.length === 0 || loadingVillage 
                     }"
                     style="display: flex !important; align-items: center !important; justify-content: space-between !important; cursor: pointer; user-select: none; background-color: #fff; height: 38px !important; border-radius: 0.5rem; padding: 0 0.65rem !important; box-sizing: border-box !important;"
@@ -481,25 +503,39 @@
                         </template>
                     </div>
                 </div>
+                <template x-if="fieldErrors.village">
+                    <div style="color:#b91c1c; font-size:11px; margin-top:4px; font-weight:600; display:flex; align-items:center; gap:4px;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span x-text="fieldErrors.village"></span>
+                    </div>
+                </template>
             </div>
 
         </div>
 
         {{-- Kode Pos Input --}}
-        <div class="mt-2.5 flex items-center gap-3">
+        <div class="mt-2.5 flex flex-wrap items-center gap-3">
             <div class="flex items-center gap-2">
-                <span class="text-xs font-semibold text-slate-600">Kode Pos:</span>
+                <span class="text-xs font-semibold text-slate-600">Kode Pos @if($required)<span style="color:#ef4444; font-weight:700;">*</span>@endif:</span>
                 <input 
                     type="text" 
                     x-model="postalCode" 
-                    @input="updateFullAddress()" 
-                    placeholder="Kode Pos" 
+                    @input="$event.target.value = $event.target.value.replace(/\D/g, '').slice(0, 5); postalCode = $event.target.value; clearFieldError('postal'); updateFullAddress();" 
+                    placeholder="5 digit" 
+                    :class="{ 'is-invalid': fieldErrors.postal }"
                     class="form-control text-xs" 
                     style="width: 110px !important; height: 32px !important; padding: 0 8px !important;"
-                    maxlength="10"
+                    maxlength="5"
+                    inputmode="numeric"
                 >
             </div>
-            <span class="text-[11px] text-slate-400">Kode pos otomatis terisi saat kelurahan dipilih atau dapat disesuaikan manual.</span>
+            <span class="text-[11px] text-slate-400">Kode pos otomatis terisi jika tersedia atau isi manual 5 digit.</span>
+            <template x-if="fieldErrors.postal">
+                <div style="color:#b91c1c; font-size:11px; font-weight:600; display:flex; align-items:center; gap:4px; width:100%;">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span x-text="fieldErrors.postal"></span>
+                </div>
+            </template>
         </div>
     </div>
 
@@ -508,15 +544,16 @@
         <label class="form-label font-bold text-xs uppercase tracking-wider text-[#0e1b35] mb-1.5 flex items-center justify-between">
             <span>
                 {{ $label }}
-                @if($required)<span style="color:var(--danger);">*</span>@endif
+                @if($required)<span style="color:#ef4444; font-weight:700;">*</span>@endif
             </span>
             <span class="text-[11px] font-normal text-slate-500 lowercase">Jalan, No, RT/RW, Gedung</span>
         </label>
         
         <textarea 
             x-model="streetAddress" 
-            @input="updateFullAddress()"
+            @input="clearFieldError('street'); updateFullAddress();"
             placeholder="{{ $placeholder }}"
+            :class="{ 'is-invalid': fieldErrors.street }"
             class="form-control {{ $errors->has($name) ? 'is-invalid' : '' }}" 
             rows="2"
             @if($required) 
@@ -525,6 +562,15 @@
                 oninput="this.setCustomValidity('')"
             @endif
         ></textarea>
+
+        <template x-if="fieldErrors.street">
+            <div class="invalid-feedback" style="display:flex; align-items:flex-start; gap:6px; color:#b91c1c; font-size:12px; margin-top:6px; background:#fef2f2; padding:8px 10px; border-radius:6px; border:1px solid #fecaca; line-height:1.4;">
+                <i class="fa-solid fa-circle-exclamation" style="margin-top:2px; flex-shrink:0;"></i>
+                <span x-text="fieldErrors.street"></span>
+            </div>
+        </template>
+
+        <input type="hidden" name="{{ $name }}_complete" :value="(selectedProvince && selectedRegency && selectedDistrict && selectedVillage && postalCode.trim() && streetAddress.trim()) ? '1' : ''">
 
         {{-- Hidden Input carrying the full combined address string for backend compatibility --}}
         <input 
@@ -581,6 +627,24 @@
                 loadingRegency: false,
                 loadingDistrict: false,
                 loadingVillage: false,
+                fieldErrors: {},
+
+                clearFieldError(key) {
+                    if (this.fieldErrors[key]) {
+                        delete this.fieldErrors[key];
+                    }
+                },
+
+                validateFields() {
+                    const errs = {};
+                    if (!this.selectedProvince) errs.province = 'Provinsi wajib dipilih.';
+                    if (!this.selectedRegency) errs.regency = 'Kabupaten / Kota wajib dipilih.';
+                    if (!this.selectedDistrict) errs.district = 'Kecamatan wajib dipilih.';
+                    if (!this.selectedVillage) errs.village = 'Kelurahan / Desa wajib dipilih.';
+                    if (!this.postalCode || !this.postalCode.trim()) errs.postal = 'Kode pos wajib diisi.';
+                    if (!this.streetAddress || !this.streetAddress.trim()) errs.street = 'Detail alamat jalan wajib diisi.';
+                    this.fieldErrors = errs;
+                },
 
                 cleanStreetAddress(str) {
                     if (!str) return '';
@@ -740,6 +804,7 @@
                     this.selectedProvinceName = p ? p.name : '';
                     this.openProvince = false;
                     this.searchProvince = '';
+                    this.clearFieldError('province');
                     if (this.$refs.provinceInput) {
                         this.$refs.provinceInput.setCustomValidity('');
                     }
@@ -778,6 +843,7 @@
                     this.selectedRegencyName = r ? r.name : '';
                     this.openRegency = false;
                     this.searchRegency = '';
+                    this.clearFieldError('regency');
                     if (this.$refs.regencyInput) {
                         this.$refs.regencyInput.setCustomValidity('');
                     }
@@ -813,6 +879,7 @@
                     this.selectedDistrictName = d ? d.name : '';
                     this.openDistrict = false;
                     this.searchDistrict = '';
+                    this.clearFieldError('district');
                     if (this.$refs.districtInput) {
                         this.$refs.districtInput.setCustomValidity('');
                     }
@@ -844,8 +911,10 @@
                     if (v) {
                         this.selectedVillage = v.id;
                         this.selectedVillageName = v.name;
+                        this.clearFieldError('village');
                         if (v.postal_code) {
                             this.postalCode = v.postal_code;
+                            this.clearFieldError('postal');
                         }
                     } else {
                         this.selectedVillage = '';

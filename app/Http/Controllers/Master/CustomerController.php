@@ -66,7 +66,7 @@ class CustomerController extends Controller
             'sales_person_id' => 'nullable|exists:users,id',
             'tax_type'        => 'required|in:pkp,non_pkp',
             'npwp'            => 'required_if:tax_type,pkp|nullable|string|max:50',
-            'nik'             => 'required_if:tax_type,non_pkp|nullable|string|max:50',
+            'nik'             => 'required_if:tax_type,non_pkp|nullable|digits:16',
             'tax_document'    => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:3072',
             'address'         => 'required|string',
         ], [
@@ -83,6 +83,7 @@ class CustomerController extends Controller
             'tax_type.in'             => 'Pilihan tipe customer tidak valid.',
             'npwp.required_if'        => 'Nomor NPWP wajib diisi untuk customer bertipe PKP.',
             'nik.required_if'         => 'Nomor NIK (KTP) wajib diisi untuk customer Non-PKP (perorangan).',
+            'nik.digits'              => 'Nomor NIK (KTP) harus tepat 16 digit angka.',
             'tax_document.file'       => 'Dokumen NPWP / NIK harus berupa file yang valid.',
             'tax_document.mimes'      => 'Format dokumen yang didukung: PDF, JPG, JPEG, PNG, atau WEBP.',
             'tax_document.max'        => 'Ukuran dokumen maksimal 3MB.',
@@ -151,7 +152,7 @@ class CustomerController extends Controller
             'sales_person_id' => 'nullable|exists:users,id',
             'tax_type'        => 'required|in:pkp,non_pkp',
             'npwp'            => 'required_if:tax_type,pkp|nullable|string|max:50',
-            'nik'             => 'required_if:tax_type,non_pkp|nullable|string|max:50',
+            'nik'             => 'required_if:tax_type,non_pkp|nullable|digits:16',
             'tax_document'    => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:3072',
             'address'         => 'required|string',
         ], [
@@ -166,6 +167,7 @@ class CustomerController extends Controller
             'tax_type.in'             => 'Pilihan tipe customer tidak valid.',
             'npwp.required_if'        => 'Nomor NPWP wajib diisi untuk customer bertipe PKP.',
             'nik.required_if'         => 'Nomor NIK (KTP) wajib diisi untuk customer Non-PKP (perorangan).',
+            'nik.digits'              => 'Nomor NIK (KTP) harus tepat 16 digit angka.',
             'tax_document.file'       => 'Dokumen NPWP / NIK harus berupa file yang valid.',
             'tax_document.mimes'      => 'Format dokumen yang didukung: PDF, JPG, JPEG, PNG, atau WEBP.',
             'tax_document.max'        => 'Ukuran dokumen maksimal 3MB.',

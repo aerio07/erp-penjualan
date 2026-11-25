@@ -2,14 +2,65 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
 class RegionService
 {
+    private const EMSIFA_BASE = 'https://www.emsifa.com/api-wilayah-indonesia/api';
+
+    /**
+     * Format UPPERCASE API names cleanly into Title Case while preserving Indonesian acronyms.
+     */
+    private static function formatRegionName(string $name): string
+    {
+        $formatted = Str::title(mb_strtolower(trim($name)));
+        return preg_replace_callback('/\b(Dki|Di|Nad|Ntb|Ntt|Bsd)\b/u', fn($m) => strtoupper($m[1]), $formatted) ?? $formatted;
+    }
+
+    /**
+     * Fetch and cache region JSON from Emsifa API (Kemendagri/BPS dataset).
+     */
+    private static function fetchEmsifa(string $cacheKey, string $endpoint): ?array
+    {
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached) && count($cached) > 0) {
+            return $cached;
+        }
+
+        try {
+            $resp = Http::withoutVerifying()->timeout(6)->get(self::EMSIFA_BASE . $endpoint);
+            if ($resp->successful() && is_array($resp->json()) && count($resp->json()) > 0) {
+                $mapped = array_map(function ($item) {
+                    $name = self::formatRegionName((string) ($item['name'] ?? ''));
+                    return [
+                        'id'   => (string) ($item['id'] ?? ''),
+                        'name' => $name,
+                    ];
+                }, $resp->json());
+
+                Cache::forever($cacheKey, $mapped);
+                return $mapped;
+            }
+        } catch (\Throwable $e) {
+            // Fallback ke data statis jika offline / gagal koneksi
+        }
+
+        return null;
+    }
+
     /**
      * Get list of provinces with their cities/regencies and details.
      * Structured data covering Indonesia's provinces and major regencies.
      */
     public static function getProvinces(): array
     {
+        $apiData = self::fetchEmsifa('regions_emsifa_provinces_v1', '/provinces.json');
+        if ($apiData !== null) {
+            return $apiData;
+        }
+
         return [
             ['id' => 'DKI_JAKARTA', 'name' => 'DKI Jakarta'],
             ['id' => 'JAWA_BARAT', 'name' => 'Jawa Barat'],
@@ -40,6 +91,13 @@ class RegionService
      */
     public static function getRegencies(string $provinceId): array
     {
+        if (ctype_digit($provinceId)) {
+            $apiData = self::fetchEmsifa("regions_emsifa_regencies_{$provinceId}_v1", "/regencies/{$provinceId}.json");
+            if ($apiData !== null) {
+                return $apiData;
+            }
+        }
+
         $data = [
             'DKI_JAKARTA' => [
                 ['id' => 'JAKARTA_PUSAT', 'name' => 'Kota Jakarta Pusat'],
@@ -199,6 +257,13 @@ class RegionService
      */
     public static function getDistricts(string $regencyId): array
     {
+        if (ctype_digit($regencyId)) {
+            $apiData = self::fetchEmsifa("regions_emsifa_districts_{$regencyId}_v1", "/districts/{$regencyId}.json");
+            if ($apiData !== null) {
+                return $apiData;
+            }
+        }
+
         $data = [
             // Jakarta Pusat
             'JAKARTA_PUSAT' => [
@@ -393,6 +458,18 @@ class RegionService
      */
     public static function getVillages(string $districtId): array
     {
+        if (ctype_digit($districtId)) {
+            $apiData = self::fetchEmsifa("regions_emsifa_villages_{$districtId}_v1", "/villages/{$districtId}.json");
+            if ($apiData !== null) {
+                // Jangan isi kode pos palsu (10001); biarkan kosong agar user isi sesuai kode pos asli
+                return array_map(fn($v) => [
+                    'id'          => $v['id'],
+                    'name'        => $v['name'],
+                    'postal_code' => '',
+                ], $apiData);
+            }
+        }
+
         $data = [
             // Gambir
             'GAMBIR' => [
@@ -467,9 +544,9 @@ class RegionService
         // Generic fallback villages if specific district not in dictionary
         if (!isset($data[$districtId])) {
             return [
-                ['id' => $districtId . '_KEL_1', 'name' => 'Kelurahan / Desa 1', 'postal_code' => '10001'],
-                ['id' => $districtId . '_KEL_2', 'name' => 'Kelurahan / Desa 2', 'postal_code' => '10002'],
-                ['id' => $districtId . '_KEL_3', 'name' => 'Kelurahan / Desa 3', 'postal_code' => '10003'],
+                ['id' => $districtId . '_KEL_1', 'name' => 'Kelurahan / Desa 1', 'postal_code' => ''],
+                ['id' => $districtId . '_KEL_2', 'name' => 'Kelurahan / Desa 2', 'postal_code' => ''],
+                ['id' => $districtId . '_KEL_3', 'name' => 'Kelurahan / Desa 3', 'postal_code' => ''],
             ];
         }
 
