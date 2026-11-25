@@ -55,15 +55,15 @@ class CreditNoteService
                 ?? ChartOfAccount::where('type', 'expense')->first();
         } else {
             // Untuk SI (Sales Invoice / Piutang Usaha)
-            // Sisi Debet: Piutang Usaha (bertambah piutang)
-            // Sisi Kredit: Pendapatan/Penyesuaian
-            $debitCoa = ChartOfAccount::where('code', '1-1200')->first()
-                ?? ChartOfAccount::where('type', 'asset')->where(DB::raw('LOWER(name)'), 'like', '%piutang usaha%')->first()
-                ?? ChartOfAccount::where('type', 'asset')->first();
-
-            $creditCoa = ChartOfAccount::where('code', '4-9100')->first()
+            // Sisi Debet: Pendapatan/Potongan/Penyesuaian (mengurangi pendapatan)
+            // Sisi Kredit: Piutang Usaha (mengurangi piutang)
+            $debitCoa = ChartOfAccount::where('code', '4-9100')->first()
                 ?? ChartOfAccount::where('code', '4-1100')->first()
                 ?? ChartOfAccount::where('type', 'revenue')->first();
+
+            $creditCoa = ChartOfAccount::where('code', '1-1200')->first()
+                ?? ChartOfAccount::where('type', 'asset')->where(DB::raw('LOWER(name)'), 'like', '%piutang usaha%')->first()
+                ?? ChartOfAccount::where('type', 'asset')->first();
         }
 
         return [$debitCoa, $creditCoa];

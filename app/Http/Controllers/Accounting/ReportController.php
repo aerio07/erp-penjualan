@@ -534,68 +534,102 @@ class ReportController extends Controller
      */
     public function receivables(Request $request): View
     {
-        $openInvoices = SalesInvoice::with(['salesOrder.customer', 'payments', 'items'])
-            ->whereNotIn('status', ['paid', 'draft'])
-            ->get()
-            ->map(function ($inv) {
-                // DATEDIFF(today, due_date)
-                $dueDate = Carbon::parse($inv->due_date);
-                $today   = Carbon::today();
-                $inv->days_overdue = $dueDate->diffInDays($today, false);
-
-                if ($inv->days_overdue <= 0) {
-                    $inv->aging_bucket = 'current'; // Belum jatuh tempo
-                } elseif ($inv->days_overdue <= 30) {
-                    $inv->aging_bucket = '1_30';
-                } elseif ($inv->days_overdue <= 60) {
-                    $inv->aging_bucket = '31_60';
-                } elseif ($inv->days_overdue <= 90) {
-                    $inv->aging_bucket = '61_90';
-                } else {
-                    $inv->aging_bucket = 'over_90';
-                }
-
-                return $inv;
-            })
-            ->filter(fn($inv) => $inv->outstanding_amount > 0)
-            ->sortByDesc('days_overdue')
-            ->values();
-
-        $totalOutstanding = $openInvoices->sum('outstanding_amount');
-        $bucketCurrent    = $openInvoices->where('aging_bucket', 'current')->sum('outstanding_amount');
-        $bucket1to30      = $openInvoices->where('aging_bucket', '1_30')->sum('outstanding_amount');
-        $bucket31to60     = $openInvoices->where('aging_bucket', '31_60')->sum('outstanding_amount');
-        $bucket61to90     = $openInvoices->where('aging_bucket', '61_90')->sum('outstanding_amount');
-        $bucketOver90     = $openInvoices->where('aging_bucket', 'over_90')->sum('outstanding_amount');
-
-        // Pagination manual (aggregasi sudah selesai dari full collection)
-        $perPage = $request->integer('per_page', 10);
-        $page    = (int) $request->input('page', 1);
-        $paginatedInvoices = new \Illuminate\Pagination\LengthAwarePaginator(
-            $openInvoices->forPage($page, $perPage),
-            $openInvoices->count(),
-            $perPage,
-            $page,
-            ['path' => $request->url(), 'query' => $request->query()]
-        );
-
-        return view('accounting.reports.receivables', compact(
-            'paginatedInvoices', 'openInvoices', 'totalOutstanding', 'bucketCurrent',
-            'bucket1to30', 'bucket31to60', 'bucket61to90', 'bucketOver90'
-        ));
+        return view('accounting.reports.receivables', $this->receivablesData($request));
     }
 
-    /**
-     * 5. Laporan Hutang & AP Aging
-     */
-    public function payables(Request $request): View
+    public function receivablesPdf(Request $request)
     {
-        $openInvoices = PurchaseInvoice::with(['purchaseOrder.supplier', 'payments', 'items'])
-            ->whereNotIn('status', ['paid', 'draft'])
-            ->get()
-            ->map(function ($inv) {
-                $dueDate = Carbon::parse($inv->due_date);
-                $today   = Carbon::today();
+        if (!$request->filled('customer_id') || !$request->filled('aging_bucket')) {
+            return redirect()->route('accounting.reports.receivables')
+                ->with('error', 'Silakan pilih Customer dan Kategori Umur terlebih dahulu.');
+        }
+
+        $data = $this->receivablesData($request, true);
+        $filename = 'Laporan-Umur-Piutang-' . date('Y-m-d');
+
+        return $this->streamPdf('pdf.accounting-receivables', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function receivablesExcel(Request $request)
+    {
+        if (!$request->filled('customer_id') || !$request->filled('aging_bucket')) {
+            return redirect()->route('accounting.reports.receivables')
+                ->with('error', 'Silakan pilih Customer dan Kategori Umur terlebih dahulu.');
+        }
+
+        $data = $this->receivablesData($request, true);
+        $filename = 'Laporan-Umur-Piutang-' . date('Y-m-d') . '.xls';
+
+        $html = view('accounting.l_reports.receivables-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function receivablesData(Request $request, bool $forceLoad = false): array
+    {
+        $customerId  = (string) $request->input('customer_id', '');
+        $agingBucket = (string) $request->input('aging_bucket', '');
+        $validBuckets = ['ALL', 'current', '1_30', '31_60', '61_90', 'over_90'];
+        $hasViewed = $forceLoad || ($request->boolean('view') && $customerId !== '' && in_array($agingBucket, $validBuckets, true));
+
+        $customers = Customer::orderBy('name')->get(['id', 'code', 'name']);
+        $selectedCustomerName = 'Semua Customer';
+        if ($customerId !== '' && $customerId !== 'ALL') {
+            $selectedCustomer = $customers->firstWhere('id', (int) $customerId);
+            if ($selectedCustomer) {
+                $selectedCustomerName = $selectedCustomer->name;
+            }
+        }
+
+        $bucketLabels = [
+            'ALL'     => 'Semua Umur',
+            'current' => 'Belum Jatuh Tempo',
+            '1_30'    => '1 - 30 Hari',
+            '31_60'   => '31 - 60 Hari',
+            '61_90'   => '61 - 90 Hari',
+            'over_90' => '> 90 Hari',
+        ];
+        $selectedBucketLabel = $bucketLabels[$agingBucket] ?? 'Semua Umur';
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'            => false,
+                'customerId'           => $customerId,
+                'agingBucket'          => $agingBucket,
+                'customers'            => $customers,
+                'selectedCustomerName' => $selectedCustomerName,
+                'selectedBucketLabel'  => $selectedBucketLabel,
+                'openInvoices'         => collect(),
+                'totalOutstanding'     => 0.0,
+                'bucketCurrent'        => 0.0,
+                'bucket1to30'          => 0.0,
+                'bucket31to60'         => 0.0,
+                'bucket61to90'         => 0.0,
+                'bucketOver90'         => 0.0,
+            ];
+        }
+
+        $today = Carbon::today();
+        $query = SalesInvoice::with([
+            'salesOrder.customer',
+            'payments',
+            'items',
+            'creditNoteInvoices.creditNote',
+            'debitNoteInvoices.debitNote',
+        ])->whereNotIn('status', ['paid', 'draft']);
+
+        if ($customerId !== '' && $customerId !== 'ALL') {
+            $query->whereHas('salesOrder', fn($q) => $q->where('customer_id', (int) $customerId));
+        }
+
+        $openInvoices = $query->get()
+            ->map(function ($inv) use ($today) {
+                $dueDate = $inv->due_date ? Carbon::parse($inv->due_date) : $today->copy();
                 $inv->days_overdue = $dueDate->diffInDays($today, false);
 
                 if ($inv->days_overdue <= 0) {
@@ -612,32 +646,167 @@ class ReportController extends Controller
 
                 return $inv;
             })
-            ->filter(fn($inv) => $inv->outstanding_amount > 0)
-            ->sortByDesc('days_overdue')
-            ->values();
+            ->filter(fn($inv) => $inv->outstanding_amount > 0.01);
 
-        $totalOutstanding = $openInvoices->sum('outstanding_amount');
-        $bucketCurrent    = $openInvoices->where('aging_bucket', 'current')->sum('outstanding_amount');
-        $bucket1to30      = $openInvoices->where('aging_bucket', '1_30')->sum('outstanding_amount');
-        $bucket31to60     = $openInvoices->where('aging_bucket', '31_60')->sum('outstanding_amount');
-        $bucket61to90     = $openInvoices->where('aging_bucket', '61_90')->sum('outstanding_amount');
-        $bucketOver90     = $openInvoices->where('aging_bucket', 'over_90')->sum('outstanding_amount');
+        if ($agingBucket !== '' && $agingBucket !== 'ALL') {
+            $openInvoices = $openInvoices->filter(fn($inv) => $inv->aging_bucket === $agingBucket);
+        }
 
-        // Pagination manual (aggregasi sudah selesai dari full collection)
-        $perPage = $request->integer('per_page', 10);
-        $page    = (int) $request->input('page', 1);
-        $paginatedInvoices = new \Illuminate\Pagination\LengthAwarePaginator(
-            $openInvoices->forPage($page, $perPage),
-            $openInvoices->count(),
-            $perPage,
-            $page,
-            ['path' => $request->url(), 'query' => $request->query()]
-        );
+        $openInvoices = $openInvoices->sortByDesc('days_overdue')->values();
 
-        return view('accounting.reports.payables', compact(
-            'paginatedInvoices', 'openInvoices', 'totalOutstanding', 'bucketCurrent',
+        $totalOutstanding = (float) $openInvoices->sum('outstanding_amount');
+        $bucketCurrent    = (float) $openInvoices->where('aging_bucket', 'current')->sum('outstanding_amount');
+        $bucket1to30      = (float) $openInvoices->where('aging_bucket', '1_30')->sum('outstanding_amount');
+        $bucket31to60     = (float) $openInvoices->where('aging_bucket', '31_60')->sum('outstanding_amount');
+        $bucket61to90     = (float) $openInvoices->where('aging_bucket', '61_90')->sum('outstanding_amount');
+        $bucketOver90     = (float) $openInvoices->where('aging_bucket', 'over_90')->sum('outstanding_amount');
+
+        return compact(
+            'hasViewed', 'customerId', 'agingBucket', 'customers',
+            'selectedCustomerName', 'selectedBucketLabel',
+            'openInvoices', 'totalOutstanding', 'bucketCurrent',
             'bucket1to30', 'bucket31to60', 'bucket61to90', 'bucketOver90'
-        ));
+        );
+    }
+
+    /**
+     * 5. Laporan Hutang & AP Aging
+     */
+    public function payables(Request $request): View
+    {
+        return view('accounting.reports.payables', $this->payablesData($request));
+    }
+
+    public function payablesPdf(Request $request)
+    {
+        if (!$request->filled('supplier_id') || !$request->filled('aging_bucket')) {
+            return redirect()->route('accounting.reports.payables')
+                ->with('error', 'Silakan pilih Supplier dan Kategori Umur terlebih dahulu.');
+        }
+
+        $data = $this->payablesData($request, true);
+        $filename = 'Laporan-Umur-Hutang-' . date('Y-m-d');
+
+        return $this->streamPdf('pdf.accounting-payables', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function payablesExcel(Request $request)
+    {
+        if (!$request->filled('supplier_id') || !$request->filled('aging_bucket')) {
+            return redirect()->route('accounting.reports.payables')
+                ->with('error', 'Silakan pilih Supplier dan Kategori Umur terlebih dahulu.');
+        }
+
+        $data = $this->payablesData($request, true);
+        $filename = 'Laporan-Umur-Hutang-' . date('Y-m-d') . '.xls';
+
+        $html = view('accounting.l_reports.payables-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function payablesData(Request $request, bool $forceLoad = false): array
+    {
+        $supplierId   = (string) $request->input('supplier_id', '');
+        $agingBucket  = (string) $request->input('aging_bucket', '');
+        $validBuckets = ['ALL', 'current', '1_30', '31_60', '61_90', 'over_90'];
+        $hasViewed = $forceLoad || ($request->boolean('view') && $supplierId !== '' && in_array($agingBucket, $validBuckets, true));
+
+        $suppliers = Supplier::orderBy('name')->get(['id', 'code', 'name']);
+        $selectedSupplierName = 'Semua Supplier';
+        if ($supplierId !== '' && $supplierId !== 'ALL') {
+            $selectedSupplier = $suppliers->firstWhere('id', (int) $supplierId);
+            if ($selectedSupplier) {
+                $selectedSupplierName = $selectedSupplier->name;
+            }
+        }
+
+        $bucketLabels = [
+            'ALL'     => 'Semua Umur',
+            'current' => 'Belum Jatuh Tempo',
+            '1_30'    => '1 - 30 Hari',
+            '31_60'   => '31 - 60 Hari',
+            '61_90'   => '61 - 90 Hari',
+            'over_90' => '> 90 Hari',
+        ];
+        $selectedBucketLabel = $bucketLabels[$agingBucket] ?? 'Semua Umur';
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'            => false,
+                'supplierId'           => $supplierId,
+                'agingBucket'          => $agingBucket,
+                'suppliers'            => $suppliers,
+                'selectedSupplierName' => $selectedSupplierName,
+                'selectedBucketLabel'  => $selectedBucketLabel,
+                'openInvoices'         => collect(),
+                'totalOutstanding'     => 0.0,
+                'bucketCurrent'        => 0.0,
+                'bucket1to30'          => 0.0,
+                'bucket31to60'         => 0.0,
+                'bucket61to90'         => 0.0,
+                'bucketOver90'         => 0.0,
+            ];
+        }
+
+        $today = Carbon::today();
+        $query = PurchaseInvoice::with([
+            'purchaseOrder.supplier',
+            'payments',
+            'items',
+            'debitNoteInvoices.debitNote',
+            'creditNoteInvoices.creditNote',
+        ])->whereNotIn('status', ['paid', 'draft']);
+
+        if ($supplierId !== '' && $supplierId !== 'ALL') {
+            $query->whereHas('purchaseOrder', fn($q) => $q->where('supplier_id', (int) $supplierId));
+        }
+
+        $openInvoices = $query->get()
+            ->map(function ($inv) use ($today) {
+                $dueDate = $inv->due_date ? Carbon::parse($inv->due_date) : $today->copy();
+                $inv->days_overdue = $dueDate->diffInDays($today, false);
+
+                if ($inv->days_overdue <= 0) {
+                    $inv->aging_bucket = 'current';
+                } elseif ($inv->days_overdue <= 30) {
+                    $inv->aging_bucket = '1_30';
+                } elseif ($inv->days_overdue <= 60) {
+                    $inv->aging_bucket = '31_60';
+                } elseif ($inv->days_overdue <= 90) {
+                    $inv->aging_bucket = '61_90';
+                } else {
+                    $inv->aging_bucket = 'over_90';
+                }
+
+                return $inv;
+            })
+            ->filter(fn($inv) => $inv->outstanding_amount > 0.01);
+
+        if ($agingBucket !== '' && $agingBucket !== 'ALL') {
+            $openInvoices = $openInvoices->filter(fn($inv) => $inv->aging_bucket === $agingBucket);
+        }
+
+        $openInvoices = $openInvoices->sortByDesc('days_overdue')->values();
+
+        $totalOutstanding = (float) $openInvoices->sum('outstanding_amount');
+        $bucketCurrent    = (float) $openInvoices->where('aging_bucket', 'current')->sum('outstanding_amount');
+        $bucket1to30      = (float) $openInvoices->where('aging_bucket', '1_30')->sum('outstanding_amount');
+        $bucket31to60     = (float) $openInvoices->where('aging_bucket', '31_60')->sum('outstanding_amount');
+        $bucket61to90     = (float) $openInvoices->where('aging_bucket', '61_90')->sum('outstanding_amount');
+        $bucketOver90     = (float) $openInvoices->where('aging_bucket', 'over_90')->sum('outstanding_amount');
+
+        return compact(
+            'hasViewed', 'supplierId', 'agingBucket', 'suppliers',
+            'selectedSupplierName', 'selectedBucketLabel',
+            'openInvoices', 'totalOutstanding', 'bucketCurrent',
+            'bucket1to30', 'bucket31to60', 'bucket61to90', 'bucketOver90'
+        );
     }
 
     /**
