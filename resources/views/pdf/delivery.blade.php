@@ -41,6 +41,25 @@
                         <td class="detail-colon">:</td>
                         <td class="detail-value">{{ $delivery->warehouse->name ?? '-' }}</td>
                     </tr>
+                    @if($delivery->salesOrder?->expedition)
+                    <tr>
+                        <td class="detail-label">Ekspedisi</td>
+                        <td class="detail-colon">:</td>
+                        <td class="detail-value">{{ $delivery->salesOrder->expedition }}</td>
+                    </tr>
+                    @endif
+                    @if($delivery->salesOrder?->driver_name || $delivery->salesOrder?->vehicle_number)
+                    <tr>
+                        <td class="detail-label">Sopir / Kendaraan</td>
+                        <td class="detail-colon">:</td>
+                        <td class="detail-value">
+                            {{ $delivery->salesOrder->driver_name ?: '-' }}
+                            @if($delivery->salesOrder->vehicle_number)
+                                ({{ $delivery->salesOrder->vehicle_number }})
+                            @endif
+                        </td>
+                    </tr>
+                    @endif
                     @if($delivery->tracking_number)
                     <tr>
                         <td class="detail-label">No. Resi / Tracking</td>
@@ -114,7 +133,7 @@
     @include('pdf.partials.signatures', [
         'cols' => [
             ['label' => 'Diterima Oleh:', 'name' => $delivery->recipient_name ?? $delivery->salesOrder->customer->name ?? 'Customer', 'role' => 'Penerima / Customer'],
-            ['label' => 'Pengemudi / Kurir:', 'name' => '( ................................ )', 'role' => 'Ekspedisi / Pengantar'],
+            ['label' => 'Pengemudi / Kurir:', 'name' => $delivery->salesOrder?->driver_name ?: '( ................................ )', 'role' => $delivery->salesOrder?->expedition ?: 'Ekspedisi / Pengantar'],
             ['label' => 'Petugas Gudang:', 'name' => $delivery->user->name ?? 'Kepala Gudang', 'role' => 'Staff Gudang'],
         ]
     ])
