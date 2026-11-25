@@ -180,7 +180,7 @@
                     padding-bottom: 0.65rem !important;
                 }
             </style>
-            <div class="table-responsive" style="min-height: 250px;">
+            <div class="table-responsive">
                 <table class="erp-table item-form-table" style="min-width: 850px;">
                     <thead>
                         <tr>
@@ -196,7 +196,25 @@
                         <template x-for="(row, idx) in rows" :key="idx">
                             <tr style="vertical-align: top;">
                                 <td style="vertical-align: top !important;">
-                                    <div style="position: relative; width: 100%;" x-data="{ openProd: false, prodSearch: '' }" @click.outside="openProd = false" @keydown.escape.window="openProd = false">
+                                    <div style="position: relative; width: 100%;" x-data="{
+                                        openProd: false,
+                                        prodSearch: '',
+                                        dropStyle: '',
+                                        toggleDropdown() {
+                                            this.openProd = !this.openProd;
+                                            if (this.openProd) {
+                                                const rect = this.$refs.prodTrigger.getBoundingClientRect();
+                                                const dropH = 260;
+                                                const spaceBelow = window.innerHeight - rect.bottom;
+                                                const openUp = spaceBelow < dropH && rect.top > spaceBelow;
+                                                const posY = openUp
+                                                    ? `bottom: ${window.innerHeight - rect.top + 4}px;`
+                                                    : `top: ${rect.bottom + 4}px;`;
+                                                this.dropStyle = `position: fixed; left: ${rect.left}px; width: ${Math.max(rect.width, 320)}px; z-index: 9999; background: #fff; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.18); border: 1px solid #e2e8f0; max-height: 260px; display: flex; flex-direction: column; overflow: hidden; ${posY}`;
+                                                this.$nextTick(() => this.$refs.prodSearchInput.focus());
+                                            }
+                                        }
+                                    }" @click.outside="openProd = false" @keydown.escape.window="openProd = false" @resize.window="openProd = false">
                                         <input 
                                             type="text" 
                                             :name="`items[${idx}][product_id]`" 
@@ -211,7 +229,8 @@
                                         >
                                         
                                         <div 
-                                            @click="openProd = !openProd; if(openProd) $nextTick(() => $refs.prodSearchInput.focus())"
+                                            x-ref="prodTrigger"
+                                            @click="toggleDropdown()"
                                             class="form-control searchable-select-trigger"
                                             style="display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: space-between !important; cursor: pointer; min-height: 38px !important; height: 38px !important; max-height: 38px !important; background: #fff; padding: 0 0.75rem !important; border-radius: 0.5rem; box-sizing: border-box !important;"
                                         >
@@ -222,7 +241,7 @@
                                             <i class="fa-solid fa-chevron-down text-slate-400" :style="openProd ? 'transform: rotate(180deg);' : ''" style="font-size: 11px; transition: transform 0.2s; flex-shrink: 0; margin-left: auto;"></i>
                                         </div>
 
-                                        {{-- Dropdown Menu --}}
+                                        {{-- Dropdown Menu (Fixed agar tidak terpotong overflow tabel) --}}
                                         <div 
                                             x-show="openProd" 
                                             x-transition:enter="transition ease-out duration-150"
@@ -231,7 +250,7 @@
                                             x-transition:leave="transition ease-in duration-100"
                                             x-transition:leave-start="opacity-100 translate-y-0"
                                             x-transition:leave-end="opacity-0 translate-y-1"
-                                            style="position: absolute; top: calc(100% + 4px); left: 0; min-width: 320px; z-index: 1060; background: #fff; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid #e2e8f0; max-height: 260px; display: flex; flex-direction: column; overflow: hidden;"
+                                            :style="dropStyle"
                                             x-cloak
                                         >
                                             <div style="padding: 6px 8px; border-bottom: 1px solid #f1f5f9; background: #f8fafc; position: relative;">
