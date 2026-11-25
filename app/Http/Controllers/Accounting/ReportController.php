@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Accounting;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppInterface;
 use App\Models\CashBankExpense;
 use App\Models\CashBankReceipt;
 use App\Models\ChartOfAccount;
@@ -24,6 +25,7 @@ use App\Models\Supplier;
 use App\Traits\ExportsPdfDocument;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -135,16 +137,168 @@ class ReportController extends Controller
     }
 
     /**
+     * Ambil daftar COA aktif dari Interface Akuntansi berdasarkan nama variabel.
+     */
+    private function getInterfaceAccounts(string $variableName): Collection
+    {
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($variableName) {
+                $q->where('status', true)
+                    ->where(function ($sub) use ($variableName) {
+                        $sub->whereRaw('LOWER(value1) = ?', [strtolower($variableName)])
+                            ->orWhereRaw('LOWER(code) = ?', [strtolower($variableName)]);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
+
+        if (!$interface || $interface->details->isEmpty()) {
+            return collect();
+        }
+
+        return $interface->details
+            ->map(fn($detail) => $detail->chartOfAccount)
+            ->filter(fn($coa) => $coa && $coa->is_active)
+            ->values();
+    }
+
+    /**
+     * Ambil daftar akun Kas & Bank (leaf) dari Interface (var_kas & var_bank)
+     * serta akun leaf bertanda is_cash_bank = true agar seluruh mutasi kas/bank tercatat akurat.
+     */
+    private function getCashAndBankAccounts(?string $cashType = null): Collection
+    {
+        $type = strtoupper((string) $cashType);
+        $kasAccounts = $this->getInterfaceAccounts('var_kas');
+        $bankAccounts = $this->getInterfaceAccounts('var_bank');
+
+        $kasIds = $kasAccounts->pluck('id')->all();
+        $bankIds = $bankAccounts->pluck('id')->all();
+
+        // Sertakan pula akun leaf aktif yang ditandai is_cash_bank jika belum masuk di interface
+        $extraLeaves = ChartOfAccount::where('is_active', true)
+            ->whereDoesntHave('children')
+            ->where('is_cash_bank', true)
+            ->get();
+
+        $merged = $kasAccounts->merge($bankAccounts)->merge($extraLeaves)
+            ->unique('id')
+            ->map(function ($acc) use ($kasIds, $bankIds) {
+                if (in_array($acc->id, $kasIds, true)) {
+                    $acc->cash_bank_type = 'KAS';
+                } elseif (in_array($acc->id, $bankIds, true)) {
+                    $acc->cash_bank_type = 'BANK';
+                } else {
+                    $nameLower = strtolower($acc->name ?? '');
+                    $acc->cash_bank_type = (str_contains($nameLower, 'bank') || preg_match('/\b(bca|mandiri|bni|bri|cimb|danamon|permata|bsi)\b/i', $nameLower))
+                        ? 'BANK'
+                        : 'KAS';
+                }
+                return $acc;
+            });
+
+        if ($type === 'KAS') {
+            $merged = $merged->filter(fn($acc) => $acc->cash_bank_type === 'KAS');
+        } elseif ($type === 'BANK') {
+            $merged = $merged->filter(fn($acc) => $acc->cash_bank_type === 'BANK');
+        }
+
+        return $merged->sortBy('code')->values();
+    }
+
+    /**
      * 3. Laporan Arus Kas / Cash Flow
      */
     public function cashFlow(Request $request): View
     {
-        $dateFrom = $request->input('date_from', date('Y-m-01'));
-        $dateTo   = $request->input('date_to', date('Y-m-d'));
+        return view('accounting.reports.cash-flow', $this->cashFlowData($request));
+    }
 
-        // Akun Kas & Bank (dinamis via flag is_cash_bank)
-        $cashAccountIds = ChartOfAccount::cashAndBank()->pluck('id');
-        $cashAccountsList = ChartOfAccount::cashAndBank()->orderBy('code')->get();
+    public function cashFlowPdf(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to') || !$request->filled('cash_type')) {
+            return redirect()->route('accounting.reports.cash-flow')
+                ->with('error', 'Silakan isi Tipe, Tanggal Mulai, dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->cashFlowData($request, true);
+        $typeLabel = $data['cashType'] !== 'ALL' ? $data['cashType'] : 'Kas-Bank';
+        $filename = "Laporan-Arus-Kas-{$typeLabel}-{$data['dateFrom']}-sd-{$data['dateTo']}";
+
+        return $this->streamPdf('pdf.accounting-cash-flow', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function cashFlowExcel(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to') || !$request->filled('cash_type')) {
+            return redirect()->route('accounting.reports.cash-flow')
+                ->with('error', 'Silakan isi Tipe, Tanggal Mulai, dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->cashFlowData($request, true);
+        $typeLabel = $data['cashType'] !== 'ALL' ? $data['cashType'] : 'Kas-Bank';
+        $filename = "Laporan-Arus-Kas-{$typeLabel}-{$data['dateFrom']}-sd-{$data['dateTo']}.xls";
+
+        $html = view('accounting.l_reports.cash-flow-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function cashFlowData(Request $request, bool $forceLoad = false): array
+    {
+        $dateFrom = (string) $request->input('date_from', '');
+        $dateTo   = (string) $request->input('date_to', '');
+        $cashType = strtoupper((string) $request->input('cash_type', ''));
+        $hasViewed = $forceLoad || ($request->boolean('view') && $dateFrom !== '' && $dateTo !== '' && in_array($cashType, ['ALL', 'KAS', 'BANK'], true));
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'        => false,
+                'dateFrom'         => $dateFrom,
+                'dateTo'           => $dateTo,
+                'cashType'         => $cashType,
+                'cashAccountsList' => collect(),
+                'openingBalance'   => 0.0,
+                'mutations'        => collect(),
+                'inflows'          => collect(),
+                'outflows'         => collect(),
+                'totalInflow'      => 0.0,
+                'totalOutflow'     => 0.0,
+                'closingBalance'   => 0.0,
+            ];
+        }
+
+        if (!in_array($cashType, ['ALL', 'KAS', 'BANK'], true)) {
+            $cashType = 'ALL';
+        }
+
+        $cashAccountsList = $this->getCashAndBankAccounts($cashType === 'ALL' ? null : $cashType);
+        $cashAccountIds = $cashAccountsList->pluck('id');
+        $accountTypeMap = $cashAccountsList->pluck('cash_bank_type', 'id');
+
+        if ($cashAccountIds->isEmpty()) {
+            return [
+                'hasViewed'        => true,
+                'dateFrom'         => $dateFrom,
+                'dateTo'           => $dateTo,
+                'cashType'         => $cashType,
+                'cashAccountsList' => $cashAccountsList,
+                'openingBalance'   => 0.0,
+                'mutations'        => collect(),
+                'inflows'          => collect(),
+                'outflows'         => collect(),
+                'totalInflow'      => 0.0,
+                'totalOutflow'     => 0.0,
+                'closingBalance'   => 0.0,
+            ];
+        }
 
         // Saldo Kas Awal Periode (sebelum date_from)
         $openingBalance = (float) JournalLine::join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
@@ -160,45 +314,69 @@ class ReportController extends Controller
             ->where('journal_entries.status', 'posted')
             ->whereDate('journal_entries.entry_date', '>=', $dateFrom)
             ->whereDate('journal_entries.entry_date', '<=', $dateTo)
+            ->orderBy('journal_entries.entry_date')
+            ->orderBy('journal_entries.id')
+            ->orderBy('journal_lines.id')
             ->select('journal_lines.*')
             ->get();
+
+        // Daftar mutasi berurutan dengan saldo berjalan
+        $runningBalance = $openingBalance;
+        $mutations = $cashLines->map(function ($line) use (&$runningBalance, $accountTypeMap) {
+            $debit = (float) $line->debit;
+            $credit = (float) $line->credit;
+            $runningBalance += ($debit - $credit);
+
+            $entry = $line->journalEntry;
+            $coa = $line->chartOfAccount;
+
+            return (object) [
+                'date'            => $entry?->entry_date,
+                'entry_number'    => $entry?->entry_number ?? '-',
+                'account_code'    => $coa?->code ?? '-',
+                'account_name'    => $coa?->name ?? '-',
+                'cash_type'       => $accountTypeMap->get($line->chart_of_account_id, 'KAS'),
+                'description'     => $line->description ?: ($entry?->description ?? '-'),
+                'debit'           => $debit,
+                'credit'          => $credit,
+                'running_balance' => $runningBalance,
+                'journal_id'      => $entry?->id,
+            ];
+        });
 
         // Kas Masuk (Debit > 0)
         $inflows = $cashLines->where('debit', '>', 0)->groupBy(function ($line) {
             $ref = $line->journalEntry->reference_type;
-            if ($ref === \App\Models\SalesPayment::class) {
+            if ($ref === SalesPayment::class) {
                 return 'Penerimaan Pembayaran Piutang Customer';
-            } elseif ($ref === \App\Models\StockDisposition::class) {
+            } elseif ($ref === StockDisposition::class) {
                 return 'Hasil Penjualan Barang Reject';
             } elseif ($ref === CashBankReceipt::class) {
                 return 'Penerimaan Kas & Bank Operasional';
             }
             return 'Penerimaan Kas Lain-lain / Jurnal Manual';
-        })->map(fn($group) => $group->sum('debit'));
+        })->map(fn($group) => (float) $group->sum('debit'));
 
         // Kas Keluar (Credit > 0)
         $outflows = $cashLines->where('credit', '>', 0)->groupBy(function ($line) {
             $ref = $line->journalEntry->reference_type;
-            if ($ref === \App\Models\PurchasePayment::class) {
+            if ($ref === PurchasePayment::class) {
                 return 'Pembayaran Hutang Supplier';
             } elseif ($ref === CashBankExpense::class) {
                 return 'Pengeluaran Kas & Bank Operasional';
             }
             return 'Pengeluaran Kas Lain-lain / Jurnal Manual';
-        })->map(fn($group) => $group->sum('credit'));
+        })->map(fn($group) => (float) $group->sum('credit'));
 
-        $totalInflow   = $cashLines->sum('debit');
-        $totalOutflow  = $cashLines->sum('credit');
+        $totalInflow   = (float) $cashLines->sum('debit');
+        $totalOutflow  = (float) $cashLines->sum('credit');
         $closingBalance = $openingBalance + $totalInflow - $totalOutflow;
 
-        // Data forecast tetap disertakan untuk kompatibilitas pengujian/backward compatibility
-        $forecastPeriod = $request->input('forecast_period', 'current');
-        $forecastData = $this->getForecastData($forecastPeriod);
-
-        return view('accounting.reports.cash-flow', array_merge(compact(
-            'dateFrom', 'dateTo', 'openingBalance', 'inflows', 'outflows',
+        return compact(
+            'hasViewed', 'dateFrom', 'dateTo', 'cashType', 'cashAccountsList',
+            'openingBalance', 'mutations', 'inflows', 'outflows',
             'totalInflow', 'totalOutflow', 'closingBalance'
-        ), $forecastData));
+        );
     }
 
     /**
@@ -206,265 +384,149 @@ class ReportController extends Controller
      */
     public function cashForecast(Request $request): View
     {
-        $forecastPeriod = $request->input('forecast_period', 'current');
-        $data = $this->getForecastData($forecastPeriod);
+        return view('accounting.reports.cash-forecast', $this->cashForecastData($request));
+    }
 
-        return view('accounting.reports.cash-forecast', $data);
+    public function cashForecastPdf(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to') || !$request->filled('cash_type')) {
+            return redirect()->route('accounting.reports.cash-forecast')
+                ->with('error', 'Silakan isi Tipe, Tanggal Mulai, dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->cashForecastData($request, true);
+        $typeLabel = $data['cashType'] !== 'ALL' ? $data['cashType'] : 'Kas-Bank';
+        $filename = "Proyeksi-Kas-{$typeLabel}-{$data['dateFrom']}-sd-{$data['dateTo']}";
+
+        return $this->streamPdf('pdf.accounting-cash-forecast', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function cashForecastExcel(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to') || !$request->filled('cash_type')) {
+            return redirect()->route('accounting.reports.cash-forecast')
+                ->with('error', 'Silakan isi Tipe, Tanggal Mulai, dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->cashForecastData($request, true);
+        $typeLabel = $data['cashType'] !== 'ALL' ? $data['cashType'] : 'Kas-Bank';
+        $filename = "Proyeksi-Kas-{$typeLabel}-{$data['dateFrom']}-sd-{$data['dateTo']}.xls";
+
+        $html = view('accounting.l_reports.cash-forecast-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
     }
 
     /**
-     * Helper perhitungan data Proyeksi Kas (Forecast)
+     * Helper perhitungan data Proyeksi Kas (minimalis & konsisten dengan Arus Kas).
      */
-    private function getForecastData(string $forecastPeriod): array
+    private function cashForecastData(Request $request, bool $forceLoad = false): array
     {
+        $dateFrom = (string) $request->input('date_from', '');
+        $dateTo   = (string) $request->input('date_to', '');
+        $cashType = strtoupper((string) $request->input('cash_type', ''));
+        $hasViewed = $forceLoad || ($request->boolean('view') && $dateFrom !== '' && $dateTo !== '' && in_array($cashType, ['ALL', 'KAS', 'BANK'], true));
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'      => false,
+                'dateFrom'       => $dateFrom,
+                'dateTo'         => $dateTo,
+                'cashType'       => $cashType,
+                'openingBalance' => 0.0,
+                'items'          => collect(),
+                'totalInflow'    => 0.0,
+                'totalOutflow'   => 0.0,
+                'closingBalance' => 0.0,
+            ];
+        }
+
         $today = Carbon::today();
-        $cashAccountIds = ChartOfAccount::cashAndBank()->pluck('id');
-        $cashAccountsList = ChartOfAccount::cashAndBank()->orderBy('code')->get();
+        $cashAccountsList = $this->getCashAndBankAccounts($cashType);
+        $cashAccountIds = $cashAccountsList->pluck('id');
 
-        // Parse periode forecast
-        [$fcStart, $fcEnd, $fcLabel, $fcIsCurrent] = $this->parseForecastPeriod($forecastPeriod, $today);
+        // Saldo Kas Awal Aktual (jurnal posted s/d hari ini)
+        $openingBalance = $cashAccountIds->isEmpty()
+            ? 0.0
+            : (float) JournalLine::join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
+                ->whereIn('journal_lines.chart_of_account_id', $cashAccountIds)
+                ->where('journal_entries.status', 'posted')
+                ->whereDate('journal_entries.entry_date', '<=', $today->toDateString())
+                ->sum(DB::raw('debit - credit'));
 
-        // Saldo Awal Forecast (aktual atau estimasi berantai)
-        $fcSaldoAwal = $this->getForecastSaldoAwal($fcStart, $cashAccountIds, $fcIsCurrent);
-        $fcSaldoAwalLabel = $fcIsCurrent ? 'Posisi Kas Aktual' : 'Estimasi Berantai';
-
-        // Breakdown saldo awal per akun
-        $fcSaldoBreakdown = $cashAccountsList->map(function ($account) use ($fcStart, $fcIsCurrent, $today) {
-            $query = JournalLine::join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
-                ->where('journal_lines.chart_of_account_id', $account->id)
-                ->where('journal_entries.status', 'posted');
-
-            if ($fcIsCurrent) {
-                $query->whereDate('journal_entries.entry_date', '<=', $today->toDateString());
-            } else {
-                $query->whereDate('journal_entries.entry_date', '<', $fcStart->toDateString());
-            }
-
-            $balance = (float) $query->sum(DB::raw('debit - credit'));
-            return (object) ['code' => $account->code, 'name' => $account->name, 'balance' => $balance];
-        });
-
-        // Est. Penerimaan dari Piutang (jatuh tempo s/d akhir periode - visibilitas penuh s/d $fcEnd)
-        $fcReceivables = SalesInvoice::with(['salesOrder.customer', 'payments', 'items'])
+        // Estimasi Piutang Masuk (Sales Invoice belum lunas sesuai periode jatuh tempo)
+        $receivables = SalesInvoice::with(['salesOrder.customer', 'payments', 'items'])
             ->whereNotIn('status', ['paid', 'draft'])
-            ->whereDate('due_date', '<=', $fcEnd->toDateString())
+            ->whereDate('due_date', '>=', $dateFrom)
+            ->whereDate('due_date', '<=', $dateTo)
             ->get()
-            ->filter(fn($inv) => $inv->outstanding_amount > 0.01);
-
-        // Metrik Kumulatif s/d Akhir Periode
-        $fcTotalReceivableCumulative = (float) $fcReceivables->sum('outstanding_amount');
-
-        // Klasifikasi & Turunan Matematis Tunggal (Cumulative - Prior)
-        if ($fcIsCurrent) {
-            $fcTotalReceivablePrior  = 0.0;
-            $fcTotalReceivablePeriod = $fcTotalReceivableCumulative;
-        } else {
-            $fcTotalReceivablePrior  = (float) $fcReceivables->filter(fn($inv) => Carbon::parse($inv->due_date)->lt($fcStart))->sum('outstanding_amount');
-            $fcTotalReceivablePeriod = $fcTotalReceivableCumulative - $fcTotalReceivablePrior;
-        }
-
-        $fcReceivableByCustomer = $fcReceivables
-            ->groupBy(fn($inv) => $inv->salesOrder?->customer?->id ?? 0)
-            ->map(function ($invoices) use ($today, $fcStart, $fcIsCurrent) {
-                $customer = $invoices->first()->salesOrder?->customer;
-                $notes = $invoices->sortBy('due_date')->map(function ($inv) use ($today, $fcStart, $fcIsCurrent) {
-                    $dueDate = Carbon::parse($inv->due_date);
-                    $isOverdue = $dueDate->lt($today);
-                    $isPrior = !$fcIsCurrent && $dueDate->lt($fcStart);
-                    return (object) [
-                        'id'                 => $inv->id,
-                        'invoice_number'     => $inv->invoice_number,
-                        'invoice_date'       => $inv->invoice_date,
-                        'due_date'           => $inv->due_date,
-                        'due_date_formatted' => $dueDate->format('d/m/Y'),
-                        'total_amount'       => (float) $inv->effective_total_amount,
-                        'paid'               => (float) $inv->total_paid,
-                        'outstanding'        => (float) $inv->outstanding_amount,
-                        'is_overdue'         => $isOverdue,
-                        'is_prior'           => $isPrior,
-                        'classification'     => $isPrior ? 'prior' : 'current',
-                        'days_overdue'       => $isOverdue ? $dueDate->diffInDays($today) : 0,
-                    ];
-                });
+            ->filter(fn($inv) => $inv->outstanding_amount > 0.01)
+            ->map(function ($inv) use ($today) {
+                $dueDate = Carbon::parse($inv->due_date);
+                $isOverdue = $dueDate->lt($today);
                 return (object) [
-                    'customer_id'   => $customer?->id ?? 0,
-                    'customer_name' => $customer?->name ?? 'Tanpa Customer',
-                    'customer_code' => $customer?->code ?? '-',
-                    'total'         => (float) $invoices->sum('outstanding_amount'),
-                    'total_current' => (float) $notes->where('is_prior', false)->sum('outstanding'),
-                    'total_prior'   => (float) $notes->where('is_prior', true)->sum('outstanding'),
-                    'count'         => $invoices->count(),
-                    'count_current' => $notes->where('is_prior', false)->count(),
-                    'count_prior'   => $notes->where('is_prior', true)->count(),
-                    'invoices'      => $notes->values(),
+                    'due_date'       => $inv->due_date,
+                    'invoice_number' => $inv->invoice_number,
+                    'type'           => 'PIUTANG',
+                    'party_name'     => $inv->salesOrder?->customer?->name ?? 'Tanpa Customer',
+                    'is_overdue'     => $isOverdue,
+                    'status_label'   => $isOverdue ? 'Overdue' : 'Terjadwal',
+                    'inflow'         => (float) $inv->outstanding_amount,
+                    'outflow'        => 0.0,
+                    'route'          => route('sales.invoices.show', $inv->id),
                 ];
-            })->sortByDesc('total')->values();
+            });
 
-        // Est. Pengeluaran dari Hutang (jatuh tempo s/d akhir periode - visibilitas penuh s/d $fcEnd)
-        $fcPayables = PurchaseInvoice::with(['purchaseOrder.supplier', 'payments', 'items'])
+        // Estimasi Hutang Keluar (Purchase Invoice belum lunas sesuai periode jatuh tempo)
+        $payables = PurchaseInvoice::with(['purchaseOrder.supplier', 'payments', 'items'])
             ->whereNotIn('status', ['paid', 'draft'])
-            ->whereDate('due_date', '<=', $fcEnd->toDateString())
+            ->whereDate('due_date', '>=', $dateFrom)
+            ->whereDate('due_date', '<=', $dateTo)
             ->get()
-            ->filter(fn($inv) => $inv->outstanding_amount > 0.01);
-
-        // Metrik Kumulatif s/d Akhir Periode
-        $fcTotalPayableCumulative = (float) $fcPayables->sum('outstanding_amount');
-
-        // Klasifikasi & Turunan Matematis Tunggal (Cumulative - Prior)
-        if ($fcIsCurrent) {
-            $fcTotalPayablePrior  = 0.0;
-            $fcTotalPayablePeriod = $fcTotalPayableCumulative;
-        } else {
-            $fcTotalPayablePrior  = (float) $fcPayables->filter(fn($inv) => Carbon::parse($inv->due_date)->lt($fcStart))->sum('outstanding_amount');
-            $fcTotalPayablePeriod = $fcTotalPayableCumulative - $fcTotalPayablePrior;
-        }
-
-        $fcPayableBySupplier = $fcPayables
-            ->groupBy(fn($inv) => $inv->purchaseOrder?->supplier?->id ?? 0)
-            ->map(function ($invoices) use ($today, $fcStart, $fcIsCurrent) {
-                $supplier = $invoices->first()->purchaseOrder?->supplier;
-                $notes = $invoices->sortBy('due_date')->map(function ($inv) use ($today, $fcStart, $fcIsCurrent) {
-                    $dueDate = Carbon::parse($inv->due_date);
-                    $isOverdue = $dueDate->lt($today);
-                    $isPrior = !$fcIsCurrent && $dueDate->lt($fcStart);
-                    return (object) [
-                        'id'                 => $inv->id,
-                        'invoice_number'     => $inv->invoice_number,
-                        'invoice_date'       => $inv->invoice_date,
-                        'due_date'           => $inv->due_date,
-                        'due_date_formatted' => $dueDate->format('d/m/Y'),
-                        'total_amount'       => (float) $inv->effective_total_amount,
-                        'paid'               => (float) $inv->total_paid,
-                        'outstanding'        => (float) $inv->outstanding_amount,
-                        'is_overdue'         => $isOverdue,
-                        'is_prior'           => $isPrior,
-                        'classification'     => $isPrior ? 'prior' : 'current',
-                        'days_overdue'       => $isOverdue ? $dueDate->diffInDays($today) : 0,
-                    ];
-                });
+            ->filter(fn($inv) => $inv->outstanding_amount > 0.01)
+            ->map(function ($inv) use ($today) {
+                $dueDate = Carbon::parse($inv->due_date);
+                $isOverdue = $dueDate->lt($today);
                 return (object) [
-                    'supplier_id'   => $supplier?->id ?? 0,
-                    'supplier_name' => $supplier?->name ?? 'Tanpa Supplier',
-                    'supplier_code' => $supplier?->code ?? '-',
-                    'total'         => (float) $invoices->sum('outstanding_amount'),
-                    'total_current' => (float) $notes->where('is_prior', false)->sum('outstanding'),
-                    'total_prior'   => (float) $notes->where('is_prior', true)->sum('outstanding'),
-                    'count'         => $invoices->count(),
-                    'count_current' => $notes->where('is_prior', false)->count(),
-                    'count_prior'   => $notes->where('is_prior', true)->count(),
-                    'invoices'      => $notes->values(),
+                    'due_date'       => $inv->due_date,
+                    'invoice_number' => $inv->invoice_number,
+                    'type'           => 'HUTANG',
+                    'party_name'     => $inv->purchaseOrder?->supplier?->name ?? 'Tanpa Supplier',
+                    'is_overdue'     => $isOverdue,
+                    'status_label'   => $isOverdue ? 'Overdue' : 'Terjadwal',
+                    'inflow'         => 0.0,
+                    'outflow'        => (float) $inv->outstanding_amount,
+                    'route'          => route('purchase.invoices.show', $inv->id),
                 ];
-            })->sortByDesc('total')->values();
+            });
 
-        // Saldo Akhir Proyeksi
-        $fcSaldoAkhir = $fcSaldoAwal + $fcTotalReceivablePeriod - $fcTotalPayablePeriod;
-        $fcHealthThreshold = ($fcIsCurrent ? $fcTotalPayableCumulative : $fcTotalPayablePeriod) * 0.20;
-        if ($fcSaldoAkhir < 0) {
-            $fcHealthBadge = 'danger';  $fcHealthLabel = 'Defisit Kas';
-        } elseif ($fcSaldoAkhir < $fcHealthThreshold) {
-            $fcHealthBadge = 'warning'; $fcHealthLabel = 'Kas Menipis';
-        } else {
-            $fcHealthBadge = 'success'; $fcHealthLabel = 'Kas Sehat';
-        }
+        // Gabungkan & urutkan berdasarkan tanggal jatuh tempo
+        $running = $openingBalance;
+        $items = $receivables->concat($payables)
+            ->sortBy([
+                ['due_date', 'asc'],
+                ['invoice_number', 'asc'],
+            ])
+            ->values()
+            ->map(function ($item) use (&$running) {
+                $running += $item->inflow - $item->outflow;
+                $item->running_balance = $running;
+                return $item;
+            });
 
-        $fcPeriodOptions = [
-            'current' => 'Bulan Ini (' . $today->copy()->startOfMonth()->translatedFormat('F Y') . ')',
-            'next'    => 'Bulan Depan (' . $today->copy()->addMonth()->startOfMonth()->translatedFormat('F Y') . ')',
-            'next2'   => '2 Bulan Depan (' . $today->copy()->addMonths(2)->startOfMonth()->translatedFormat('F Y') . ')',
-        ];
-
-        // Alias untuk kompatibilitas view & test lama
-        $fcTotalReceivable = $fcTotalReceivableCumulative;
-        $fcTotalPayable    = $fcTotalPayableCumulative;
+        $totalInflow = (float) $items->sum('inflow');
+        $totalOutflow = (float) $items->sum('outflow');
+        $closingBalance = $openingBalance + $totalInflow - $totalOutflow;
 
         return compact(
-            'forecastPeriod', 'fcStart', 'fcEnd', 'fcLabel', 'fcIsCurrent',
-            'fcPeriodOptions',
-            'fcSaldoAwal', 'fcSaldoAwalLabel', 'fcSaldoBreakdown',
-            'fcTotalReceivable', 'fcTotalReceivableCumulative', 'fcTotalReceivablePeriod', 'fcTotalReceivablePrior', 'fcReceivableByCustomer',
-            'fcTotalPayable', 'fcTotalPayableCumulative', 'fcTotalPayablePeriod', 'fcTotalPayablePrior', 'fcPayableBySupplier',
-            'fcSaldoAkhir', 'fcHealthBadge', 'fcHealthLabel',
-            'cashAccountsList'
+            'hasViewed', 'dateFrom', 'dateTo', 'cashType',
+            'openingBalance', 'items', 'totalInflow', 'totalOutflow', 'closingBalance'
         );
-    }
-
-    /**
-     * Parse pilihan periode forecast dropdown.
-     */
-    private function parseForecastPeriod(string $period, Carbon $today): array
-    {
-        switch ($period) {
-            case 'next':
-                $start = $today->copy()->addMonth()->startOfMonth();
-                $end   = $start->copy()->endOfMonth();
-                $label = $start->translatedFormat('F Y');
-                return [$start, $end, $label, false];
-            case 'next2':
-                $start = $today->copy()->addMonths(2)->startOfMonth();
-                $end   = $start->copy()->endOfMonth();
-                $label = $start->translatedFormat('F Y');
-                return [$start, $end, $label, false];
-            case 'current':
-            default:
-                $start = $today->copy()->startOfMonth();
-                $end   = $today->copy()->endOfMonth();
-                $label = $start->translatedFormat('F Y');
-                return [$start, $end, $label, true];
-        }
-    }
-
-    /**
-     * Hitung Saldo Awal Kas rekursif untuk forecast (bebas double-counting antar bulan).
-     */
-    private function getForecastSaldoAwal(Carbon $periodStart, $cashAccountIds, bool $isCurrent = false): float
-    {
-        $today = Carbon::today();
-        $currentMonthStart = $today->copy()->startOfMonth();
-
-        if ($periodStart->lte($currentMonthStart)) {
-            $query = JournalLine::join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
-                ->whereIn('journal_lines.chart_of_account_id', $cashAccountIds)
-                ->where('journal_entries.status', 'posted');
-
-            if ($isCurrent) {
-                $query->whereDate('journal_entries.entry_date', '<=', $today->toDateString());
-            } else {
-                $query->whereDate('journal_entries.entry_date', '<', $periodStart->toDateString());
-            }
-
-            return (float) $query->sum(DB::raw('debit - credit'));
-        }
-
-        $prevStart = $periodStart->copy()->subMonth()->startOfMonth();
-        $prevEnd   = $prevStart->copy()->endOfMonth();
-        $prevIsCurrent = $prevStart->isSameMonth($currentMonthStart);
-        $prevSaldoAwal = $this->getForecastSaldoAwal($prevStart, $cashAccountIds, $prevIsCurrent);
-
-        $prevReceivables = SalesInvoice::with(['payments', 'items'])
-            ->whereNotIn('status', ['paid', 'draft'])
-            ->whereDate('due_date', '<=', $prevEnd->toDateString())
-            ->get()->filter(fn($inv) => $inv->outstanding_amount > 0.01);
-
-        $prevPayables = PurchaseInvoice::with(['payments', 'items'])
-            ->whereNotIn('status', ['paid', 'draft'])
-            ->whereDate('due_date', '<=', $prevEnd->toDateString())
-            ->get()->filter(fn($inv) => $inv->outstanding_amount > 0.01);
-
-        $prevRecCumulative = (float) $prevReceivables->sum('outstanding_amount');
-        $prevPayCumulative = (float) $prevPayables->sum('outstanding_amount');
-
-        if ($prevIsCurrent) {
-            $netChange = $prevRecCumulative - $prevPayCumulative;
-        } else {
-            // Menggunakan turunan selisih: Cumulative - Prior
-            $prevRecPrior = (float) $prevReceivables->filter(fn($inv) => Carbon::parse($inv->due_date)->lt($prevStart))->sum('outstanding_amount');
-            $prevPayPrior = (float) $prevPayables->filter(fn($inv) => Carbon::parse($inv->due_date)->lt($prevStart))->sum('outstanding_amount');
-            $prevRecPeriod = $prevRecCumulative - $prevRecPrior;
-            $prevPayPeriod = $prevPayCumulative - $prevPayPrior;
-            $netChange = $prevRecPeriod - $prevPayPeriod;
-        }
-
-        return $prevSaldoAwal + $netChange;
     }
 
     /**

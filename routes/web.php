@@ -225,7 +225,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('ledger/pdf', [ReportController::class, 'ledgerPdf'])->name('ledger.pdf');
             Route::get('trial-balance', [ReportController::class, 'trialBalance'])->name('trial-balance');
             Route::get('cash-flow', [ReportController::class, 'cashFlow'])->name('cash-flow');
+            Route::get('cash-flow/pdf', [ReportController::class, 'cashFlowPdf'])->name('cash-flow.pdf');
+            Route::get('cash-flow/excel', [ReportController::class, 'cashFlowExcel'])->name('cash-flow.excel');
             Route::get('cash-forecast', [ReportController::class, 'cashForecast'])->name('cash-forecast');
+            Route::get('cash-forecast/pdf', [ReportController::class, 'cashForecastPdf'])->name('cash-forecast.pdf');
+            Route::get('cash-forecast/excel', [ReportController::class, 'cashForecastExcel'])->name('cash-forecast.excel');
             Route::get('receivables', [ReportController::class, 'receivables'])->name('receivables');
             Route::get('payables', [ReportController::class, 'payables'])->name('payables');
             Route::get('receivables-upcoming', [ReportController::class, 'receivablesUpcoming'])->name('receivables-upcoming');
