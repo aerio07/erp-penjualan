@@ -121,8 +121,8 @@
                     </a>
 
                     @if($p->isDraft())
-                    <a href="{{ route('purchase.payments.edit', $p) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit Draft" style="color:var(--primary);">
-                        <i class="fa-solid fa-pen-to-square"></i>
+                    <a href="{{ route('purchase.payments.edit', $p) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
+                        <i class="fa-solid fa-pen"></i>
                     </a>
                     <form method="POST" action="{{ route('purchase.payments.destroy', $p) }}" style="display:inline;" onsubmit="return confirm('Hapus draft pembayaran ini?')">
                         @csrf

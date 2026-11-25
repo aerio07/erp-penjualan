@@ -10,11 +10,6 @@
         @csrf
         @method('PATCH')
     </form>
-    @elseif($cashBankExpense->isPosted())
-    <form id="form-cancel-expense" method="POST" action="{{ route('accounting.cash-bank-expenses.cancel', $cashBankExpense) }}" style="display:none;">
-        @csrf
-        @method('PATCH')
-    </form>
     @endif
 
     <x-detail-header
@@ -38,17 +33,9 @@
                     <i class="fa-solid fa-paper-plane"></i> Posting Pengeluaran
                 </button>
             @elseif($cashBankExpense->isPosted())
-                <button type="button" class="btn btn-danger"
-                    data-confirm-swal="form-cancel-expense"
-                    data-swal-title="Batalkan Pengeluaran Kas/Bank"
-                    data-swal-html="Batalkan pengeluaran kas/bank <strong>{{ $cashBankExpense->expense_number }}</strong>?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal yang terbentuk akan dihapus dari Buku Besar.</span>"
-                    data-swal-icon="warning"
-                    data-swal-btn-text="Ya, Batalkan"
-                    data-swal-btn-icon="fa-solid fa-ban"
-                    data-swal-btn-class="btn btn-danger"
-                >
-                    <i class="fa-solid fa-ban"></i> Batalkan Pengeluaran
-                </button>
+                <a href="{{ route('pdf.cash-bank-expense', $cashBankExpense) }}" target="_blank" class="btn btn-secondary">
+                    <i class="fa-solid fa-file-pdf"></i> PDF
+                </a>
             @endif
         </x-slot:actions>
     </x-detail-header>
@@ -66,94 +53,83 @@
     </div>
     @endif
 
-    <div class="grid grid-3" style="margin-bottom:20px;">
-        <div class="card" style="grid-column:span 2;">
-            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
-                <h3>Informasi Pengeluaran</h3>
-                <span class="badge badge-{{ $cashBankExpense->status === 'posted' ? 'done' : 'secondary' }}">{{ ucfirst($cashBankExpense->status) }}</span>
-            </div>
-            <div class="card-body">
-                <div class="form-row form-row-2" style="gap:16px 24px; margin-bottom:0;">
-                    {{-- Baris 1 Kiri: No. Expense --}}
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Expense</div>
-                        <div style="font-weight:700; font-family:monospace; font-size:15px; color:var(--primary);">{{ $cashBankExpense->expense_number }}</div>
-                    </div>
-
-                    {{-- Baris 1 Kanan: Tanggal Transaksi --}}
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Tanggal Transaksi</div>
-                        <div style="font-weight:600; font-size:14px;">{{ $cashBankExpense->transaction_date ? $cashBankExpense->transaction_date->format('d F Y') : '-' }}</div>
-                    </div>
-
-                    {{-- Baris 2 Kiri: Type --}}
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Tipe Kas / Bank</div>
-                        <span class="badge badge-{{ $cashBankExpense->type === 'KAS' ? 'confirmed' : 'primary' }}" style="font-size:12px;">{{ $cashBankExpense->type }}</span>
-                    </div>
-
-                    {{-- Baris 2 Kanan: Akun Kas / Bank --}}
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Akun Kas / Bank (Sumber Dana)</div>
-                        <div style="font-weight:700; color:var(--text-primary);">[{{ $cashBankExpense->account->code ?? '' }}] {{ $cashBankExpense->account->name ?? '-' }}</div>
-                    </div>
-
-                    {{-- Baris 3 Kiri: No. Reference --}}
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Reference</div>
-                        <div>{{ $cashBankExpense->reference_number ?? '-' }}</div>
-                    </div>
-
-                    {{-- Baris 3 Kanan: Dibuat Oleh --}}
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Dibuat Oleh</div>
-                        <div>{{ $cashBankExpense->creator->name ?? '-' }}</div>
-                    </div>
-
-                    {{-- Baris 4: Keterangan (Span 2) --}}
-                    <div style="grid-column: span 2;">
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Keterangan / Notes</div>
-                        <div style="color:var(--text-primary);">{{ $cashBankExpense->notes ?? '-' }}</div>
-                    </div>
+    <div class="card" style="margin-bottom:20px;">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>Informasi Pengeluaran</h3>
+            <span class="badge badge-{{ $cashBankExpense->status === 'posted' ? 'done' : 'secondary' }}">{{ ucfirst($cashBankExpense->status) }}</span>
+        </div>
+        <div class="card-body">
+            <div class="form-row form-row-2" style="gap:16px 24px; margin-bottom:0;">
+                {{-- Baris 1 Kiri: No. Expense --}}
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Expense</div>
+                    <div style="font-weight:700; font-family:monospace; font-size:15px; color:var(--primary);">{{ $cashBankExpense->expense_number }}</div>
                 </div>
-                @if($cashBankExpense->document_file)
-                <div style="margin-top:16px; padding:10px 14px; background:#eff6ff; border-radius:8px; font-size:13px;">
-                    <i class="fa-solid fa-file" style="color:var(--primary);"></i>
-                    <a href="{{ Storage::url($cashBankExpense->document_file) }}" target="_blank" style="color:var(--primary); font-weight:600; text-decoration:none;"> Lihat Dokumen Upload</a>
+
+                {{-- Baris 1 Kanan: Tanggal Transaksi --}}
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Tanggal Transaksi (Date)</div>
+                    <div style="font-weight:600; font-size:14px;">{{ $cashBankExpense->transaction_date ? $cashBankExpense->transaction_date->format('d F Y') : '-' }}</div>
                 </div>
-                @endif
-                @if($cashBankExpense->isPosted() && $cashBankExpense->poster)
-                <div style="margin-top:16px; padding:10px 14px; background:#ecfdf5; border-radius:8px; font-size:13px; color:#065f46; display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                    <div>
-                        <i class="fa-solid fa-circle-check" style="color:#059669;"></i>
-                        <span>Diposting oleh <strong>{{ $cashBankExpense->poster->name }}</strong> pada {{ $cashBankExpense->posted_at?->format('d/m/Y H:i') }}</span>
-                    </div>
-                    @if($cashBankExpense->journal_entry_id)
-                    <a href="{{ route('accounting.journals.show', $cashBankExpense->journal_entry_id) }}" class="btn btn-sm btn-secondary" style="font-size:11.5px; text-decoration:none;">
-                        <i class="fa-solid fa-book-journal-whills"></i> Lihat Jurnal ({{ $cashBankExpense->journalEntry?->entry_number }})
-                    </a>
+
+                {{-- Baris 2 Kiri: Type --}}
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Type</div>
+                    <span class="badge badge-{{ $cashBankExpense->type === 'KAS' ? 'confirmed' : 'primary' }}" style="font-size:12px;">{{ $cashBankExpense->type }}</span>
+                </div>
+
+                {{-- Baris 2 Kanan: Akun Kas / Bank --}}
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Akun Kas / Bank (Sumber Dana)</div>
+                    <div style="font-weight:700; color:var(--text-primary);">[{{ $cashBankExpense->account->code ?? '' }}] {{ $cashBankExpense->account->name ?? '-' }}</div>
+                </div>
+
+                {{-- Baris 3 Kiri: No. Reference --}}
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Reference</div>
+                    <div>{{ $cashBankExpense->reference_number ?? '-' }}</div>
+                </div>
+
+                {{-- Baris 3 Kanan: Dokumen Upload --}}
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Dokumen Upload</div>
+                    @if($cashBankExpense->document_file)
+                        <a href="{{ Storage::url($cashBankExpense->document_file) }}" target="_blank" style="color:var(--primary); font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:5px; font-size:13.5px;">
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i> Lihat Dokumen ({{ basename($cashBankExpense->document_file) }})
+                        </a>
+                    @else
+                        <div>-</div>
                     @endif
                 </div>
-                @endif
-            </div>
-        </div>
 
-        <div class="card">
-            <div class="card-header"><h3>Ringkasan</h3></div>
-            <div class="card-body">
-                <div style="display:flex; flex-direction:column; gap:16px;">
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary);">Total Pengeluaran</div>
-                        <div style="font-size:16px; font-weight:700; color:#1e293b;">
-                            Rp {{ number_format($cashBankExpense->amount, 0, ',', '.') }}
-                        </div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary);">Jumlah Item</div>
-                        <div style="font-size:18px; font-weight:700;">{{ $cashBankExpense->items->count() }} baris</div>
+                {{-- Baris 4 Kiri: Notes --}}
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Notes (Keterangan)</div>
+                    <div style="color:var(--text-primary);">{{ $cashBankExpense->notes ?? '-' }}</div>
+                </div>
+
+                {{-- Baris 4 Kanan: Total Pengeluaran (Amount) --}}
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Total Pengeluaran (Amount)</div>
+                    <div style="font-size:15px; font-weight:700; color:#1e293b;">
+                        IDR {{ number_format($cashBankExpense->amount, 0, ',', '.') }}
                     </div>
                 </div>
             </div>
+
+            @if($cashBankExpense->isPosted() && $cashBankExpense->poster)
+            <div style="margin-top:16px; padding:10px 14px; background:#ecfdf5; border-radius:8px; font-size:13px; color:#065f46; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <div>
+                    <i class="fa-solid fa-circle-check" style="color:#059669;"></i>
+                    <span>Diposting oleh <strong>{{ $cashBankExpense->poster->name }}</strong> pada {{ $cashBankExpense->posted_at?->format('d/m/Y H:i') }}</span>
+                </div>
+                @if($cashBankExpense->journal_entry_id)
+                <a href="{{ route('accounting.journals.show', $cashBankExpense->journal_entry_id) }}" class="btn btn-sm btn-secondary" style="font-size:11.5px; text-decoration:none;">
+                    <i class="fa-solid fa-book-journal-whills"></i> Lihat Jurnal ({{ $cashBankExpense->journalEntry?->entry_number }})
+                </a>
+                @endif
+            </div>
+            @endif
         </div>
     </div>
 

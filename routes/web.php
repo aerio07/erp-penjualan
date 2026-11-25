@@ -297,6 +297,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('sales-invoice/{invoice}', [SalesInvoiceController::class, 'exportPdf'])->name('sales-invoice');
         Route::get('purchase-payment/{payment}', [PurchasePaymentController::class, 'exportPdf'])->name('purchase-payment');
         Route::get('sales-payment/{payment}', [SalesPaymentController::class, 'exportPdf'])->name('sales-payment');
+        Route::get('cash-bank-expense/{cashBankExpense}', [CashBankExpenseController::class, 'exportPdf'])->name('cash-bank-expense');
+        Route::get('cash-bank-receipt/{cashBankReceipt}', [CashBankReceiptController::class, 'exportPdf'])->name('cash-bank-receipt');
     });
 });
 

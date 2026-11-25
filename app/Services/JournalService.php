@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AppInterface;
 use App\Models\ChartOfAccount;
 use App\Models\FixedAsset;
 use App\Models\FixedAssetCategory;
@@ -59,6 +60,34 @@ class JournalService
     }
 
     /**
+     * Ambil akun Hutang Usaha dari Interface Akuntansi (var_ap).
+     */
+    public function getHutangAccount(): ChartOfAccount
+    {
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) {
+                $q->where('status', true)
+                    ->where(function ($sub) {
+                        $sub->whereRaw('LOWER(value1) = ?', ['var_ap'])
+                            ->orWhereRaw('LOWER(code) = ?', ['var_ap']);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
+
+        if ($interface && $interface->details->isNotEmpty()) {
+            $coa = $interface->details->first()?->chartOfAccount;
+            if ($coa && $coa->is_active) {
+                return $coa;
+            }
+        }
+
+        throw new \RuntimeException("Akun Pembayaran Hutang (var_ap) belum di-setting pada Interface Akuntansi. Silakan atur terlebih dahulu di menu Interface Akuntansi.");
+    }
+
+    /**
      * Buat journal entry dari purchase payment.
      * Debit: Hutang Usaha | Credit: Kas/Bank
      */
@@ -72,8 +101,12 @@ class JournalService
             return $existing;
         }
 
-        $hutang = $this->findAccount('2-1100');
-        $kasAccountId = $payment->chart_of_account_id ?? $this->findAccount('1-1100')->id;
+        if (!$payment->chart_of_account_id) {
+            throw new \RuntimeException("Akun Kas / Bank pada Pembayaran Hutang belum dipilih.");
+        }
+
+        $hutang = $this->getHutangAccount();
+        $kasAccountId = $payment->chart_of_account_id;
         $isKas = ($payment->payment_type === 'kas' || $payment->method === 'cash');
 
         return $this->createEntry(
@@ -102,9 +135,13 @@ class JournalService
             return $this->postEntry($entry);
         }
 
+        if (!$payment->chart_of_account_id) {
+            throw new \RuntimeException("Akun Kas / Bank pada Pembayaran Hutang belum dipilih.");
+        }
+
         $payment->loadMissing(['purchaseInvoice']);
-        $hutang = $this->findAccount('2-1100');
-        $kasAccountId = $payment->chart_of_account_id ?? $this->findAccount('1-1100')->id;
+        $hutang = $this->getHutangAccount();
+        $kasAccountId = $payment->chart_of_account_id;
         $isKas = ($payment->payment_type === 'kas' || $payment->method === 'cash');
 
         app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($payment->payment_date));
@@ -177,6 +214,34 @@ class JournalService
     }
 
     /**
+     * Ambil akun Piutang Usaha dari Interface Akuntansi (var_ar).
+     */
+    public function getPiutangAccount(): ChartOfAccount
+    {
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) {
+                $q->where('status', true)
+                    ->where(function ($sub) {
+                        $sub->whereRaw('LOWER(value1) = ?', ['var_ar'])
+                            ->orWhereRaw('LOWER(code) = ?', ['var_ar']);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
+
+        if ($interface && $interface->details->isNotEmpty()) {
+            $coa = $interface->details->first()?->chartOfAccount;
+            if ($coa && $coa->is_active) {
+                return $coa;
+            }
+        }
+
+        throw new \RuntimeException("Akun Pembayaran Piutang (var_ar) belum di-setting pada Interface Akuntansi. Silakan atur terlebih dahulu di menu Interface Akuntansi.");
+    }
+
+    /**
      * Buat journal entry dari sales payment.
      * Debit: Kas/Bank | Credit: Piutang Usaha
      */
@@ -190,8 +255,12 @@ class JournalService
             return $existing;
         }
 
-        $kasId = $payment->chart_of_account_id ?? $this->findAccount('1-1100')->id;
-        $piutang = $this->findAccount('1-1200');
+        if (!$payment->chart_of_account_id) {
+            throw new \RuntimeException("Akun Kas / Bank pada Pembayaran Piutang belum dipilih.");
+        }
+
+        $kasId = $payment->chart_of_account_id;
+        $piutang = $this->getPiutangAccount();
         $kasDesc = ($payment->payment_type === 'bank' || $payment->method !== 'cash') ? 'Bank Masuk' : 'Kas Masuk';
 
         return $this->createEntry(
@@ -220,9 +289,13 @@ class JournalService
             return $this->postEntry($entry);
         }
 
+        if (!$payment->chart_of_account_id) {
+            throw new \RuntimeException("Akun Kas / Bank pada Pembayaran Piutang belum dipilih.");
+        }
+
         $payment->loadMissing(['salesInvoice']);
-        $kasId = $payment->chart_of_account_id ?? $this->findAccount('1-1100')->id;
-        $piutang = $this->findAccount('1-1200');
+        $kasId = $payment->chart_of_account_id;
+        $piutang = $this->getPiutangAccount();
         $kasDesc = ($payment->payment_type === 'bank' || $payment->method !== 'cash') ? 'Bank Masuk' : 'Kas Masuk';
 
         app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($payment->payment_date));

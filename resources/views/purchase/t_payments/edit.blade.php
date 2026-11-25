@@ -10,6 +10,23 @@
         :back-url="route('purchase.payments.index')"
     />
 
+    @if(!($hutangConfigured ?? true))
+    <div style="margin-bottom: 16px; padding: 12px 16px; background: #fffbeb; border: 1px solid #f59e0b; border-radius: 10px; color: #92400e; display: flex; align-items: flex-start; gap: 10px; font-size: 13px;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 18px; color: #d97706; margin-top: 2px;"></i>
+        <div>
+            <strong>Peringatan Interface Akuntansi:</strong> Variabel <code>var_ap</code> belum di-setting atau belum memiliki akun COA aktif di Interface Akuntansi. Pembayaran tidak dapat diposting sebelum diatur di
+            <a href="{{ route('accounting.interfaces.index') }}" style="color: #b45309; font-weight: 700; text-decoration: underline;">Menu Interface Akuntansi</a>.
+        </div>
+    </div>
+    @endif
+
+    @if(session('error'))
+    <div class="alert alert-danger" style="margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
+        <i class="fa-solid fa-circle-exclamation" style="font-size: 18px;"></i>
+        <div>{{ session('error') }}</div>
+    </div>
+    @endif
+
     <form method="POST" action="{{ route('purchase.payments.update', $payment) }}" @submit="validateForm($event)">
         @csrf
         @method('PUT')
@@ -21,11 +38,16 @@
                     <div class="form-row form-row-2" style="margin-bottom:14px;">
                         <div class="form-group">
                             <label class="form-label">No. Pembayaran</label>
-                            <input type="text" class="form-control" value="{{ $payment->payment_number ?? $payment->voucher_number }}" readonly style="background:var(--bg-muted, #f1f5f9); color:var(--text-primary); font-weight:700;">
+                            <input type="text" class="form-control" value="{{ $payment->payment_number ?? $payment->voucher_number }}" readonly style="background:var(--bg-muted, #f1f5f9); color:var(--text-primary); font-weight:700; height:42px;">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Tanggal Bayar <span style="color:var(--danger);">*</span></label>
-                            <input type="date" name="payment_date" value="{{ old('payment_date', $payment->payment_date ? $payment->payment_date->format('Y-m-d') : date('Y-m-d')) }}" class="form-control" required>
+                            <label class="form-label">Tanggal Bayar <span style="color:#ef4444; font-weight:700;">*</span></label>
+                            <input type="date" name="payment_date" value="{{ old('payment_date', $payment->payment_date ? $payment->payment_date->format('Y-m-d') : date('Y-m-d')) }}" class="form-control" required style="height:42px; {{ $errors->has('payment_date') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
+                            @error('payment_date')
+                            <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                                <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                            </div>
+                            @enderror
                         </div>
                     </div>
 
@@ -42,76 +64,103 @@
                         </div>
                     </div>
 
-                    <div class="form-row form-row-2">
-                        <div class="form-group">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.375rem;">
-                                <label class="form-label" style="margin-bottom:0; width:auto;">Nominal Bayar (Rp) <span style="color:var(--danger);">*</span></label>
-                                <button type="button" class="btn btn-secondary btn-sm" @click="payFull()" style="font-size:10px; padding:1px 6px; height:20px; line-height:1;" title="Isi otomatis sisa hutang maksimal">
-                                    <i class="fa-solid fa-bolt"></i> Sisa Lunas
-                                </button>
-                            </div>
-                            <div style="position:relative;">
-                                <input type="text" 
-                                       inputmode="numeric"
-                                       name="amount" 
-                                       x-currency="amount" 
-                                       class="form-control format-currency" 
-                                       required 
-                                       placeholder="cth: 5.000.000">
-                            </div>
-                            <template x-if="amount && amount > maxAmount">
-                                <div style="color:var(--danger); font-size:11px; font-weight:600; margin-top:4px;">
-                                    <i class="fa-solid fa-circle-exclamation"></i> Melebihi batas maksimal tagihan!
-                                </div>
-                            </template>
-                            <template x-if="amount !== null && amount !== '' && amount <= 0">
-                                <div style="color:var(--danger); font-size:11px; font-weight:600; margin-top:4px;">
-                                    <i class="fa-solid fa-circle-exclamation"></i> Nominal harus > 0!
-                                </div>
-                            </template>
+                    <div class="form-group">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.375rem;">
+                            <label class="form-label" style="margin-bottom:0; width:auto;">Nominal Bayar (Rp) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                            <button type="button" class="btn btn-secondary btn-sm" @click="payFull()" style="font-size:10px; padding:1px 6px; height:20px; line-height:1;" title="Isi otomatis sisa hutang maksimal">
+                                <i class="fa-solid fa-bolt"></i> Sisa Lunas
+                            </button>
                         </div>
+                        <div style="position:relative;">
+                            <input type="text" 
+                                   inputmode="numeric"
+                                   name="amount" 
+                                   x-currency="amount" 
+                                   class="form-control format-currency" 
+                                   required 
+                                   placeholder="cth: 5.000.000"
+                                   style="height:42px; {{ $errors->has('amount') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
+                        </div>
+                        <template x-if="amount && amount > maxAmount">
+                            <div style="color:#ef4444; font-size:11px; font-weight:600; margin-top:4px;">
+                                <i class="fa-solid fa-circle-exclamation"></i> Melebihi batas maksimal tagihan!
+                            </div>
+                        </template>
+                        <template x-if="amount !== null && amount !== '' && amount <= 0">
+                            <div style="color:#ef4444; font-size:11px; font-weight:600; margin-top:4px;">
+                                <i class="fa-solid fa-circle-exclamation"></i> Nominal harus > 0!
+                            </div>
+                        </template>
+                        @error('amount')
+                        <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                            <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                        </div>
+                        @enderror
+                    </div>
 
                     <div class="form-row form-row-2">
                         <div class="form-group">
-                            <label class="form-label">Tipe Pembayaran <span style="color:var(--danger);">*</span></label>
-                            <select name="payment_type" x-model="paymentType" @change="onPaymentTypeChange()" class="form-control" required>
+                            <label class="form-label">Tipe Pembayaran <span style="color:#ef4444; font-weight:700;">*</span></label>
+                            <select name="payment_type" x-model="paymentType" @change="onPaymentTypeChange()" class="form-control" required style="height:42px; {{ $errors->has('payment_type') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
                                 <option value="bank">Bank (BBK)</option>
                                 <option value="kas">Kas (BKK)</option>
                             </select>
+                            @error('payment_type')
+                            <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                                <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                            </div>
+                            @enderror
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Metode Pembayaran <span style="color:var(--danger);">*</span></label>
-                            <select name="method" x-model="method" class="form-control" required>
+                            <label class="form-label">Metode Pembayaran <span style="color:#ef4444; font-weight:700;">*</span></label>
+                            <select name="method" x-model="method" class="form-control" required style="height:42px; {{ $errors->has('method') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
                                 <option value="transfer" x-show="paymentType === 'bank'">Bank Transfer (BBK)</option>
                                 <option value="cek" x-show="paymentType === 'bank'">Cek Bank (BBK)</option>
                                 <option value="cash" x-show="paymentType === 'kas'">Kas / Tunai (BKK)</option>
                             </select>
+                            @error('method')
+                            <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                                <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                            </div>
+                            @enderror
                         </div>
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Akun Kas / Bank (COA) <span style="color:var(--danger);">*</span></label>
-                        <x-searchable-select 
-                            name="chart_of_account_id" 
-                            :options="$coas->map(fn($c) => [
-                                'id' => $c->id, 
-                                'name' => '[' . $c->code . '] ' . $c->name . ($c->is_cash_bank ? ' (Kas & Bank)' : ''), 
-                                'subtext' => $c->code
-                            ])" 
-                            :value="old('chart_of_account_id', $payment->chart_of_account_id)" 
-                            placeholder="-- Pilih Akun Kas / Bank (COA) --" 
-                            search-placeholder="Ketik kode atau nama akun COA..." 
-                            required 
-                        />
+                        <label class="form-label">Akun Kas / Bank (COA) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <select name="chart_of_account_id" 
+                                class="form-control" 
+                                x-model="selectedCoaId" 
+                                required 
+                                style="height:42px; {{ $errors->has('chart_of_account_id') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
+                            <option value="">-- Pilih Akun Kas / Bank --</option>
+                            <template x-for="acc in availableAccounts" :key="acc.id">
+                                <option :value="acc.id" :selected="acc.id == selectedCoaId" x-text="'[' + acc.code + '] ' + acc.name"></option>
+                            </template>
+                        </select>
                         <small style="color:var(--text-secondary); font-size:11.5px; display:block; margin-top:4px;">
                             Akun COA ini akan dikreditkan pada Jurnal Pengeluaran Kas/Bank otomatis.
                         </small>
+                        <template x-if="availableAccounts.length === 0">
+                            <div style="margin-top: 6px; padding: 8px 12px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; color: #b91c1c; font-size: 12px; display: flex; align-items: center; gap: 8px;">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                <span>
+                                    Akun <strong x-text="paymentType === 'kas' ? 'Kas (var_kas)' : 'Bank (var_bank)'"></strong> belum di-setting pada Interface Akuntansi.
+                                    <a href="{{ route('accounting.interfaces.index') }}" style="color:#991b1b; font-weight:700; text-decoration:underline;">Atur di Interface</a>
+                                </span>
+                            </div>
+                        </template>
+                        @error('chart_of_account_id')
+                        <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                            <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                        </div>
+                        @enderror
                     </div>
 
                     <div class="form-group">
                         <label class="form-label">No. Referensi / Bukti Transfer</label>
-                        <input type="text" name="reference_number" value="{{ old('reference_number', $payment->reference_number) }}" class="form-control" placeholder="cth: TRF-BCA-123456">
+                        <input type="text" name="reference_number" value="{{ old('reference_number', $payment->reference_number) }}" class="form-control" placeholder="cth: TRF-BCA-123456" style="height:42px;">
                     </div>
 
                     <div class="form-group">
@@ -207,9 +256,6 @@
 <script>
 const maxAmountVal = {{ (float) $maxAllowed }};
 const initialAmount = {{ (float) old('amount', $payment->amount) }};
-const coasData = @json($coas);
-const defaultKasCoa = coasData.find(c => c.name.toLowerCase().includes('kas') || c.code === '1-1100');
-const defaultBankCoa = coasData.find(c => c.name.toLowerCase().includes('bank') && c.code !== '1-1100') || coasData.find(c => c.code === '1-1110');
 
 function paymentEditForm() {
     return {
@@ -218,28 +264,32 @@ function paymentEditForm() {
         paymentType: "{{ old('payment_type', $payment->payment_type ?? ($payment->method === 'cash' ? 'kas' : 'bank')) }}",
         method: "{{ old('method', $payment->method) }}",
         selectedCoaId: "{{ old('chart_of_account_id', $payment->chart_of_account_id ?? '') }}",
+        kasAccounts: @json($kasAccounts),
+        bankAccounts: @json($bankAccounts),
+
+        get availableAccounts() {
+            if (this.paymentType === 'kas') return this.kasAccounts;
+            if (this.paymentType === 'bank') return this.bankAccounts;
+            return [];
+        },
 
         init() {
-            this.$nextTick(() => {
-                if (this.selectedCoaId) {
-                    window.dispatchEvent(new CustomEvent('set-selected', { detail: { targetName: 'chart_of_account_id', value: this.selectedCoaId } }));
-                }
-            });
+            this.syncCoaAccount();
         },
 
         onPaymentTypeChange() {
             if (this.paymentType === 'kas') {
                 this.method = 'cash';
-                if (defaultKasCoa) {
-                    this.selectedCoaId = defaultKasCoa.id;
-                    window.dispatchEvent(new CustomEvent('set-selected', { detail: { targetName: 'chart_of_account_id', value: defaultKasCoa.id } }));
-                }
             } else {
                 if (this.method === 'cash') this.method = 'transfer';
-                if (defaultBankCoa) {
-                    this.selectedCoaId = defaultBankCoa.id;
-                    window.dispatchEvent(new CustomEvent('set-selected', { detail: { targetName: 'chart_of_account_id', value: defaultBankCoa.id } }));
-                }
+            }
+            this.syncCoaAccount();
+        },
+
+        syncCoaAccount() {
+            const validIds = this.availableAccounts.map(a => a.id.toString());
+            if (!validIds.includes(this.selectedCoaId ? this.selectedCoaId.toString() : '')) {
+                this.selectedCoaId = this.availableAccounts.length > 0 ? this.availableAccounts[0].id : '';
             }
         },
 

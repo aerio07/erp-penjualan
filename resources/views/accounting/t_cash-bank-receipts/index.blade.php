@@ -103,6 +103,7 @@
                 <x-table-actions 
                     :show-url="route('accounting.cash-bank-receipts.show', $receipt)"
                     :edit-url="$receipt->isDraft() ? route('accounting.cash-bank-receipts.edit', $receipt) : null"
+                    :pdf-url="$receipt->isPosted() ? route('pdf.cash-bank-receipt', $receipt) : null"
                     :delete-url="$receipt->isDraft() ? route('accounting.cash-bank-receipts.destroy', $receipt) : null"
                     delete-confirm="Yakin ingin menghapus draft Cash Bank Receipt {{ $receipt->receipt_number }}?"
                 />

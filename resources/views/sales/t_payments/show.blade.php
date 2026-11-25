@@ -64,6 +64,16 @@
     </div>
     @endif
 
+    @if($payment->isDraft() && !($piutangConfigured ?? true))
+    <div style="margin-bottom: 20px; padding: 12px 16px; background: #fffbeb; border: 1px solid #f59e0b; border-radius: 10px; color: #92400e; display: flex; align-items: flex-start; gap: 10px; font-size: 13px;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 18px; color: #d97706; margin-top: 2px;"></i>
+        <div>
+            <strong>Peringatan Interface Akuntansi:</strong> Variabel <code>var_ar</code> belum di-setting pada Interface Akuntansi. Posting penerimaan akan ditolak hingga akun piutang usaha diatur di
+            <a href="{{ route('accounting.interfaces.index') }}" style="color: #b45309; font-weight: 700; text-decoration: underline;">Menu Interface Akuntansi</a>.
+        </div>
+    </div>
+    @endif
+
     @if(session('error'))
     <div class="alert alert-danger" style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
         <i class="fa-solid fa-triangle-exclamation" style="font-size: 18px;"></i>

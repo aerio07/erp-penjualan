@@ -22,7 +22,19 @@ class SalesReportController extends Controller
      */
     public function fulfillment(Request $request): View
     {
+        $subQuery = SalesOrder::query()
+            ->select('sales_orders.*')
+            ->selectRaw('(SELECT COALESCE(SUM(qty_ordered), 0) FROM sales_order_items WHERE sales_order_items.sales_order_id = sales_orders.id) as qty_ordered_sum')
+            ->selectRaw('(SELECT COALESCE(SUM(di.qty_delivered), 0) FROM delivery_items di JOIN deliveries d ON d.id = di.delivery_id WHERE d.sales_order_id = sales_orders.id) as qty_delivered_sum')
+            ->selectRaw("(SELECT COALESCE(SUM(sri.qty), 0) FROM sales_return_items sri JOIN sales_returns sr ON sr.id = sri.sales_return_id JOIN deliveries d ON d.id = sr.delivery_id WHERE d.sales_order_id = sales_orders.id AND sr.status IN ('received', 'completed')) as qty_returned_sum")
+            ->selectRaw('(SELECT COALESCE(SUM(sii.qty_invoiced), 0) FROM sales_invoice_items sii JOIN sales_invoices si ON si.id = sii.sales_invoice_id WHERE si.sales_order_id = sales_orders.id) as qty_invoiced_sum')
+            ->selectRaw('(SELECT COALESCE(SUM(sii.reversed_qty), 0) FROM sales_invoice_items sii JOIN sales_invoices si ON si.id = sii.sales_invoice_id WHERE si.sales_order_id = sales_orders.id) as qty_reversed_sum')
+            ->selectRaw('(SELECT COALESCE(SUM(si.total_amount), 0) FROM sales_invoices si WHERE si.sales_order_id = sales_orders.id) as total_invoice_sum')
+            ->selectRaw('(SELECT COALESCE(SUM(CASE WHEN sii.qty_invoiced > 0 THEN ((sii.subtotal + sii.tax_amount) / sii.qty_invoiced) * (CASE WHEN sii.reversed_qty < sii.qty_invoiced THEN sii.reversed_qty ELSE sii.qty_invoiced END) ELSE 0 END), 0) FROM sales_invoice_items sii JOIN sales_invoices si ON si.id = sii.sales_invoice_id WHERE si.sales_order_id = sales_orders.id) as total_reversed_amount_sum')
+            ->selectRaw('(SELECT COALESCE(SUM(sp.amount), 0) FROM sales_payments sp JOIN sales_invoices si ON si.id = sp.sales_invoice_id WHERE si.sales_order_id = sales_orders.id) as total_paid_sum');
+
         $query = SalesOrder::query()
+            ->fromSub($subQuery, 'sales_orders')
             ->with([
                 'customer',
                 'items',
@@ -32,16 +44,7 @@ class SalesReportController extends Controller
                 'invoices.items',
                 'returns.delivery',
                 'returns.items.product',
-            ])
-            ->select('sales_orders.*')
-            ->selectRaw('(SELECT COALESCE(SUM(qty_ordered), 0) FROM sales_order_items WHERE sales_order_items.sales_order_id = sales_orders.id) as qty_ordered_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(di.qty_delivered), 0) FROM delivery_items di JOIN deliveries d ON d.id = di.delivery_id WHERE d.sales_order_id = sales_orders.id) as qty_delivered_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(sri.qty), 0) FROM sales_return_items sri JOIN sales_returns sr ON sr.id = sri.sales_return_id JOIN deliveries d ON d.id = sr.delivery_id WHERE d.sales_order_id = sales_orders.id AND sr.status IN ("received", "completed")) as qty_returned_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(sii.qty_invoiced), 0) FROM sales_invoice_items sii JOIN sales_invoices si ON si.id = sii.sales_invoice_id WHERE si.sales_order_id = sales_orders.id) as qty_invoiced_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(sii.reversed_qty), 0) FROM sales_invoice_items sii JOIN sales_invoices si ON si.id = sii.sales_invoice_id WHERE si.sales_order_id = sales_orders.id) as qty_reversed_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(si.total_amount), 0) FROM sales_invoices si WHERE si.sales_order_id = sales_orders.id) as total_invoice_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(CASE WHEN sii.qty_invoiced > 0 THEN ((sii.subtotal + sii.tax_amount) / sii.qty_invoiced) * (CASE WHEN sii.reversed_qty < sii.qty_invoiced THEN sii.reversed_qty ELSE sii.qty_invoiced END) ELSE 0 END), 0) FROM sales_invoice_items sii JOIN sales_invoices si ON si.id = sii.sales_invoice_id WHERE si.sales_order_id = sales_orders.id) as total_reversed_amount_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(sp.amount), 0) FROM sales_payments sp JOIN sales_invoices si ON si.id = sp.sales_invoice_id WHERE si.sales_order_id = sales_orders.id) as total_paid_sum');
+            ]);
 
         // Filter: customer_id, status, rentang tanggal
         $query = $this->applyFilter($query, $request, 'customer_id');
@@ -53,13 +56,13 @@ class SalesReportController extends Controller
         if ($request->filled('payment_status')) {
             $ps = $request->payment_status;
             if ($ps === 'no_invoice') {
-                $query->having('total_invoice_sum', '<=', 0);
+                $query->where('total_invoice_sum', '<=', 0);
             } elseif ($ps === 'unpaid') {
-                $query->havingRaw('total_invoice_sum > total_reversed_amount_sum AND total_paid_sum <= 0');
+                $query->whereRaw('total_invoice_sum > total_reversed_amount_sum AND total_paid_sum <= 0');
             } elseif ($ps === 'partial') {
-                $query->havingRaw('total_invoice_sum > total_reversed_amount_sum AND total_paid_sum > 0 AND total_paid_sum < (total_invoice_sum - total_reversed_amount_sum)');
+                $query->whereRaw('total_invoice_sum > total_reversed_amount_sum AND total_paid_sum > 0 AND total_paid_sum < (total_invoice_sum - total_reversed_amount_sum)');
             } elseif ($ps === 'paid') {
-                $query->havingRaw('(total_invoice_sum > 0 AND (total_invoice_sum - total_reversed_amount_sum) <= 0) OR (total_invoice_sum > 0 AND total_paid_sum >= (total_invoice_sum - total_reversed_amount_sum))');
+                $query->whereRaw('(total_invoice_sum > 0 AND (total_invoice_sum - total_reversed_amount_sum) <= 0) OR (total_invoice_sum > 0 AND total_paid_sum >= (total_invoice_sum - total_reversed_amount_sum))');
             }
         }
 
@@ -67,11 +70,11 @@ class SalesReportController extends Controller
         if ($request->filled('billing_status')) {
             $bs = $request->billing_status;
             if ($bs === 'unbilled') {
-                $query->havingRaw('(qty_delivered_sum - qty_returned_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) = 0');
+                $query->whereRaw('(qty_delivered_sum - qty_returned_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) = 0');
             } elseif ($bs === 'partial_billed') {
-                $query->havingRaw('(qty_invoiced_sum - qty_reversed_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) < (qty_delivered_sum - qty_returned_sum)');
+                $query->whereRaw('(qty_invoiced_sum - qty_reversed_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) < (qty_delivered_sum - qty_returned_sum)');
             } elseif ($bs === 'fully_billed') {
-                $query->havingRaw('(qty_delivered_sum - qty_returned_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) >= (qty_delivered_sum - qty_returned_sum)');
+                $query->whereRaw('(qty_delivered_sum - qty_returned_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) >= (qty_delivered_sum - qty_returned_sum)');
             }
         }
 

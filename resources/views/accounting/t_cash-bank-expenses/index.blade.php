@@ -103,6 +103,7 @@
                 <x-table-actions 
                     :show-url="route('accounting.cash-bank-expenses.show', $expense)"
                     :edit-url="$expense->isDraft() ? route('accounting.cash-bank-expenses.edit', $expense) : null"
+                    :pdf-url="$expense->isPosted() ? route('pdf.cash-bank-expense', $expense) : null"
                     :delete-url="$expense->isDraft() ? route('accounting.cash-bank-expenses.destroy', $expense) : null"
                     delete-confirm="Yakin ingin menghapus draft Cash Bank Expense {{ $expense->expense_number }}?"
                 />

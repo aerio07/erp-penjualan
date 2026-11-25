@@ -10,6 +10,23 @@
         :back-url="route('sales.payments.index')"
     />
 
+    @if(!($piutangConfigured ?? true))
+    <div style="margin-bottom: 16px; padding: 12px 16px; background: #fffbeb; border: 1px solid #f59e0b; border-radius: 10px; color: #92400e; display: flex; align-items: flex-start; gap: 10px; font-size: 13px;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 18px; color: #d97706; margin-top: 2px;"></i>
+        <div>
+            <strong>Peringatan Interface Akuntansi:</strong> Variabel <code>var_ar</code> belum di-setting atau belum memiliki akun COA aktif di Interface Akuntansi. Penerimaan tidak dapat diposting sebelum diatur di
+            <a href="{{ route('accounting.interfaces.index') }}" style="color: #b45309; font-weight: 700; text-decoration: underline;">Menu Interface Akuntansi</a>.
+        </div>
+    </div>
+    @endif
+
+    @if(session('error'))
+    <div class="alert alert-danger" style="margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
+        <i class="fa-solid fa-circle-exclamation" style="font-size: 18px;"></i>
+        <div>{{ session('error') }}</div>
+    </div>
+    @endif
+
     <form method="POST" action="{{ route('sales.payments.update', $payment) }}" @submit="validateForm($event)">
         @csrf
         @method('PUT')
@@ -90,22 +107,34 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Akun Kas / Bank (COA) <span style="color:var(--danger);">*</span></label>
-                        <x-searchable-select 
-                            name="chart_of_account_id" 
-                            :options="$coas->map(fn($c) => [
-                                'id' => $c->id, 
-                                'name' => '[' . $c->code . '] ' . $c->name . ($c->is_cash_bank ? ' (Kas & Bank)' : ''), 
-                                'subtext' => $c->code
-                            ])" 
-                            :value="old('chart_of_account_id', $payment->chart_of_account_id)" 
-                            placeholder="-- Pilih Akun Kas / Bank (COA) --" 
-                            search-placeholder="Ketik kode atau nama akun COA..." 
-                            required 
-                        />
+                        <label class="form-label">Akun Kas / Bank (COA) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <select name="chart_of_account_id" 
+                                class="form-control" 
+                                x-model="selectedCoaId" 
+                                required 
+                                style="height:42px; {{ $errors->has('chart_of_account_id') ? 'border-color:#ef4444 !important; background-color:#fff5f5;' : '' }}">
+                            <option value="">-- Pilih Akun Kas / Bank --</option>
+                            <template x-for="acc in availableAccounts" :key="acc.id">
+                                <option :value="acc.id" :selected="acc.id == selectedCoaId" x-text="'[' + acc.code + '] ' + acc.name"></option>
+                            </template>
+                        </select>
                         <small style="color:var(--text-secondary); font-size:11.5px; display:block; margin-top:4px;">
                             Akun COA ini akan didebitkan pada Jurnal Penerimaan Kas/Bank otomatis.
                         </small>
+                        <template x-if="availableAccounts.length === 0">
+                            <div style="margin-top: 6px; padding: 8px 12px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; color: #b91c1c; font-size: 12px; display: flex; align-items: center; gap: 8px;">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                <span>
+                                    Akun <strong x-text="paymentType === 'kas' ? 'Kas (var_kas)' : 'Bank (var_bank)'"></strong> belum di-setting pada Interface Akuntansi.
+                                    <a href="{{ route('accounting.interfaces.index') }}" style="color:#991b1b; font-weight:700; text-decoration:underline;">Atur di Interface</a>
+                                </span>
+                            </div>
+                        </template>
+                        @error('chart_of_account_id')
+                        <div style="color:#ef4444; font-size:12px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:4px;">
+                            <i class="fa-solid fa-circle-exclamation"></i> {{ $message }}
+                        </div>
+                        @enderror
                     </div>
 
                     <div class="form-group">
@@ -206,9 +235,6 @@
 <script>
 const maxAmountVal = {{ (float) $maxAllowed }};
 const initialAmount = {{ (float) old('amount', $payment->amount) }};
-const coasData = @json($coas);
-const defaultKasCoa = coasData.find(c => c.name.toLowerCase().includes('kas') || c.code === '1-1100');
-const defaultBankCoa = coasData.find(c => c.name.toLowerCase().includes('bank') && c.code !== '1-1100') || coasData.find(c => c.code === '1-1110');
 
 function paymentEditForm() {
     return {
@@ -217,28 +243,32 @@ function paymentEditForm() {
         paymentType: "{{ old('payment_type', $payment->payment_type ?? ($payment->method === 'cash' ? 'kas' : 'bank')) }}",
         method: "{{ old('method', $payment->method) }}",
         selectedCoaId: "{{ old('chart_of_account_id', $payment->chart_of_account_id ?? '') }}",
+        kasAccounts: @json($kasAccounts),
+        bankAccounts: @json($bankAccounts),
+
+        get availableAccounts() {
+            if (this.paymentType === 'kas') return this.kasAccounts;
+            if (this.paymentType === 'bank') return this.bankAccounts;
+            return [];
+        },
 
         init() {
-            this.$nextTick(() => {
-                if (this.selectedCoaId) {
-                    window.dispatchEvent(new CustomEvent('set-selected', { detail: { targetName: 'chart_of_account_id', value: this.selectedCoaId } }));
-                }
-            });
+            this.syncCoaAccount();
         },
 
         onPaymentTypeChange() {
             if (this.paymentType === 'kas') {
                 this.method = 'cash';
-                if (defaultKasCoa) {
-                    this.selectedCoaId = defaultKasCoa.id;
-                    window.dispatchEvent(new CustomEvent('set-selected', { detail: { targetName: 'chart_of_account_id', value: defaultKasCoa.id } }));
-                }
             } else {
                 if (this.method === 'cash') this.method = 'transfer';
-                if (defaultBankCoa) {
-                    this.selectedCoaId = defaultBankCoa.id;
-                    window.dispatchEvent(new CustomEvent('set-selected', { detail: { targetName: 'chart_of_account_id', value: defaultBankCoa.id } }));
-                }
+            }
+            this.syncCoaAccount();
+        },
+
+        syncCoaAccount() {
+            const validIds = this.availableAccounts.map(a => a.id.toString());
+            if (!validIds.includes(this.selectedCoaId ? this.selectedCoaId.toString() : '')) {
+                this.selectedCoaId = this.availableAccounts.length > 0 ? this.availableAccounts[0].id : '';
             }
         },
 

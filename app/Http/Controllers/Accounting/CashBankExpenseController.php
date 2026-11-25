@@ -11,6 +11,7 @@ use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Services\AccountingPeriodService;
 use App\Services\JournalService;
+use App\Traits\ExportsPdfDocument;
 use App\Traits\HasListFilters;
 use App\Traits\GeneratesDocumentNumber;
 use Carbon\Carbon;
@@ -24,7 +25,7 @@ use Illuminate\View\View;
 
 class CashBankExpenseController extends Controller
 {
-    use HasListFilters, GeneratesDocumentNumber;
+    use HasListFilters, GeneratesDocumentNumber, ExportsPdfDocument;
 
     public function index(Request $request): View
     {
@@ -51,10 +52,11 @@ class CashBankExpenseController extends Controller
     {
         $interface = AppInterface::where('status', true)
             ->whereHas('interfaceVariable', function ($q) use ($variableName) {
-                $q->where(function ($sub) use ($variableName) {
-                    $sub->whereRaw('LOWER(value1) = ?', [strtolower($variableName)])
-                        ->orWhereRaw('LOWER(code) = ?', [strtolower($variableName)]);
-                });
+                $q->where('status', true)
+                    ->where(function ($sub) use ($variableName) {
+                        $sub->whereRaw('LOWER(value1) = ?', [strtolower($variableName)])
+                            ->orWhereRaw('LOWER(code) = ?', [strtolower($variableName)]);
+                    });
             })
             ->with(['details' => function ($q) {
                 $q->where('status', true)->with('chartOfAccount');
@@ -74,45 +76,17 @@ class CashBankExpenseController extends Controller
 
     protected function getKasAccounts(): Collection
     {
-        $accounts = $this->getAccountsFromInterface('var_kas');
-        if ($accounts->isNotEmpty()) {
-            return $accounts;
-        }
-
-        return ChartOfAccount::getActiveKasAccounts();
+        return $this->getAccountsFromInterface('var_kas');
     }
 
     protected function getBankAccounts(): Collection
     {
-        $accounts = $this->getAccountsFromInterface('var_bank');
-        if ($accounts->isNotEmpty()) {
-            return $accounts;
-        }
-
-        return ChartOfAccount::getActiveBankAccounts();
+        return $this->getAccountsFromInterface('var_bank');
     }
 
     protected function getExpenseAccounts(): Collection
     {
-        $accounts = $this->getAccountsFromInterface('var_cash_bank_expense');
-        if ($accounts->isNotEmpty()) {
-            return $accounts;
-        }
-
-        $fallback = ChartOfAccount::where('type', 'expense')
-            ->where('is_active', true)
-            ->whereDoesntHave('children')
-            ->orderBy('code')
-            ->get();
-
-        if ($fallback->isEmpty()) {
-            $fallback = ChartOfAccount::where('is_active', true)
-                ->whereDoesntHave('children')
-                ->orderBy('code')
-                ->get();
-        }
-
-        return $fallback;
+        return $this->getAccountsFromInterface('var_cash_bank_expense');
     }
 
     public function create(): View
@@ -122,7 +96,12 @@ class CashBankExpenseController extends Controller
         $accounts = $this->getExpenseAccounts();
         $groups = CashBankExpense::GROUPS;
 
-        return view('accounting.cash-bank-expenses.create', compact('kasAccounts', 'bankAccounts', 'accounts', 'groups'));
+        $missingInterfaces = [];
+        if ($kasAccounts->isEmpty()) $missingInterfaces[] = 'var_kas';
+        if ($bankAccounts->isEmpty()) $missingInterfaces[] = 'var_bank';
+        if ($accounts->isEmpty()) $missingInterfaces[] = 'var_cash_bank_expense';
+
+        return view('accounting.cash-bank-expenses.create', compact('kasAccounts', 'bankAccounts', 'accounts', 'groups', 'missingInterfaces'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -399,6 +378,8 @@ class CashBankExpenseController extends Controller
 
     public function cancel(CashBankExpense $cashBankExpense): RedirectResponse
     {
+        abort_if($cashBankExpense->isPosted(), 403, 'Dokumen yang sudah diposting tidak dapat dibatalkan.');
+
         if ($cashBankExpense->isCancelled()) {
             return back()->with('info', 'Dokumen sudah berstatus dibatalkan.');
         }
@@ -419,5 +400,14 @@ class CashBankExpenseController extends Controller
 
             return back()->with('success', "Cash Bank Expense {$cashBankExpense->expense_number} berhasil dibatalkan dan jurnal dihapus dari Buku Besar.");
         });
+    }
+
+    public function exportPdf(CashBankExpense $cashBankExpense)
+    {
+        abort_if(!$cashBankExpense->isPosted(), 403, 'PDF bukti pengeluaran hanya dapat dicetak setelah status Posted.');
+
+        $cashBankExpense->load(['account', 'items.account', 'creator']);
+
+        return $this->streamPdf('pdf.cash-bank-expense', compact('cashBankExpense'), $cashBankExpense->expense_number);
     }
 }

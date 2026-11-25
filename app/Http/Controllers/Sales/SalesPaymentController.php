@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Sales;
 use App\Enums\PaymentStatus;
 use App\Enums\SalesInvoiceStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AppInterface;
 use App\Models\ChartOfAccount;
 use App\Models\SalesInvoice;
 use App\Models\SalesPayment;
 use App\Services\JournalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -39,15 +41,57 @@ class SalesPaymentController extends Controller
         $perPage = (int) $request->get('per_page', 10);
         $payments = $query->paginate($perPage)->withQueryString();
 
-        $coas = ChartOfAccount::where('is_active', true)
-            ->where(function ($q) {
-                $q->where('is_cash_bank', true)
-                  ->orWhere('code', 'like', '1-11%');
-            })
-            ->orderBy('code')
-            ->get();
+        $coas = $this->getKasAccounts()
+            ->merge($this->getBankAccounts())
+            ->unique('id')
+            ->sortBy('code')
+            ->values();
 
         return view('sales.payments.index', compact('payments', 'coas'));
+    }
+
+    /**
+     * Ambil daftar Chart of Account dari Interface Akuntansi berdasarkan kode/nama variabel.
+     */
+    protected function getAccountsFromInterface(string $variableName): Collection
+    {
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($variableName) {
+                $q->where('status', true)
+                    ->where(function ($sub) use ($variableName) {
+                        $sub->whereRaw('LOWER(value1) = ?', [strtolower($variableName)])
+                            ->orWhereRaw('LOWER(code) = ?', [strtolower($variableName)]);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
+
+        if (!$interface || $interface->details->isEmpty()) {
+            return collect();
+        }
+
+        return $interface->details
+            ->map(fn($detail) => $detail->chartOfAccount)
+            ->filter(fn($coa) => $coa && $coa->is_active)
+            ->sortBy('code')
+            ->values();
+    }
+
+    protected function getKasAccounts(): Collection
+    {
+        return $this->getAccountsFromInterface('var_kas');
+    }
+
+    protected function getBankAccounts(): Collection
+    {
+        return $this->getAccountsFromInterface('var_bank');
+    }
+
+    protected function getPiutangAccounts(): Collection
+    {
+        return $this->getAccountsFromInterface('var_ar');
     }
 
     public function create(Request $request): View
@@ -60,16 +104,26 @@ class SalesPaymentController extends Controller
             ->filter(fn($invoice) => $invoice->outstanding_amount > 0)
             ->values();
 
-        $coas = ChartOfAccount::where('is_active', true)
-            ->orderByDesc('is_cash_bank')
-            ->orderBy('code')
-            ->get();
+        $kasAccounts = $this->getKasAccounts();
+        $bankAccounts = $this->getBankAccounts();
+        $piutangConfigured = $this->getPiutangAccounts()->isNotEmpty();
 
-        return view('sales.payments.create', compact('unpaidInvoices', 'selectedInvoiceId', 'coas'));
+        $missingInterfaces = [];
+        if ($kasAccounts->isEmpty()) $missingInterfaces[] = 'var_kas';
+        if ($bankAccounts->isEmpty()) $missingInterfaces[] = 'var_bank';
+        if (!$piutangConfigured) $missingInterfaces[] = 'var_ar';
+
+        return view('sales.payments.create', compact('unpaidInvoices', 'selectedInvoiceId', 'kasAccounts', 'bankAccounts', 'piutangConfigured', 'missingInterfaces'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        if ($request->has('amount')) {
+            $cleanAmount = str_replace('.', '', (string) $request->amount);
+            $cleanAmount = str_replace(',', '.', $cleanAmount);
+            $request->merge(['amount' => $cleanAmount]);
+        }
+
         $request->validate([
             'sales_invoice_id'    => 'required|exists:sales_invoices,id',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
@@ -79,7 +133,27 @@ class SalesPaymentController extends Controller
             'method'              => 'required|in:cash,transfer,cek',
             'reference_number'    => 'nullable|string',
             'notes'               => 'nullable|string',
+        ], [
+            'sales_invoice_id.required'    => 'Invoice Penjualan wajib dipilih.',
+            'chart_of_account_id.required' => 'Akun Kas / Bank (COA) wajib dipilih.',
+            'payment_type.required'        => 'Tipe Pembayaran (Kas/Bank) wajib dipilih.',
+            'amount.required'              => 'Nominal penerimaan wajib diisi.',
+            'amount.min'                   => 'Nominal penerimaan harus lebih besar dari 0.',
+            'payment_date.required'        => 'Tanggal penerimaan wajib diisi.',
+            'method.required'              => 'Metode pembayaran wajib dipilih.',
         ]);
+
+        $varName = ($request->payment_type === 'kas') ? 'var_kas' : 'var_bank';
+        $typeName = strtoupper($request->payment_type);
+        $validAccounts = ($request->payment_type === 'kas') ? $this->getKasAccounts() : $this->getBankAccounts();
+
+        if ($validAccounts->isEmpty()) {
+            return back()->with('error', "Akun {$typeName} ({$varName}) belum di-setting pada Interface Akuntansi. Silakan atur di menu Interface Akuntansi terlebih dahulu.")->withInput();
+        }
+
+        if (!$validAccounts->pluck('id')->contains($request->chart_of_account_id)) {
+            return back()->with('error', "Akun COA yang dipilih bukan merupakan akun {$typeName} yang terdaftar pada {$varName} di Interface Akuntansi.")->withInput();
+        }
 
         return DB::transaction(function () use ($request) {
             $invoice = SalesInvoice::with(['payments', 'items'])->lockForUpdate()->findOrFail($request->sales_invoice_id);
@@ -116,8 +190,9 @@ class SalesPaymentController extends Controller
     public function show(SalesPayment $payment): View
     {
         $payment->load(['salesInvoice.salesOrder.customer', 'user', 'chartOfAccount']);
+        $piutangConfigured = $this->getPiutangAccounts()->isNotEmpty();
 
-        return view('sales.payments.show', compact('payment'));
+        return view('sales.payments.show', compact('payment', 'piutangConfigured'));
     }
 
     public function edit(SalesPayment $payment): View
@@ -130,17 +205,22 @@ class SalesPaymentController extends Controller
         $otherPaid = (float) $invoice->payments->filter(fn($p) => $p->id !== $payment->id && $p->status !== PaymentStatus::Draft)->sum('amount');
         $maxAllowed = max(0, $invoice->effective_total_amount - $otherPaid);
 
-        $coas = ChartOfAccount::where('is_active', true)
-            ->orderByDesc('is_cash_bank')
-            ->orderBy('code')
-            ->get();
+        $kasAccounts = $this->getKasAccounts();
+        $bankAccounts = $this->getBankAccounts();
+        $piutangConfigured = $this->getPiutangAccounts()->isNotEmpty();
 
-        return view('sales.payments.edit', compact('payment', 'invoice', 'maxAllowed', 'otherPaid', 'coas'));
+        return view('sales.payments.edit', compact('payment', 'invoice', 'maxAllowed', 'otherPaid', 'kasAccounts', 'bankAccounts', 'piutangConfigured'));
     }
 
     public function update(Request $request, SalesPayment $payment): RedirectResponse
     {
         abort_if($payment->isPosted(), 403, 'Penerimaan piutang yang sudah diposting tidak dapat diubah.');
+
+        if ($request->has('amount')) {
+            $cleanAmount = str_replace('.', '', (string) $request->amount);
+            $cleanAmount = str_replace(',', '.', $cleanAmount);
+            $request->merge(['amount' => $cleanAmount]);
+        }
 
         $request->validate([
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
@@ -150,7 +230,26 @@ class SalesPaymentController extends Controller
             'method'              => 'required|in:cash,transfer,cek',
             'reference_number'    => 'nullable|string',
             'notes'               => 'nullable|string',
+        ], [
+            'chart_of_account_id.required' => 'Akun Kas / Bank (COA) wajib dipilih.',
+            'payment_type.required'        => 'Tipe Pembayaran (Kas/Bank) wajib dipilih.',
+            'amount.required'              => 'Nominal penerimaan wajib diisi.',
+            'amount.min'                   => 'Nominal penerimaan harus lebih besar dari 0.',
+            'payment_date.required'        => 'Tanggal penerimaan wajib diisi.',
+            'method.required'              => 'Metode pembayaran wajib dipilih.',
         ]);
+
+        $varName = ($request->payment_type === 'kas') ? 'var_kas' : 'var_bank';
+        $typeName = strtoupper($request->payment_type);
+        $validAccounts = ($request->payment_type === 'kas') ? $this->getKasAccounts() : $this->getBankAccounts();
+
+        if ($validAccounts->isEmpty()) {
+            return back()->with('error', "Akun {$typeName} ({$varName}) belum di-setting pada Interface Akuntansi. Silakan atur di menu Interface Akuntansi terlebih dahulu.")->withInput();
+        }
+
+        if (!$validAccounts->pluck('id')->contains($request->chart_of_account_id)) {
+            return back()->with('error', "Akun COA yang dipilih bukan merupakan akun {$typeName} yang terdaftar pada {$varName} di Interface Akuntansi.")->withInput();
+        }
 
         return DB::transaction(function () use ($request, $payment) {
             $invoice = SalesInvoice::with(['payments', 'items'])->lockForUpdate()->findOrFail($payment->sales_invoice_id);
@@ -180,6 +279,10 @@ class SalesPaymentController extends Controller
     public function post(SalesPayment $payment): RedirectResponse
     {
         abort_if($payment->isPosted(), 422, 'Penerimaan piutang ini sudah berstatus posted.');
+
+        if ($this->getPiutangAccounts()->isEmpty()) {
+            return back()->with('error', "Akun Pembayaran Piutang (var_ar) belum di-setting pada Interface Akuntansi. Silakan atur di menu Interface Akuntansi terlebih dahulu.");
+        }
 
         return DB::transaction(function () use ($payment) {
             $invoice = SalesInvoice::with(['payments', 'items'])->lockForUpdate()->findOrFail($payment->sales_invoice_id);

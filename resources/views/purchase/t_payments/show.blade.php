@@ -9,10 +9,6 @@
     <form id="form-post-payment" method="POST" action="{{ route('purchase.payments.post', $payment) }}" style="display:none;">
         @csrf
     </form>
-    <form id="form-delete-payment" method="POST" action="{{ route('purchase.payments.destroy', $payment) }}" style="display:none;">
-        @csrf
-        @method('DELETE')
-    </form>
     @endif
 
     <x-detail-header 
@@ -23,7 +19,6 @@
     >
         <x-slot:actions>
             @if($payment->isDraft())
-                
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-payment"
                     data-swal-title="Posting Pembayaran Hutang"
@@ -35,18 +30,6 @@
                     data-swal-btn-class="btn btn-primary"
                 >
                     <i class="fa-solid fa-paper-plane"></i> Posting Pembayaran
-                </button>
-
-                <button type="button" class="btn btn-danger"
-                    data-confirm-swal="form-delete-payment"
-                    data-swal-title="Hapus Draft Pembayaran"
-                    data-swal-html="Yakin ingin menghapus draft pembayaran ini?<br><span style='font-size:12.5px; color:#64748b;'>Data draft pembayaran yang dihapus tidak dapat dikembalikan.</span>"
-                    data-swal-icon="warning"
-                    data-swal-btn-text="Ya, Hapus Draft"
-                    data-swal-btn-icon="fa-solid fa-trash"
-                    data-swal-btn-class="btn btn-danger"
-                >
-                    <i class="fa-solid fa-trash"></i> Hapus Draft
                 </button>
             @elseif($payment->isPosted())
                 {{-- Tombol Printout PDF: Hanya Muncul Setelah Status POSTED --}}
@@ -61,6 +44,16 @@
     <div class="alert alert-success" style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
         <i class="fa-solid fa-circle-check" style="font-size: 18px;"></i>
         <div>{{ session('success') }}</div>
+    </div>
+    @endif
+
+    @if($payment->isDraft() && !($hutangConfigured ?? true))
+    <div style="margin-bottom: 20px; padding: 12px 16px; background: #fffbeb; border: 1px solid #f59e0b; border-radius: 10px; color: #92400e; display: flex; align-items: flex-start; gap: 10px; font-size: 13px;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 18px; color: #d97706; margin-top: 2px;"></i>
+        <div>
+            <strong>Peringatan Interface Akuntansi:</strong> Variabel <code>var_ap</code> belum di-setting pada Interface Akuntansi. Posting pembayaran akan ditolak hingga akun hutang usaha diatur di
+            <a href="{{ route('accounting.interfaces.index') }}" style="color: #b45309; font-weight: 700; text-decoration: underline;">Menu Interface Akuntansi</a>.
+        </div>
     </div>
     @endif
 
