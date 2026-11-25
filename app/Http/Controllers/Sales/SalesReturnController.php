@@ -62,11 +62,29 @@ class SalesReturnController extends Controller
             'items.salesInvoiceItem',
             'salesInvoice.items',
             'salesInvoice.payments',
+            'salesInvoice.creditNoteInvoices.creditNote',
+            'salesInvoice.debitNoteInvoices.debitNote',
             'warehouse'
         ])
             ->where('status', DeliveryStatus::Delivered->value)
             ->orderByDesc('id')
-            ->get();
+            ->get()
+            ->filter(function (Delivery $delivery) {
+                $invoice = $delivery->salesInvoice;
+
+                // Sembunyikan surat jalan yang invoice-nya sudah lunas
+                if ($invoice) {
+                    if ($invoice->status === SalesInvoiceStatus::Paid || $invoice->outstanding_amount <= 0.01) {
+                        return false;
+                    }
+
+                    return $delivery->items->contains(fn(DeliveryItem $di) => $invoice->calculateMaxReturnQty($di) > 0);
+                }
+
+                // Belum di-invoice: pastikan masih ada sisa qty fisik yang bisa diretur
+                return $delivery->items->contains(fn(DeliveryItem $di) => $di->qty_available_for_return > 0);
+            })
+            ->values();
 
         // If delivery_id is given but not so_id, resolve so_id
         if ($selectedDeliveryId && !$selectedSoId) {
