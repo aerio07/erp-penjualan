@@ -34,14 +34,14 @@
     </div>
     @endif
 
-    <form method="POST" action="{{ route('purchase.requests.update', $purchase_request) }}" id="prEditForm" @submit="validateForm($event)">
+    <form method="POST" action="{{ route('purchase.requests.update', $purchase_request) }}" id="prEditForm" x-ref="prForm" novalidate @submit="validateForm($event)" @change="if($event.target.name) clearError($event.target.name)" @input="if($event.target.name) clearError($event.target.name)">
         @csrf
         @method('PUT')
 
         {{-- Card 1: Header Informasi PR --}}
         <div class="card" style="margin-bottom:20px;">
             <div class="card-header">
-                <h3><i class="fa-solid fa-file-lines text-primary"></i> Informasi Pengajuan</h3>
+                <h3>Informasi Pengajuan</h3>
             </div>
             <div class="card-body">
                 <div class="form-row form-row-4">
@@ -50,39 +50,64 @@
                         <input type="text" class="form-control" value="{{ $purchase_request->pr_number }}" readonly style="background:var(--bg-muted, #f1f5f9); color:var(--text-secondary); font-weight:600;">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Tanggal PR <span style="color:var(--danger);">*</span></label>
-                        <input type="date" name="request_date" value="{{ old('request_date', $purchase_request->request_date?->format('Y-m-d')) }}" class="form-control {{ $errors->has('request_date') ? 'is-invalid' : '' }}" required>
+                        <label class="form-label">Tanggal PR <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <input type="date" name="request_date" value="{{ old('request_date', $purchase_request->request_date?->format('Y-m-d')) }}" class="form-control {{ $errors->has('request_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.request_date }">
                         @error('request_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <template x-if="clientErrors.request_date">
+                            <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span x-text="clientErrors.request_date"></span>
+                            </div>
+                        </template>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Date Needed (Tgl Dibutuhkan) <span style="color:var(--danger);">*</span></label>
-                        <input type="date" name="required_date" value="{{ old('required_date', $purchase_request->required_date?->format('Y-m-d')) }}" class="form-control {{ $errors->has('required_date') ? 'is-invalid' : '' }}" required>
+                        <label class="form-label">Date Needed (Tgl Dibutuhkan) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <input type="date" name="required_date" value="{{ old('required_date', $purchase_request->required_date?->format('Y-m-d')) }}" class="form-control {{ $errors->has('required_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.required_date }">
                         @error('required_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <template x-if="clientErrors.required_date">
+                            <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span x-text="clientErrors.required_date"></span>
+                            </div>
+                        </template>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Expired Date (Batas Waktu)</label>
-                        <input type="date" name="expired_date" value="{{ old('expired_date', $purchase_request->expired_date?->format('Y-m-d')) }}" class="form-control">
+                        <input type="date" name="expired_date" value="{{ old('expired_date', $purchase_request->expired_date?->format('Y-m-d')) }}" class="form-control {{ $errors->has('expired_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.expired_date }">
+                        @error('expired_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <template x-if="clientErrors.expired_date">
+                            <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span x-text="clientErrors.expired_date"></span>
+                            </div>
+                        </template>
                     </div>
                 </div>
 
                 <div class="form-row form-row-2" style="margin-top:14px;">
                     <div class="form-group">
                         <label class="form-label">
-                            <i class="fa-solid fa-building-user text-primary"></i> Divisi Peminta 
+                            Divisi Peminta 
                             @if(auth()->user()->role === 'admin')
-                                <span style="color:var(--danger);">*</span>
+                                <span style="color:#ef4444; font-weight:700;">*</span>
                                 <span style="font-size:11px; color:var(--primary); font-weight:normal;">(Admin: Bebas Pilih Divisi)</span>
                             @else
                                 <span style="font-size:11px; color:var(--text-secondary); font-weight:normal;">(Otomatis dari Akun: {{ $purchase_request->division ?? auth()->user()->division_name }})</span>
                             @endif
                         </label>
                         @if(auth()->user()->role === 'admin')
-                            <select name="division" class="form-control {{ $errors->has('division') ? 'is-invalid' : '' }}" required>
+                            <select name="division" class="form-control {{ $errors->has('division') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.division }">
                                 @foreach($divisions as $div)
                                 <option value="{{ $div }}" {{ old('division', $purchase_request->division ?? auth()->user()->division_name) === $div ? 'selected' : '' }}>{{ $div }}</option>
                                 @endforeach
                             </select>
                             @error('division')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <template x-if="clientErrors.division">
+                                <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                    <i class="fa-solid fa-circle-exclamation"></i>
+                                    <span x-text="clientErrors.division"></span>
+                                </div>
+                            </template>
                         @else
                             <input type="text" name="division" value="{{ old('division', $purchase_request->division ?? auth()->user()->division_name) }}" class="form-control" readonly style="background:var(--bg-muted, #f8fafc); font-weight:600; color:var(--text-primary); cursor:not-allowed;">
                         @endif
@@ -90,7 +115,7 @@
                 </div>
 
                 <div class="form-group" style="margin-top:14px;">
-                    <label class="form-label"><i class="fa-solid fa-note-sticky text-primary"></i> Catatan / Keperluan Pengadaan</label>
+                    <label class="form-label">Catatan / Keperluan Pengadaan</label>
                     <textarea name="notes" class="form-control" rows="2" placeholder="Jelaskan alasan atau keperluan pengadaan barang ini...">{{ old('notes', $purchase_request->notes) }}</textarea>
                 </div>
             </div>
@@ -100,7 +125,7 @@
         <div class="card" style="margin-bottom:24px; overflow: visible;">
             <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
                 <div>
-                    <h3><i class="fa-solid fa-boxes-stacked text-primary"></i> Daftar Barang yang Diminta</h3>
+                    <h3>Daftar Barang yang Diminta</h3>
                     <p style="font-size:12.5px; color:var(--text-secondary); margin:2px 0 0 0;">
                         Tentukan produk, jumlah unit, dan catatan kebutuhan untuk setiap item.
                     </p>
@@ -110,35 +135,64 @@
                 </button>
             </div>
 
-            <div class="table-responsive" style="min-height: 280px; width: 100%;">
+            <div class="table-responsive" style="width: 100%;">
                 <table class="erp-table" style="table-layout: fixed; width: 100%; min-width: 950px;">
                     <thead>
                         <tr>
                             <th style="width:4%; text-align:center;">No</th>
                             <th style="width:11%;">Kode (SKU)</th>
-                            <th style="width:31%;">Nama Barang <span style="color:var(--danger);">*</span></th>
+                            <th style="width:30%;">Nama Barang <span style="color:#ef4444; font-weight:700;">*</span></th>
                             <th style="width:7%; text-align:center;">On Hand</th>
-                            <th style="width:7%; text-align:center;">Min Stock</th>
-                            <th style="width:9%; text-align:center;">Qty Diminta <span style="color:var(--danger);">*</span></th>
+                            <th style="width:8%; text-align:center;">Min Stock</th>
+                            <th style="width:10%; text-align:center;">Qty Diminta <span style="color:#ef4444; font-weight:700;">*</span></th>
                             <th style="width:7%; text-align:center;">Satuan</th>
-                            <th style="width:18%;">Catatan Barang</th>
+                            <th style="width:17%;">Catatan Barang</th>
                             <th style="width:6%; text-align:center; padding-left:2px !important; padding-right:2px !important;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         <template x-for="(item, index) in items" :key="index">
                             <tr>
-                                <td style="text-align:center; color:var(--text-secondary);" x-text="index + 1"></td>
-                                <td style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                    <span style="font-family:monospace; font-weight:600;" x-text="item.sku || '-'"></span>
+                                <td style="vertical-align: top !important; text-align:center; color:var(--text-secondary);">
+                                    <div style="height:38px; display:flex; align-items:center; justify-content:center;" x-text="index + 1"></div>
+                                </td>
+                                <td style="vertical-align: top !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                    <div style="height:38px; display:flex; align-items:center;">
+                                        <span style="font-family:monospace; font-weight:600;" x-text="item.sku || '-'"></span>
+                                    </div>
                                 </td>
                                 <td style="vertical-align: top !important; position: relative; max-width: 0; overflow: visible;">
-                                    <div style="position: relative; width: 100%;" x-data="{ openProd: false, prodSearch: '' }" @click.outside="openProd = false" @keydown.escape.window="openProd = false">
-                                        <input type="hidden" :name="'items[' + index + '][product_id]'" :value="item.product_id" required>
+                                    <div style="position: relative; width: 100%;"
+                                         x-data="{
+                                             openProd: false,
+                                             prodSearch: '',
+                                             ddStyle: '',
+                                             toggleDropdown() {
+                                                 this.openProd = !this.openProd;
+                                                 if (this.openProd) {
+                                                     const rect = this.$refs.triggerBtn.getBoundingClientRect();
+                                                     const spaceBelow = window.innerHeight - rect.bottom;
+                                                     const openUp = spaceBelow < 270 && rect.top > spaceBelow;
+                                                     const width = Math.max(rect.width, 320);
+                                                     if (openUp) {
+                                                         this.ddStyle = `position: fixed; bottom: ${window.innerHeight - rect.top + 4}px; left: ${rect.left}px; width: ${width}px; z-index: 9999;`;
+                                                     } else {
+                                                         this.ddStyle = `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${width}px; z-index: 9999;`;
+                                                     }
+                                                     this.$nextTick(() => this.$refs.prodSearchInput.focus());
+                                                 }
+                                             }
+                                         }"
+                                         @click.outside="openProd = false"
+                                         @keydown.escape.window="openProd = false"
+                                         @resize.window="openProd = false">
+                                        <input type="hidden" :name="'items[' + index + '][product_id]'" :value="item.product_id">
                                         
                                         <div 
-                                            @click="openProd = !openProd; if(openProd) $nextTick(() => $refs.prodSearchInput.focus())"
+                                            x-ref="triggerBtn"
+                                            @click="toggleDropdown()"
                                             class="form-control searchable-select-trigger"
+                                            :style="clientErrors['item_product_' + index] ? 'border-color: #ef4444 !important;' : ''"
                                             style="display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: space-between !important; cursor: pointer; min-height: 38px !important; height: 38px !important; max-height: 38px !important; background: #fff; padding: 0 0.75rem !important; border-radius: 0.5rem; box-sizing: border-box !important;"
                                         >
                                             <span x-text="item.name ? (item.name + ' (' + item.sku + ')') : '-- Cari / Pilih Produk --'"
@@ -147,6 +201,13 @@
                                             ></span>
                                             <i class="fa-solid fa-chevron-down text-slate-400" :style="openProd ? 'transform: rotate(180deg);' : ''" style="font-size: 11px; transition: transform 0.2s; flex-shrink: 0; margin-left: auto;"></i>
                                         </div>
+
+                                        <template x-if="clientErrors['item_product_' + index]">
+                                            <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:5px 8px; font-size:11.5px; margin-top:4px; display:flex; align-items:center; gap:5px; white-space:normal;">
+                                                <i class="fa-solid fa-circle-exclamation"></i>
+                                                <span x-text="clientErrors['item_product_' + index]"></span>
+                                            </div>
+                                        </template>
 
                                         {{-- Dropdown Menu --}}
                                         <div 
@@ -157,7 +218,7 @@
                                             x-transition:leave="transition ease-in duration-100"
                                             x-transition:leave-start="opacity-100 translate-y-0"
                                             x-transition:leave-end="opacity-0 translate-y-1"
-                                            style="position: absolute; top: calc(100% + 4px); left: 0; min-width: 320px; z-index: 1060; background: #fff; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid #e2e8f0; max-height: 260px; display: flex; flex-direction: column; overflow: hidden;"
+                                            :style="ddStyle + ' background: #fff; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid #e2e8f0; max-height: 260px; display: flex; flex-direction: column; overflow: hidden;'"
                                             x-cloak
                                         >
                                             <div style="padding: 6px 8px; border-bottom: 1px solid #f1f5f9; background: #f8fafc; position: relative;">
@@ -202,39 +263,54 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td style="text-align:center;">
-                                    <span style="font-weight:600;" x-text="item.on_hand !== null ? item.on_hand : '-'"></span>
+                                <td style="vertical-align: top !important; text-align:center;">
+                                    <div style="height:38px; display:flex; align-items:center; justify-content:center;">
+                                        <span style="font-weight:600;" x-text="item.on_hand !== null ? item.on_hand : '-'"></span>
+                                    </div>
                                 </td>
-                                <td style="text-align:center; color:var(--text-secondary);">
-                                    <span x-text="item.min_stock !== null ? item.min_stock : '-'"></span>
+                                <td style="vertical-align: top !important; text-align:center; color:var(--text-secondary);">
+                                    <div style="height:38px; display:flex; align-items:center; justify-content:center;">
+                                        <span x-text="item.min_stock !== null ? item.min_stock : '-'"></span>
+                                    </div>
                                 </td>
-                                <td>
+                                <td style="vertical-align: top !important;">
                                     <input type="number" 
                                            :name="'items[' + index + '][qty]'" 
                                            x-model.number="item.qty" 
+                                           @input="clearError('item_qty_' + index)"
                                            class="form-control" 
+                                           :class="{ 'is-invalid': clientErrors['item_qty_' + index] }"
                                            min="1" 
-                                           style="width: 100%; max-width: 100%; box-sizing: border-box; text-align:center; font-weight:700;" 
-                                           required>
+                                           style="width: 100%; max-width: 100%; box-sizing: border-box; text-align:center; font-weight:700;">
+                                    <template x-if="clientErrors['item_qty_' + index]">
+                                        <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:4px 6px; font-size:11px; margin-top:4px; display:flex; align-items:center; gap:4px; white-space:normal;">
+                                            <i class="fa-solid fa-circle-exclamation"></i>
+                                            <span x-text="clientErrors['item_qty_' + index]"></span>
+                                        </div>
+                                    </template>
                                 </td>
-                                <td style="text-align:center; color:var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" x-text="item.unit || '-'"></td>
-                                <td>
+                                <td style="vertical-align: top !important; text-align:center; color:var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                    <div style="height:38px; display:flex; align-items:center; justify-content:center;" x-text="item.unit || '-'"></div>
+                                </td>
+                                <td style="vertical-align: top !important;">
                                     <input type="text" 
                                            :name="'items[' + index + '][notes]'" 
                                            x-model="item.notes" 
                                            class="form-control" 
                                            style="width: 100%; max-width: 100%; box-sizing: border-box;"
-                                           placeholder="Catatan item (opsional)">
+                                           placeholder="Catatan item">
                                 </td>
-                                <td style="text-align:center; vertical-align:middle; padding-left:2px !important; padding-right:2px !important;">
-                                    <button type="button" 
-                                            @click="removeItem(index)" 
-                                            class="btn btn-danger btn-sm btn-icon" 
-                                            style="width:30px; height:30px; min-width:30px; max-width:30px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; margin:0 auto;" 
-                                            :disabled="items.length <= 1"
-                                            title="Hapus Item">
-                                        <i class="fa-solid fa-trash" style="font-size:11px;"></i>
-                                    </button>
+                                <td style="text-align:center; vertical-align: top !important; padding-left:2px !important; padding-right:2px !important;">
+                                    <div style="height:38px; display:flex; align-items:center; justify-content:center;">
+                                        <button type="button" 
+                                                @click="removeItem(index)" 
+                                                class="btn btn-danger btn-sm btn-icon" 
+                                                style="width:30px; height:30px; min-width:30px; max-width:30px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; margin:0 auto;" 
+                                                :disabled="items.length <= 1"
+                                                title="Hapus Item">
+                                            <i class="fa-solid fa-trash" style="font-size:11px;"></i>
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         </template>
@@ -272,9 +348,17 @@ function purchaseRequestEditForm() {
 
     return {
         availableProducts: products,
+        clientErrors: {},
         items: initialItems.length > 0 ? initialItems : [
             { product_id: '', sku: '', name: '', unit: '', on_hand: null, min_stock: null, qty: 1, notes: '' }
         ],
+        clearError(key) {
+            if (this.clientErrors[key]) {
+                const copy = { ...this.clientErrors };
+                delete copy[key];
+                this.clientErrors = copy;
+            }
+        },
         addItem() {
             this.items.push({
                 product_id: '',
@@ -290,6 +374,13 @@ function purchaseRequestEditForm() {
         removeItem(index) {
             if (this.items.length > 1) {
                 this.items.splice(index, 1);
+                const copy = { ...this.clientErrors };
+                Object.keys(copy).forEach((k) => {
+                    if (k.startsWith('item_product_') || k.startsWith('item_qty_')) {
+                        delete copy[k];
+                    }
+                });
+                this.clientErrors = copy;
             }
         },
         selectProduct(index, p) {
@@ -299,6 +390,7 @@ function purchaseRequestEditForm() {
             this.items[index].unit = p.unit;
             this.items[index].on_hand = p.on_hand;
             this.items[index].min_stock = p.min_stock;
+            this.clearError('item_product_' + index);
         },
         onProductChange(index) {
             const pid = this.items[index].product_id;
@@ -318,12 +410,43 @@ function purchaseRequestEditForm() {
             }
         },
         validateForm(event) {
-            const hasEmpty = this.items.some(i => !i.product_id || i.qty < 1);
-            if (hasEmpty) {
+            const errors = {};
+            const form = this.$refs.prForm;
+            const requestDate = form?.querySelector("[name='request_date']")?.value?.trim() || '';
+            const requiredDate = form?.querySelector("[name='required_date']")?.value?.trim() || '';
+            const expiredDate = form?.querySelector("[name='expired_date']")?.value?.trim() || '';
+            const divisionEl = form?.querySelector("[name='division']");
+
+            if (!requestDate) {
+                errors.request_date = 'Tanggal PR wajib diisi.';
+            }
+            if (!requiredDate) {
+                errors.required_date = 'Date Needed (Tgl Dibutuhkan) wajib diisi.';
+            } else if (requestDate && requiredDate < requestDate) {
+                errors.required_date = 'Tanggal dibutuhkan harus sama atau setelah tanggal PR.';
+            }
+            if (expiredDate && requiredDate && expiredDate < requiredDate) {
+                errors.expired_date = 'Tanggal kedaluwarsa harus sama atau setelah tanggal dibutuhkan.';
+            }
+            if (divisionEl && divisionEl.tagName === 'SELECT' && !divisionEl.value.trim()) {
+                errors.division = 'Divisi peminta wajib dipilih.';
+            }
+
+            this.items.forEach((item, index) => {
+                if (!item.product_id) {
+                    errors['item_product_' + index] = 'Produk wajib dipilih.';
+                }
+                if (!item.qty || Number(item.qty) < 1) {
+                    errors['item_qty_' + index] = 'Qty minimal 1.';
+                }
+            });
+
+            this.clientErrors = errors;
+            if (Object.keys(errors).length > 0) {
                 event.preventDefault();
-                alert('Pastikan setiap baris barang telah dipilih produknya dan kuantitas minimal 1.');
                 return false;
             }
+            return true;
         }
     };
 }

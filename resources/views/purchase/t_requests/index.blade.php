@@ -33,7 +33,7 @@
         <x-slot:head>
             <tr>
                 <th>No. PR</th>
-                <th>Pemohon & Divisi</th>
+                <th>Divisi</th>
                 <th>Tanggal PR</th>
                 <th>Tgl Dibutuhkan</th>
                 <th>Catatan</th>
@@ -49,12 +49,7 @@
                     {{ $pr->pr_number }}
                 </a>
             </td>
-            <td>
-                <div style="font-weight:600; color:var(--text-primary);">{{ $pr->user->name ?? '-' }}</div>
-                <div style="font-size:12px; color:var(--text-secondary);">
-                    <i class="fa-solid fa-building-user"></i> {{ $pr->division ?? 'Umum' }}
-                </div>
-            </td>
+            <td>{{ $pr->division ?? 'Umum' }}</td>
             <td>{{ $pr->request_date ? $pr->request_date->format('d/m/Y') : '-' }}</td>
             <td>
                 <span style="font-weight:600; {{ $pr->required_date && $pr->required_date->isPast() && ($pr->isDraft() || $pr->isRevised() || $pr->isWaitingApproval()) ? 'color:var(--danger);' : '' }}">
@@ -69,29 +64,26 @@
             <td style="text-align:center;">
                 <x-status-badge :status="$pr->status" />
             </td>
-            <td class="text-center">
-                <div style="display:inline-flex; gap:6px;">
-                    <a href="{{ route('purchase.requests.show', $pr) }}" class="btn btn-sm btn-secondary" title="Lihat Detail">
+            <td class="col-actions">
+                <div style="display:flex; gap:6px; justify-content:center;">
+                    <a href="{{ route('purchase.requests.show', $pr) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
 
                     @if($pr->isConfirmed() || $pr->isDone())
-                    <a href="{{ route('pdf.purchase-request', $pr) }}" class="btn btn-sm btn-secondary" title="Export PDF" target="_blank">
+                    <a href="{{ route('pdf.purchase-request', $pr) }}" class="btn btn-secondary btn-sm btn-icon" title="Export PDF" target="_blank">
                         <i class="fa-solid fa-file-pdf"></i>
                     </a>
                     @endif
 
                     @if($pr->isDraft() || $pr->isRevised() || $pr->isRejected())
-                    <a href="{{ route('purchase.requests.edit', $pr) }}" class="btn btn-sm btn-secondary" title="Edit PR">
+                    <a href="{{ route('purchase.requests.edit', $pr) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit PR">
                         <i class="fa-solid fa-pen"></i>
                     </a>
                     @endif
 
                     @if($pr->isDraft() || $pr->isRevised())
-                    <button type="button" class="btn btn-sm btn-danger" title="Hapus"
-                        data-confirm-delete="delete-pr-{{ $pr->id }}"
-                        data-name="Purchase Request {{ $pr->pr_number }}"
-                    >
+                    <button type="button" data-confirm-delete="delete-pr-{{ $pr->id }}" data-name="Purchase Request {{ $pr->pr_number }}" class="btn btn-danger btn-sm btn-icon" title="Hapus">
                         <i class="fa-solid fa-trash"></i>
                     </button>
                     <form id="delete-pr-{{ $pr->id }}" method="POST" action="{{ route('purchase.requests.destroy', $pr) }}" style="display:none;">

@@ -8,55 +8,33 @@
         $latestApproval = $purchase_request->approvalRequests->sortByDesc('id')->first();
     @endphp
 
-    {{-- Hidden forms for workflow actions --}}
+    @if($purchase_request->isDraft() || $purchase_request->isRevised() || $purchase_request->isRejected())
     <form id="form-submit-pr" method="POST" action="{{ route('purchase.requests.submit', $purchase_request) }}" style="display:none;">
         @csrf @method('PATCH')
     </form>
+    @endif
 
     <x-page-header 
         title="{{ $purchase_request->pr_number }}" 
         subtitle="Diajukan oleh {{ $purchase_request->user->name ?? 'User' }} (Divisi {{ $purchase_request->division ?? 'Umum' }}) pada {{ $purchase_request->request_date?->format('d/m/Y') }}"
         :back-url="route('purchase.requests.index')"
     >
+        @if($purchase_request->isDraft() || $purchase_request->isRevised() || $purchase_request->isRejected())
         <x-slot:actions>
-            <div style="display:flex; gap:8px; align-items:center;">
-                @if($purchase_request->isDraft() || $purchase_request->isRevised() || $purchase_request->isRejected())
-                <button type="button" class="btn btn-primary"
-                    data-confirm-swal="form-submit-pr"
-                    data-swal-title="Ajukan Purchase Request"
-                    data-swal-html="Ajukan Purchase Request <strong>{{ $purchase_request->pr_number }}</strong> untuk persetujuan (approval)?<br><span style='font-size:12.5px; color:#64748b;'>Dokumen akan dikirim ke Menu Approval.</span>"
-                    data-swal-icon="question"
-                    data-swal-icon-color="#2563eb"
-                    data-swal-btn-text="Ya, Ajukan PR"
-                    data-swal-btn-icon="fa-solid fa-paper-plane"
-                    data-swal-btn-class="btn btn-primary"
-                >
-                    <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
-                </button>
-                @endif
-
-                @if($purchase_request->isWaitingApproval() && auth()->user()->isAdmin())
-                <a href="{{ route('approvals.index') }}" class="btn btn-secondary">
-                    <i class="fa-solid fa-stamp"></i> Buka Menu Approval
-                </a>
-                @endif
-
-                @if($purchase_request->isConfirmed())
-                <a href="{{ route('purchase.orders.create', ['purchase_request_id' => $purchase_request->id]) }}" class="btn btn-primary" style="background:#2563eb;">
-                    <i class="fa-solid fa-file-invoice-dollar"></i> Terbitkan Purchase Order (PO)
-                </a>
-                @endif
-
-                @if($purchase_request->isConfirmed() || $purchase_request->isDone())
-                <a href="{{ route('pdf.purchase-request', $purchase_request) }}" class="btn btn-secondary" target="_blank">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <button type="button" class="btn btn-secondary" onclick="window.print()">
-                    <i class="fa-solid fa-print"></i> Cetak
-                </button>
-                @endif
-            </div>
+            <button type="button" class="btn btn-primary"
+                data-confirm-swal="form-submit-pr"
+                data-swal-title="Ajukan Purchase Request"
+                data-swal-html="Ajukan Purchase Request <strong>{{ $purchase_request->pr_number }}</strong> untuk persetujuan (approval)?<br><span style='font-size:12.5px; color:#64748b;'>Dokumen akan dikirim ke Menu Approval.</span>"
+                data-swal-icon="question"
+                data-swal-icon-color="#2563eb"
+                data-swal-btn-text="Ya, Ajukan PR"
+                data-swal-btn-icon="fa-solid fa-paper-plane"
+                data-swal-btn-class="btn btn-primary"
+            >
+                <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
+            </button>
         </x-slot:actions>
+        @endif
     </x-page-header>
 
     {{-- Banner Status: Perlu Revisi --}}
@@ -110,75 +88,64 @@
     @endif
 
     {{-- Detail Info Card --}}
-    <div class="grid grid-3" style="margin-bottom:20px;">
-        <div class="card" style="grid-column: span 2;">
-            <div class="card-header">
-                <h3><i class="fa-solid fa-info-circle text-primary"></i> Data Pengajuan</h3>
-            </div>
-            <div class="card-body">
-                <div class="grid grid-3" style="gap:16px;">
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary);">No. Dokumen PR</div>
-                        <div style="font-size:15px; font-weight:700; color:var(--primary); margin-top:2px;">
-                            {{ $purchase_request->pr_number }}
-                        </div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary);">Tanggal Pengajuan</div>
-                        <div style="font-size:14px; font-weight:600; margin-top:2px;">
-                            {{ $purchase_request->request_date?->format('d/m/Y') }}
-                        </div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary);">Date Needed (Tgl Dibutuhkan)</div>
-                        <div style="font-size:14px; font-weight:700; color:var(--text-primary); margin-top:2px;">
-                            <i class="fa-solid fa-calendar-check text-primary"></i> {{ $purchase_request->required_date?->format('d/m/Y') }}
-                        </div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary);">Divisi Peminta</div>
-                        <div style="font-size:14px; font-weight:600; margin-top:2px;">
-                            {{ $purchase_request->division ?? '-' }}
-                        </div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary);">Pemohon (User)</div>
-                        <div style="font-size:14px; font-weight:600; margin-top:2px;">
-                            {{ $purchase_request->user->name ?? '-' }}
-                        </div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary);">Batas Kedaluwarsa PR</div>
-                        <div style="font-size:14px; font-weight:600; margin-top:2px;">
-                            {{ $purchase_request->expired_date ? $purchase_request->expired_date->format('d/m/Y') : '-' }}
-                        </div>
-                    </div>
-                </div>
-
-                @if($purchase_request->notes)
-                <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border-color);">
-                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Catatan / Keperluan Pengadaan:</div>
-                    <div style="font-size:13.5px; color:var(--text-primary); background:var(--bg-muted, #f8fafc); padding:10px 14px; border-radius:6px;">
-                        {{ $purchase_request->notes }}
-                    </div>
-                </div>
-                @endif
-            </div>
+    <div class="card w-full" style="margin-bottom:20px;">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>Data Pengajuan</h3>
+            <x-status-badge :status="$purchase_request->status" class="text-xs px-2.5 py-1" />
         </div>
-
-        {{-- Card Status & Approval --}}
-        <div class="card">
-            <div class="card-header">
-                <h3><i class="fa-solid fa-stamp text-primary"></i> Status & Persetujuan</h3>
-            </div>
-            <div class="card-body">
-                <div style="margin-bottom:16px;">
-                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Status Saat Ini:</div>
-                    <x-status-badge :status="$purchase_request->status" class="text-xs px-2.5 py-1" />
+        <div class="card-body">
+            <div class="grid grid-3" style="gap:16px;">
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary);">No. Dokumen PR</div>
+                    <div style="font-size:15px; font-weight:700; color:var(--primary); margin-top:2px;">
+                        {{ $purchase_request->pr_number }}
+                    </div>
                 </div>
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary);">Tanggal Pengajuan</div>
+                    <div style="font-size:14px; font-weight:600; margin-top:2px;">
+                        {{ $purchase_request->request_date?->format('d/m/Y') }}
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary);">Date Needed (Tgl Dibutuhkan)</div>
+                    <div style="font-size:14px; font-weight:700; color:var(--text-primary); margin-top:2px;">
+                        {{ $purchase_request->required_date?->format('d/m/Y') }}
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary);">Divisi Peminta</div>
+                    <div style="font-size:14px; font-weight:600; margin-top:2px;">
+                        {{ $purchase_request->division ?? '-' }}
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary);">Pemohon (User)</div>
+                    <div style="font-size:14px; font-weight:600; margin-top:2px;">
+                        {{ $purchase_request->user->name ?? '-' }}
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary);">Batas Kedaluwarsa PR</div>
+                    <div style="font-size:14px; font-weight:600; margin-top:2px;">
+                        {{ $purchase_request->expired_date ? $purchase_request->expired_date->format('d/m/Y') : '-' }}
+                    </div>
+                </div>
+            </div>
 
+            @if($purchase_request->notes)
+            <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border-color);">
+                <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Catatan / Keperluan Pengadaan:</div>
+                <div style="font-size:13.5px; color:var(--text-primary); background:var(--bg-muted, #f8fafc); padding:10px 14px; border-radius:6px;">
+                    {{ $purchase_request->notes }}
+                </div>
+            </div>
+            @endif
+
+            @if($purchase_request->approved_at || $purchase_request->purchaseOrders->count() > 0)
+            <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border-color); display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;">
                 @if($purchase_request->approved_at)
-                <div style="padding:12px; border-radius:6px; background:var(--bg-muted, #f8fafc); font-size:13px;">
+                <div style="padding:10px 14px; border-radius:6px; background:var(--bg-muted, #f8fafc); font-size:13px;">
                     <div style="font-weight:600; color:var(--text-primary); margin-bottom:2px;">
                         {{ $purchase_request->isRejected() ? 'Ditolak oleh:' : 'Disetujui oleh:' }}
                     </div>
@@ -190,24 +157,27 @@
                 @endif
 
                 @if($purchase_request->purchaseOrders->count() > 0)
-                <div style="margin-top:16px;">
+                <div>
                     <div style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">Terkait Purchase Order:</div>
-                    @foreach($purchase_request->purchaseOrders as $po)
-                    <a href="{{ route('purchase.orders.show', $po) }}" class="btn btn-sm btn-secondary" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; text-decoration:none;">
-                        <span><i class="fa-solid fa-file-invoice"></i> {{ $po->po_number }}</span>
-                        <span class="badge {{ $po->status_badge }}" style="font-size:10px;">{{ $po->status_label }}</span>
-                    </a>
-                    @endforeach
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                        @foreach($purchase_request->purchaseOrders as $po)
+                        <a href="{{ route('purchase.orders.show', $po) }}" class="btn btn-sm btn-secondary" style="display:inline-flex; gap:8px; align-items:center; text-decoration:none;">
+                            <span><i class="fa-solid fa-file-invoice"></i> {{ $po->po_number }}</span>
+                            <span class="badge {{ $po->status_badge }}" style="font-size:10px;">{{ $po->status_label }}</span>
+                        </a>
+                        @endforeach
+                    </div>
                 </div>
                 @endif
             </div>
+            @endif
         </div>
     </div>
 
     {{-- Tabel Item Barang --}}
     <div class="card" style="margin-bottom:24px;">
         <div class="card-header">
-            <h3><i class="fa-solid fa-list-check text-primary"></i> Rincian Barang yang Diajukan</h3>
+            <h3>Rincian Barang yang Diajukan</h3>
         </div>
         <div class="table-responsive">
             <table class="erp-table">

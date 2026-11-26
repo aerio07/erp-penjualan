@@ -104,6 +104,7 @@ class PurchaseRequestController extends Controller
             'items.*.notes'      => 'nullable|string|max:255',
         ], [
             'required_date.after_or_equal' => 'Tanggal dibutuhkan harus sama atau setelah tanggal PR.',
+            'expired_date.after_or_equal'  => 'Tanggal kedaluwarsa harus sama atau setelah tanggal dibutuhkan.',
             'items.required'               => 'Tambahkan minimal 1 barang ke dalam daftar.',
             'items.min'                    => 'Tambahkan minimal 1 barang ke dalam daftar.',
             'items.*.qty.min'              => 'Kuantitas barang minimal 1.',
@@ -205,15 +206,21 @@ class PurchaseRequestController extends Controller
         }
 
         $request->validate([
-            'request_date'     => 'required|date',
-            'required_date'    => 'required|date|after_or_equal:request_date',
-            'expired_date'     => 'nullable|date|after_or_equal:required_date',
-            'division'         => 'nullable|string|max:100',
-            'notes'            => 'nullable|string|max:1000',
-            'items'            => 'required|array|min:1',
+            'request_date'       => 'required|date',
+            'required_date'      => 'required|date|after_or_equal:request_date',
+            'expired_date'       => 'nullable|date|after_or_equal:required_date',
+            'division'           => 'nullable|string|max:100',
+            'notes'              => 'nullable|string|max:1000',
+            'items'              => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.qty'        => 'required|integer|min:1',
             'items.*.notes'      => 'nullable|string|max:255',
+        ], [
+            'required_date.after_or_equal' => 'Tanggal dibutuhkan harus sama atau setelah tanggal PR.',
+            'expired_date.after_or_equal'  => 'Tanggal kedaluwarsa harus sama atau setelah tanggal dibutuhkan.',
+            'items.required'               => 'Tambahkan minimal 1 barang ke dalam daftar.',
+            'items.min'                    => 'Tambahkan minimal 1 barang ke dalam daftar.',
+            'items.*.qty.min'              => 'Kuantitas barang minimal 1.',
         ]);
 
         // Jika admin, izinkan update divisi; selain admin, pertahankan divisi dokumen / role user
@@ -259,19 +266,21 @@ class PurchaseRequestController extends Controller
             return back()->with('error', 'Hanya dokumen berstatus Draft, Revisi, atau Ditolak yang dapat diajukan untuk approval.');
         }
 
-        $purchase_request->load(['items.product', 'user']);
+        DB::transaction(function () use ($purchase_request) {
+            $purchase_request->load(['items.product', 'user']);
 
-        $purchase_request->update([
-            'status'           => PurchaseRequestStatus::WaitingApproval,
-            'rejection_reason' => null,
-        ]);
+            $purchase_request->update([
+                'status'           => PurchaseRequestStatus::WaitingApproval,
+                'rejection_reason' => null,
+            ]);
 
-        $this->approvalService->request(
-            PurchaseRequest::class,
-            $purchase_request->id,
-            0,
-            "PR #{$purchase_request->pr_number} diajukan oleh " . ($purchase_request->user->name ?? 'User') . " (" . ($purchase_request->division ?? 'Umum') . ")."
-        );
+            $this->approvalService->request(
+                PurchaseRequest::class,
+                $purchase_request->id,
+                0,
+                "PR #{$purchase_request->pr_number} diajukan oleh " . ($purchase_request->user->name ?? 'User') . " (" . ($purchase_request->division ?? 'Umum') . ")."
+            );
+        });
 
         return redirect()->route('purchase.requests.index')
             ->with('success', "Purchase Request {$purchase_request->pr_number} berhasil diajukan. Dokumen kini berada di antrean Menu Approval.");
@@ -299,20 +308,24 @@ class PurchaseRequestController extends Controller
      */
     public function approve(PurchaseRequest $purchase_request): RedirectResponse
     {
+        abort_if(!auth()->user()->isAdmin(), 403, 'Hanya Admin yang dapat menyetujui Purchase Request.');
+
         if ($purchase_request->status !== PurchaseRequestStatus::WaitingApproval) {
             return back()->with('error', 'Hanya PR yang sedang menunggu approval yang dapat disetujui.');
         }
 
-        $approval = $purchase_request->approvalRequests()->where('status', 'pending')->latest()->first();
-        if ($approval) {
-            $this->approvalService->approve($approval);
-        }
+        DB::transaction(function () use ($purchase_request) {
+            $approval = $purchase_request->approvalRequests()->where('status', 'pending')->latest()->first();
+            if ($approval) {
+                $this->approvalService->approve($approval);
+            }
 
-        $purchase_request->update([
-            'status'      => PurchaseRequestStatus::Confirmed,
-            'approved_by' => auth()->id(),
-            'approved_at' => now(),
-        ]);
+            $purchase_request->update([
+                'status'      => PurchaseRequestStatus::Confirmed,
+                'approved_by' => auth()->id(),
+                'approved_at' => now(),
+            ]);
+        });
 
         return back()->with('success', "Purchase Request {$purchase_request->pr_number} berhasil disetujui.");
     }
@@ -322,6 +335,8 @@ class PurchaseRequestController extends Controller
      */
     public function revise(Request $request, PurchaseRequest $purchase_request): RedirectResponse
     {
+        abort_if(!auth()->user()->isAdmin(), 403, 'Hanya Admin yang dapat meminta revisi Purchase Request.');
+
         if ($purchase_request->status !== PurchaseRequestStatus::WaitingApproval) {
             return back()->with('error', 'Hanya PR yang sedang menunggu approval yang dapat diminta revisi.');
         }
@@ -330,17 +345,19 @@ class PurchaseRequestController extends Controller
             'revision_reason' => 'required|string|max:500',
         ]);
 
-        $approval = $purchase_request->approvalRequests()->where('status', 'pending')->latest()->first();
-        if ($approval) {
-            $this->approvalService->revise($approval, $request->revision_reason);
-        }
+        DB::transaction(function () use ($request, $purchase_request) {
+            $approval = $purchase_request->approvalRequests()->where('status', 'pending')->latest()->first();
+            if ($approval) {
+                $this->approvalService->revise($approval, $request->revision_reason);
+            }
 
-        $purchase_request->update([
-            'status'           => PurchaseRequestStatus::Revised,
-            'rejection_reason' => $request->revision_reason,
-            'approved_by'      => auth()->id(),
-            'approved_at'      => now(),
-        ]);
+            $purchase_request->update([
+                'status'           => PurchaseRequestStatus::Revised,
+                'rejection_reason' => $request->revision_reason,
+                'approved_by'      => auth()->id(),
+                'approved_at'      => now(),
+            ]);
+        });
 
         return back()->with('success', "Purchase Request {$purchase_request->pr_number} telah dikembalikan untuk revisi.");
     }
@@ -350,6 +367,8 @@ class PurchaseRequestController extends Controller
      */
     public function reject(Request $request, PurchaseRequest $purchase_request): RedirectResponse
     {
+        abort_if(!auth()->user()->isAdmin(), 403, 'Hanya Admin yang dapat menolak Purchase Request.');
+
         if ($purchase_request->status !== PurchaseRequestStatus::WaitingApproval) {
             return back()->with('error', 'Hanya PR yang sedang menunggu approval yang dapat ditolak.');
         }
@@ -358,17 +377,19 @@ class PurchaseRequestController extends Controller
             'rejection_reason' => 'required|string|max:500',
         ]);
 
-        $approval = $purchase_request->approvalRequests()->where('status', 'pending')->latest()->first();
-        if ($approval) {
-            $this->approvalService->reject($approval, $request->rejection_reason);
-        }
+        DB::transaction(function () use ($request, $purchase_request) {
+            $approval = $purchase_request->approvalRequests()->where('status', 'pending')->latest()->first();
+            if ($approval) {
+                $this->approvalService->reject($approval, $request->rejection_reason);
+            }
 
-        $purchase_request->update([
-            'status'           => PurchaseRequestStatus::Rejected,
-            'rejection_reason' => $request->rejection_reason,
-            'approved_by'      => auth()->id(),
-            'approved_at'      => now(),
-        ]);
+            $purchase_request->update([
+                'status'           => PurchaseRequestStatus::Rejected,
+                'rejection_reason' => $request->rejection_reason,
+                'approved_by'      => auth()->id(),
+                'approved_at'      => now(),
+            ]);
+        });
 
         return back()->with('success', "Purchase Request {$purchase_request->pr_number} telah ditolak.");
     }
@@ -380,18 +401,21 @@ class PurchaseRequestController extends Controller
     {
         $purchase_request->load(['items.product', 'warehouse']);
 
-        $items = $purchase_request->items->map(function ($item) {
-            return [
-                'id'            => $item->id,
-                'product_id'    => $item->product_id,
-                'product_sku'   => $item->product->sku,
-                'product_name'  => $item->product->name,
-                'unit'          => $item->product->unit,
-                'purchase_price' => (float) $item->product->purchase_price,
-                'qty'           => $item->qty_remaining,
-                'notes'         => $item->notes,
-            ];
-        });
+        $items = $purchase_request->items
+            ->filter(fn($item) => $item->qty_remaining > 0)
+            ->values()
+            ->map(function ($item) {
+                return [
+                    'id'            => $item->id,
+                    'product_id'    => $item->product_id,
+                    'product_sku'   => $item->product->sku,
+                    'product_name'  => $item->product->name,
+                    'unit'          => $item->product->unit,
+                    'purchase_price' => (float) $item->product->purchase_price,
+                    'qty'           => $item->qty_remaining,
+                    'notes'         => $item->notes,
+                ];
+            });
 
         return response()->json([
             'success'       => true,
@@ -422,7 +446,8 @@ class PurchaseRequestController extends Controller
             'items.product',
         ]);
 
-        $filename = 'Purchase-Request-' . $purchase_request->pr_number;
+        $prNumber = str_replace(['/', '\\'], '-', $purchase_request->pr_number);
+        $filename = 'Purchase-Request-' . $prNumber;
 
         return $this->streamPdf('pdf.purchase-request', compact('purchase_request'), $filename);
     }
