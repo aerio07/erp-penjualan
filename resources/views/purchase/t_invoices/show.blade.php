@@ -22,20 +22,34 @@
     $hasPoHeaderDiscount = (float) ($invoice->purchaseOrder->discount_amount ?? 0) > 0;
 @endphp
 <div class="animate-in">
-    <x-detail-header 
+    @if($invoice->isDraft())
+    <form id="form-post-draft-invoice" action="{{ route('purchase.invoices.post', $invoice) }}" method="POST" style="display:none;">
+        @csrf
+    </form>
+    @endif
+
+    <x-page-header 
         :title="$invoice->invoice_number" 
         :subtitle="'Ref PO: ' . ($invoice->purchaseOrder->po_number ?? '-') . ($invoice->goodsReceipt ? ' · Ref LPB: ' . $invoice->goodsReceipt->receipt_number : '') . ' · ' . ($invoice->purchaseOrder->supplier->name ?? '-')"
-        :status="$invoice->status"
         :back-url="route('purchase.invoices.index')"
     >
+        @if($invoice->isDraft())
         <x-slot:actions>
-            @if(in_array($invoice->status, ['unpaid', 'partial', 'paid']))
-            <a href="{{ route('pdf.purchase-invoice', $invoice) }}" class="btn btn-secondary" target="_blank">
-                <i class="fa-solid fa-file-pdf"></i> PDF
-            </a>
-            @endif
+            <button type="button" class="btn btn-primary"
+                data-confirm-swal="form-post-draft-invoice"
+                data-swal-title="Posting Jurnal Invoice"
+                data-swal-html="Posting jurnal untuk invoice <strong>{{ $invoice->invoice_number }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Status invoice akan berubah menjadi Unpaid dan Jurnal Akuntansi otomatis diterbitkan ke buku besar.</span>"
+                data-swal-icon="question"
+                data-swal-icon-color="#2563eb"
+                data-swal-btn-text="Ya, Posting Jurnal"
+                data-swal-btn-icon="fa-solid fa-check"
+                data-swal-btn-class="btn btn-primary"
+            >
+                <i class="fa-solid fa-check"></i> Posting Jurnal Sekarang
+            </button>
         </x-slot:actions>
-    </x-detail-header>
+        @endif
+    </x-page-header>
 
     <div class="grid grid-3" style="margin-bottom:20px;">
         <div class="card" style="grid-column:span 2;">
@@ -222,49 +236,6 @@
             </table>
         </div>
     </div>
-
-    {{-- Bottom Workflow Actions --}}
-    @if($invoice->isDraft())
-    <x-document-action-card>
-        <form id="form-delete-draft-invoice" action="{{ route('purchase.invoices.destroy', $invoice) }}" method="POST" style="display:none;">
-            @csrf
-            @method('DELETE')
-        </form>
-        <button type="button" class="btn btn-danger"
-            data-confirm-swal="form-delete-draft-invoice"
-            data-swal-title="Hapus Draft Invoice"
-            data-swal-html="Yakin ingin menghapus draft invoice <strong>{{ $invoice->invoice_number }}</strong>?<br><span style='font-size:12.5px; color:#64748b;'>Dokumen LPB terkait akan otomatis dilepaskan untuk dapat diproses kembali.</span>"
-            data-swal-icon="warning"
-            data-swal-btn-text="Ya, Hapus Draft"
-            data-swal-btn-icon="fa-solid fa-trash"
-            data-swal-btn-class="btn btn-danger"
-        >
-            <i class="fa-solid fa-trash"></i> Hapus Draft
-        </button>
-
-        <form id="form-post-draft-invoice" action="{{ route('purchase.invoices.post', $invoice) }}" method="POST" style="display:none;">
-            @csrf
-        </form>
-        <button type="button" class="btn btn-primary"
-            data-confirm-swal="form-post-draft-invoice"
-            data-swal-title="Posting Jurnal Invoice"
-            data-swal-html="Posting jurnal untuk invoice <strong>{{ $invoice->invoice_number }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Status invoice akan berubah menjadi Unpaid dan Jurnal Akuntansi otomatis diterbitkan ke buku besar.</span>"
-            data-swal-icon="question"
-            data-swal-icon-color="#2563eb"
-            data-swal-btn-text="Ya, Posting Jurnal"
-            data-swal-btn-icon="fa-solid fa-check"
-            data-swal-btn-class="btn btn-primary"
-        >
-            <i class="fa-solid fa-check"></i> Posting Jurnal Sekarang
-        </button>
-    </x-document-action-card>
-    @elseif($invoice->outstanding_amount > 0)
-    <x-document-action-card>
-        <a href="{{ route('purchase.payments.create') }}?invoice_id={{ $invoice->id }}" class="btn btn-success">
-            <i class="fa-solid fa-money-check-dollar"></i> Bayar Tagihan Ini
-        </a>
-    </x-document-action-card>
-    @endif
 
 </div>
 @endsection

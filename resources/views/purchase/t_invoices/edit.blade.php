@@ -3,14 +3,14 @@
 @section('page-title', 'Edit Draft Faktur Pembelian')
 
 @section('content')
-<div class="animate-in">
+<div class="animate-in" x-data="invEditForm()">
     <x-page-header 
         :title="'Edit Draft Faktur #' . $invoice->invoice_number" 
         :subtitle="'Ref PO: ' . ($invoice->purchaseOrder->po_number ?? '-') . ($invoice->goodsReceipt ? ' · Ref LPB: ' . $invoice->goodsReceipt->receipt_number : '')"
         :back-url="route('purchase.invoices.index')"
     />
 
-    <form action="{{ route('purchase.invoices.update', $invoice) }}" method="POST" id="editDraftForm">
+    <form action="{{ route('purchase.invoices.update', $invoice) }}" method="POST" id="editDraftForm" x-ref="invForm" novalidate @submit="validateForm($event)" @change="if($event.target.name) clearError($event.target.name)" @input="if($event.target.name) clearError($event.target.name)">
         @csrf
         @method('PUT')
 
@@ -65,7 +65,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="tax_rate" class="form-label">Tarif PPN (%) <span style="color:var(--danger);">*</span></label>
+                        <label for="tax_rate" class="form-label">Tarif PPN (%) <span style="color:#ef4444; font-weight:700;">*</span></label>
                         <input 
                             type="number" 
                             name="tax_rate" 
@@ -74,12 +74,18 @@
                             min="0" 
                             max="100" 
                             class="form-control @error('tax_rate') is-invalid @enderror"
+                            :class="{ 'is-invalid': clientErrors.tax_rate }"
                             value="{{ old('tax_rate', $invoice->tax_rate) }}"
-                            required
                         >
                         @error('tax_rate')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <template x-if="clientErrors.tax_rate">
+                            <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span x-text="clientErrors.tax_rate"></span>
+                            </div>
+                        </template>
                         <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
                             Mengubah tarif PPN akan otomatis mengkalkulasi ulang nilai PPN dan total tagihan draft.
                         </div>
@@ -88,33 +94,45 @@
 
                 <div class="form-row form-row-2" style="margin-top:12px;">
                     <div class="form-group">
-                        <label for="invoice_date" class="form-label">Tanggal Invoice <span style="color:var(--danger);">*</span></label>
+                        <label for="invoice_date" class="form-label">Tanggal Invoice <span style="color:#ef4444; font-weight:700;">*</span></label>
                         <input 
                             type="date" 
                             name="invoice_date" 
                             id="invoice_date" 
                             class="form-control @error('invoice_date') is-invalid @enderror"
+                            :class="{ 'is-invalid': clientErrors.invoice_date }"
                             value="{{ old('invoice_date', $invoice->invoice_date ? $invoice->invoice_date->toDateString() : date('Y-m-d')) }}"
-                            required
                         >
                         @error('invoice_date')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <template x-if="clientErrors.invoice_date">
+                            <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span x-text="clientErrors.invoice_date"></span>
+                            </div>
+                        </template>
                     </div>
 
                     <div class="form-group">
-                        <label for="due_date" class="form-label">Tanggal Jatuh Tempo <span style="color:var(--danger);">*</span></label>
+                        <label for="due_date" class="form-label">Tanggal Jatuh Tempo <span style="color:#ef4444; font-weight:700;">*</span></label>
                         <input 
                             type="date" 
                             name="due_date" 
                             id="due_date" 
                             class="form-control @error('due_date') is-invalid @enderror"
+                            :class="{ 'is-invalid': clientErrors.due_date }"
                             value="{{ old('due_date', $invoice->due_date ? $invoice->due_date->toDateString() : date('Y-m-d', strtotime('+30 days'))) }}"
-                            required
                         >
                         @error('due_date')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <template x-if="clientErrors.due_date">
+                            <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span x-text="clientErrors.due_date"></span>
+                            </div>
+                        </template>
                     </div>
                 </div>
 
@@ -200,3 +218,46 @@
     </form>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function invEditForm() {
+    return {
+        clientErrors: {},
+        clearError(key) {
+            if (this.clientErrors[key]) {
+                const copy = { ...this.clientErrors };
+                delete copy[key];
+                this.clientErrors = copy;
+            }
+        },
+        validateForm(e) {
+            const errors = {};
+            const form = this.$refs.invForm;
+            const taxVal = form?.querySelector("[name='tax_rate']")?.value?.trim() || '';
+            const invDate = form?.querySelector("[name='invoice_date']")?.value?.trim() || '';
+            const dDate = form?.querySelector("[name='due_date']")?.value?.trim() || '';
+
+            if (taxVal === '' || isNaN(Number(taxVal)) || Number(taxVal) < 0 || Number(taxVal) > 100) {
+                errors.tax_rate = 'Tarif PPN harus antara 0% sampai 100%.';
+            }
+            if (!invDate) {
+                errors.invoice_date = 'Tanggal invoice wajib diisi.';
+            }
+            if (!dDate) {
+                errors.due_date = 'Tanggal jatuh tempo wajib diisi.';
+            } else if (invDate && dDate < invDate) {
+                errors.due_date = 'Tanggal jatuh tempo harus sama atau setelah tanggal invoice.';
+            }
+
+            this.clientErrors = errors;
+            if (Object.keys(errors).length > 0) {
+                e.preventDefault();
+                return false;
+            }
+            return true;
+        }
+    };
+}
+</script>
+@endpush

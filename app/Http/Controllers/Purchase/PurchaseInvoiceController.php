@@ -125,6 +125,13 @@ class PurchaseInvoiceController extends Controller
             'due_date'                => 'required|date|after_or_equal:invoice_date',
             'tax_rate'                => 'required|numeric|min:0|max:100',
             'notes'                   => 'nullable|string',
+        ], [
+            'purchase_order_id.required' => 'Purchase Order wajib dipilih.',
+            'goods_receipt_id.required'  => 'Laporan Penerimaan Barang (LPB) wajib dipilih.',
+            'invoice_date.required'      => 'Tanggal invoice wajib diisi.',
+            'due_date.required'          => 'Tanggal jatuh tempo wajib diisi.',
+            'due_date.after_or_equal'    => 'Tanggal jatuh tempo harus sama atau setelah tanggal invoice.',
+            'tax_rate.required'          => 'Tarif PPN wajib diisi.',
         ]);
 
         try {
@@ -192,6 +199,13 @@ class PurchaseInvoiceController extends Controller
             'due_date'                => 'required|date|after_or_equal:invoice_date',
             'tax_rate'                => 'required|numeric|min:0|max:100',
             'notes'                   => 'nullable|string',
+        ], [
+            'purchase_order_id.required' => 'Purchase Order wajib dipilih.',
+            'goods_receipt_id.required'  => 'Laporan Penerimaan Barang (LPB) wajib dipilih.',
+            'invoice_date.required'      => 'Tanggal invoice wajib diisi.',
+            'due_date.required'          => 'Tanggal jatuh tempo wajib diisi.',
+            'due_date.after_or_equal'    => 'Tanggal jatuh tempo harus sama atau setelah tanggal invoice.',
+            'tax_rate.required'          => 'Tarif PPN wajib diisi.',
         ]);
 
         try {

@@ -10,7 +10,7 @@
         :back-url="route('purchase.invoices.index')"
     />
 
-    <form method="POST" action="{{ route('purchase.invoices.store') }}" @submit="validateForm($event)">
+    <form method="POST" action="{{ route('purchase.invoices.store') }}" x-ref="invForm" novalidate @submit="validateForm($event)" @change="if($event.target.name) clearError($event.target.name)" @input="if($event.target.name) clearError($event.target.name)">
         @csrf
 
         <div class="grid grid-3" style="margin-bottom:20px;">
@@ -20,25 +20,37 @@
                 <div class="card-body">
                     <div class="form-row form-row-2">
                         <div class="form-group">
-                            <label class="form-label">Purchase Order <span style="color:var(--danger);">*</span></label>
+                            <label class="form-label">Purchase Order <span style="color:#ef4444; font-weight:700;">*</span></label>
                             <x-searchable-select 
                                 name="purchase_order_id" 
                                 :options="$orders->map(fn($po) => ['id' => $po->id, 'name' => $po->po_number . ' - ' . $po->supplier->name . ' (Status: ' . $po->status_label . ')'])" 
                                 placeholder="-- Pilih Purchase Order --" 
                                 search-placeholder="Cari nomor PO atau nama supplier..." 
-                                on-select="poId => { selectedPoId = poId; onPoChange(); }" 
-                                required 
+                                on-select="poId => { selectedPoId = poId; clearError('purchase_order_id'); onPoChange(); }" 
                             />
+                            @error('purchase_order_id')<div class="invalid-feedback" style="display:block;">{{ $message }}</div>@enderror
+                            <template x-if="clientErrors.purchase_order_id">
+                                <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                    <i class="fa-solid fa-circle-exclamation"></i>
+                                    <span x-text="clientErrors.purchase_order_id"></span>
+                                </div>
+                            </template>
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Laporan Penerimaan Barang (LPB) <span style="color:var(--danger);">*</span></label>
-                            <select name="goods_receipt_id" class="form-control" x-model="selectedGrnId" @change="onGrnChange()" required :disabled="!selectedPoId">
+                            <label class="form-label">Laporan Penerimaan Barang (LPB) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                            <select name="goods_receipt_id" class="form-control" :class="{ 'is-invalid': clientErrors.goods_receipt_id }" x-model="selectedGrnId" @change="clearError('goods_receipt_id'); onGrnChange()" :disabled="!selectedPoId">
                                 <option value="">-- Pilih LPB --</option>
                                 <template x-for="grn in availableGrns" :key="grn.id">
                                     <option :value="grn.id" x-text="grn.display_label"></option>
                                 </template>
                             </select>
+                            <template x-if="clientErrors.goods_receipt_id">
+                                <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                    <i class="fa-solid fa-circle-exclamation"></i>
+                                    <span x-text="clientErrors.goods_receipt_id"></span>
+                                </div>
+                            </template>
                             <template x-if="selectedPoId && availableGrns.length === 0">
                                 <div style="color:var(--warning); font-size:12px; margin-top:4px; font-weight:600;">
                                     <i class="fa-solid fa-triangle-exclamation"></i> Semua LPB pada PO ini sudah pernah di-invoice.
@@ -49,13 +61,25 @@
 
                     <div class="form-row form-row-2">
                         <div class="form-group">
-                            <label class="form-label">Tanggal Invoice <span style="color:var(--danger);">*</span></label>
-                            <input type="date" name="invoice_date" x-model="invoiceDate" @change="calculateDueDate()" class="form-control" required>
+                            <label class="form-label">Tanggal Invoice <span style="color:#ef4444; font-weight:700;">*</span></label>
+                            <input type="date" name="invoice_date" x-model="invoiceDate" @change="calculateDueDate(); clearError('invoice_date')" class="form-control" :class="{ 'is-invalid': clientErrors.invoice_date }">
+                            <template x-if="clientErrors.invoice_date">
+                                <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                    <i class="fa-solid fa-circle-exclamation"></i>
+                                    <span x-text="clientErrors.invoice_date"></span>
+                                </div>
+                            </template>
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Tanggal Jatuh Tempo <span style="color:var(--danger);">*</span></label>
-                            <input type="date" name="due_date" x-model="dueDate" class="form-control" required>
+                            <label class="form-label">Tanggal Jatuh Tempo <span style="color:#ef4444; font-weight:700;">*</span></label>
+                            <input type="date" name="due_date" x-model="dueDate" @change="clearError('due_date')" class="form-control" :class="{ 'is-invalid': clientErrors.due_date }">
+                            <template x-if="clientErrors.due_date">
+                                <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                    <i class="fa-solid fa-circle-exclamation"></i>
+                                    <span x-text="clientErrors.due_date"></span>
+                                </div>
+                            </template>
                         </div>
                     </div>
 
@@ -66,8 +90,14 @@
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Tarif PPN (%) <span style="color:var(--danger);">*</span></label>
-                            <input type="number" name="tax_rate" x-model.number="taxRate" class="form-control" step="0.01" min="0" max="100" required>
+                            <label class="form-label">Tarif PPN (%) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                            <input type="number" name="tax_rate" x-model.number="taxRate" @input="clearError('tax_rate')" class="form-control" :class="{ 'is-invalid': clientErrors.tax_rate }" step="0.01" min="0" max="100">
+                            <template x-if="clientErrors.tax_rate">
+                                <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                    <i class="fa-solid fa-circle-exclamation"></i>
+                                    <span x-text="clientErrors.tax_rate"></span>
+                                </div>
+                            </template>
                         </div>
                     </div>
 
@@ -219,6 +249,15 @@ function invForm() {
         dueDate: "{{ old('due_date', date('Y-m-d', strtotime('+30 days'))) }}",
         paymentTerm: 30,
         paymentTermLabel: 'NET 30',
+        clientErrors: {},
+
+        clearError(key) {
+            if (this.clientErrors[key]) {
+                const copy = { ...this.clientErrors };
+                delete copy[key];
+                this.clientErrors = copy;
+            }
+        },
 
         calculateDueDate() {
             if (!this.invoiceDate) return;
@@ -430,13 +469,33 @@ function invForm() {
         },
 
         validateForm(e) {
-            if (!this.selectedGrn) {
-                alert('Pilih Surat Penerimaan Barang (LPB) terlebih dahulu.');
-                e.preventDefault();
-                return false;
+            const errors = {};
+            const form = this.$refs.invForm;
+            const invDate = form?.querySelector("[name='invoice_date']")?.value?.trim() || this.invoiceDate;
+            const dDate = form?.querySelector("[name='due_date']")?.value?.trim() || this.dueDate;
+
+            if (!this.selectedPoId) {
+                errors.purchase_order_id = 'Purchase Order wajib dipilih.';
             }
-            if (this.totalQty <= 0) {
-                alert('Tidak ada item yang dapat difakturkan dari LPB ini.');
+            if (!this.selectedGrn) {
+                errors.goods_receipt_id = 'Laporan Penerimaan Barang (LPB) wajib dipilih.';
+            } else if (this.totalQty <= 0) {
+                errors.goods_receipt_id = 'Tidak ada item yang dapat difakturkan dari LPB ini.';
+            }
+            if (!invDate) {
+                errors.invoice_date = 'Tanggal invoice wajib diisi.';
+            }
+            if (!dDate) {
+                errors.due_date = 'Tanggal jatuh tempo wajib diisi.';
+            } else if (invDate && dDate < invDate) {
+                errors.due_date = 'Tanggal jatuh tempo harus sama atau setelah tanggal invoice.';
+            }
+            if (this.taxRate === '' || this.taxRate === null || isNaN(Number(this.taxRate)) || Number(this.taxRate) < 0 || Number(this.taxRate) > 100) {
+                errors.tax_rate = 'Tarif PPN harus antara 0% sampai 100%.';
+            }
+
+            this.clientErrors = errors;
+            if (Object.keys(errors).length > 0) {
                 e.preventDefault();
                 return false;
             }
