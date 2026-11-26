@@ -65,7 +65,7 @@ class ProductController extends Controller
         $request->validate([
             'sku'            => 'required|string|max:50|unique:products,sku',
             'name'           => 'required|string|max:255',
-            'category_id'    => 'nullable|exists:product_categories,id',
+            'category_id'    => 'required|exists:product_categories,id',
             'unit'           => 'required|string|max:20',
             'purchase_price' => 'nullable|numeric|min:0',
             'sell_price'     => 'nullable|numeric|min:0',
@@ -81,6 +81,7 @@ class ProductController extends Controller
             'sku.required'            => 'Kode SKU produk wajib diisi.',
             'sku.unique'              => $customSkuMessage,
             'name.required'           => 'Nama produk wajib diisi.',
+            'category_id.required'    => 'Kategori produk wajib dipilih.',
             'category_id.exists'      => 'Kategori produk yang dipilih tidak valid.',
             'unit.required'           => 'Satuan (unit) produk wajib diisi (contoh: pcs, box, kg).',
             'purchase_price.numeric'  => 'Harga beli harus berupa angka.',
@@ -216,7 +217,7 @@ class ProductController extends Controller
         $request->validate([
             'sku'            => 'required|string|max:50|unique:products,sku,' . $product->id,
             'name'           => 'required|string|max:255',
-            'category_id'    => 'nullable|exists:product_categories,id',
+            'category_id'    => 'required|exists:product_categories,id',
             'unit'           => 'required|string|max:20',
             'purchase_price' => 'nullable|numeric|min:0',
             'sell_price'     => 'nullable|numeric|min:0',
@@ -232,6 +233,7 @@ class ProductController extends Controller
             'sku.required'            => 'Kode SKU produk wajib diisi.',
             'sku.unique'              => $customSkuMessage,
             'name.required'           => 'Nama produk wajib diisi.',
+            'category_id.required'    => 'Kategori produk wajib dipilih.',
             'category_id.exists'      => 'Kategori produk yang dipilih tidak valid.',
             'unit.required'           => 'Satuan (unit) produk wajib diisi (contoh: pcs, box, kg).',
             'purchase_price.numeric'  => 'Harga beli harus berupa angka.',
