@@ -1,12 +1,12 @@
 @extends('layouts.app')
-@section('title', 'Edit Jurnal - ' . $journal->entry_number)
-@section('page-title', 'Edit Jurnal Umum')
+@section('title', 'Edit Memorial Jurnal - ' . $journal->entry_number)
+@section('page-title', 'Edit Memorial Jurnal')
 
 @section('content')
 <div class="animate-in" x-data="journalEditForm()">
     <x-page-header 
-        :title="'Edit Jurnal: ' . $journal->entry_number" 
-        subtitle="Edit rincian akun dan nominal jurnal umum draft"
+        :title="'Edit Memorial Jurnal: ' . $journal->entry_number" 
+        subtitle="Edit rincian akun dan nominal memorial jurnal draft"
         :back-url="route('accounting.journals.index')"
     />
 

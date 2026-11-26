@@ -65,10 +65,10 @@
                 </a>
             </td>
             <td style="font-weight:500;">
-                <span style="color:var(--danger);"><i class="fa-solid fa-warehouse"></i> {{ $trf->fromWarehouse->name ?? '-' }}</span>
+                <span style="color:var(--danger);">{{ $trf->fromWarehouse->name ?? '-' }}</span>
             </td>
             <td style="font-weight:500;">
-                <span style="color:var(--success);"><i class="fa-solid fa-warehouse"></i> {{ $trf->toWarehouse->name ?? '-' }}</span>
+                <span style="color:var(--success);">{{ $trf->toWarehouse->name ?? '-' }}</span>
             </td>
             <td>{{ $trf->transfer_date ? $trf->transfer_date->format('d/m/Y') : '-' }}</td>
             <td style="text-align:center;">

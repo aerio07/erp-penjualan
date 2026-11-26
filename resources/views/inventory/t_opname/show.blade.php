@@ -4,26 +4,36 @@
 
 @section('content')
 <div class="animate-in">
-    <x-detail-header 
+    @if($opname->status === 'draft')
+    <form id="form-complete-opname" method="POST" action="{{ route('inventory.opname.complete', $opname) }}" style="display:none;">
+        @csrf @method('PATCH')
+    </form>
+    @endif
+
+    <x-page-header 
         :title="$opname->opname_number"
         :back-url="route('inventory.opname.index')"
-        :badge-text="ucfirst($opname->status)"
-        :badge-class="'badge-' . ($opname->status === 'completed' ? 'done' : 'pending')"
     >
         <x-slot:subtitle>
             Gudang: <strong>{{ $opname->warehouse->name ?? '-' }}</strong> &bull; Tgl Opname: {{ $opname->opname_date->format('d/m/Y') }}
         </x-slot:subtitle>
+        @if($opname->status === 'draft')
         <x-slot:actions>
-            @if($opname->status === 'draft')
-            <form method="POST" action="{{ route('inventory.opname.complete', $opname) }}" style="display:inline;">
-                @csrf @method('PATCH')
-                <button type="submit" class="btn btn-success" onclick="return confirm('Selesaikan opname dan sesuaikan stok otomatis di sistem?')">
-                    <i class="fa-solid fa-check"></i> Selesaikan Opname & Penyesuaian Stok
-                </button>
-            </form>
-            @endif
+            <button type="button" class="btn btn-success"
+                data-confirm-swal="form-complete-opname"
+                data-swal-title="Selesaikan Stock Opname"
+                data-swal-html="Selesaikan opname <strong>{{ $opname->opname_number }}</strong> dan sesuaikan stok otomatis di sistem?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal penyesuaian stok akan otomatis diterbitkan.</span>"
+                data-swal-icon="question"
+                data-swal-icon-color="#16a34a"
+                data-swal-btn-text="Ya, Selesaikan Opname"
+                data-swal-btn-icon="fa-solid fa-check"
+                data-swal-btn-class="btn btn-success"
+            >
+                <i class="fa-solid fa-check"></i> Selesaikan Opname & Penyesuaian Stok
+            </button>
         </x-slot:actions>
-    </x-detail-header>
+        @endif
+    </x-page-header>
 
     <div class="grid grid-3" style="margin-bottom:20px;">
         <div class="card" style="grid-column:span 2;">
@@ -37,7 +47,7 @@
                 <div class="form-row form-row-2">
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Gudang</div>
-                        <div style="font-weight:600;"><i class="fa-solid fa-warehouse"></i> {{ $opname->warehouse->name ?? '-' }}</div>
+                        <div style="font-weight:600;">{{ $opname->warehouse->name ?? '-' }}</div>
                     </div>
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Petugas Hitung</div>

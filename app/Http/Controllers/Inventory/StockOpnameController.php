@@ -71,6 +71,13 @@ class StockOpnameController extends Controller
             'items.*.physical_qty'      => 'required|integer|min:0',
             'items.*.adjustment_reason' => 'nullable|in:lost,damaged_unrecorded,counting_error,found_extra,other',
             'items.*.adjustment_note'   => 'nullable|string',
+        ], [
+            'warehouse_id.required'        => 'Gudang wajib dipilih.',
+            'opname_date.required'         => 'Tanggal opname wajib diisi.',
+            'items.required'               => 'Minimal harus ada 1 produk untuk di-opname.',
+            'items.min'                    => 'Minimal harus ada 1 produk untuk di-opname.',
+            'items.*.physical_qty.required'=> 'Stok fisik wajib diisi.',
+            'items.*.physical_qty.min'     => 'Stok fisik minimal 0.',
         ]);
 
         $validator->after(function ($validator) use ($request) {

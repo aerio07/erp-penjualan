@@ -227,6 +227,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('interfaces', InterfaceController::class);
 
         Route::prefix('reports')->name('reports.')->group(function () {
+            Route::get('general-journal', [ReportController::class, 'generalJournal'])->name('general-journal');
+            Route::get('general-journal/pdf', [ReportController::class, 'generalJournalPdf'])->name('general-journal.pdf');
+            Route::get('general-journal/excel', [ReportController::class, 'generalJournalExcel'])->name('general-journal.excel');
             Route::get('ledger', [ReportController::class, 'ledger'])->name('ledger');
             Route::get('ledger/pdf', [ReportController::class, 'ledgerPdf'])->name('ledger.pdf');
             Route::get('trial-balance', [ReportController::class, 'trialBalance'])->name('trial-balance');
@@ -243,9 +246,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('payables/pdf', [ReportController::class, 'payablesPdf'])->name('payables.pdf');
             Route::get('payables/excel', [ReportController::class, 'payablesExcel'])->name('payables.excel');
             Route::get('receivables-upcoming', [ReportController::class, 'receivablesUpcoming'])->name('receivables-upcoming');
+            Route::get('receivables-upcoming/pdf', [ReportController::class, 'receivablesUpcomingPdf'])->name('receivables-upcoming.pdf');
+            Route::get('receivables-upcoming/excel', [ReportController::class, 'receivablesUpcomingExcel'])->name('receivables-upcoming.excel');
             Route::get('payables-upcoming', [ReportController::class, 'payablesUpcoming'])->name('payables-upcoming');
             Route::get('payables-by-vendor', [ReportController::class, 'payablesByVendor'])->name('payables-by-vendor');
             Route::get('receivables-by-customer', [ReportController::class, 'receivablesByCustomer'])->name('receivables-by-customer');
+            Route::get('receivables-by-customer/pdf', [ReportController::class, 'receivablesByCustomerPdf'])->name('receivables-by-customer.pdf');
+            Route::get('receivables-by-customer/excel', [ReportController::class, 'receivablesByCustomerExcel'])->name('receivables-by-customer.excel');
             Route::get('ledger-payable/{supplier}', [ReportController::class, 'ledgerPayable'])->name('ledger-payable');
             Route::get('ledger-receivable/{customer}', [ReportController::class, 'ledgerReceivable'])->name('ledger-receivable');
             Route::get('profit-loss', [ReportController::class, 'profitLoss'])->name('profit-loss');

@@ -22,7 +22,8 @@ class JournalEntryController extends Controller
 
     public function index(Request $request): View
     {
-        $query = JournalEntry::with(['creator', 'poster', 'lines.chartOfAccount']);
+        $query = JournalEntry::with(['creator', 'poster', 'lines.chartOfAccount'])
+            ->whereNull('reference_type');
 
         $query = $this->applySearch($query, $request, ['entry_number', 'description']);
         $query = $this->applyFilter($query, $request, 'status');
@@ -66,7 +67,7 @@ class JournalEntryController extends Controller
             'description.required' => 'Keterangan transaksi wajib diisi.',
             'lines.*.chart_of_account_id.required' => 'Pilih akun COA untuk setiap baris transaksi.',
             'lines.*.chart_of_account_id.exists' => 'Akun COA yang dipilih tidak valid.',
-            'lines.min' => 'Jurnal umum minimal harus memiliki 2 baris akun.',
+            'lines.min' => 'Memorial jurnal minimal harus memiliki 2 baris akun.',
         ]);
 
         if (abs($totalDebit - $totalCredit) > 0.01 || $totalDebit <= 0) {
@@ -114,6 +115,7 @@ class JournalEntryController extends Controller
 
     public function edit(JournalEntry $journal): View
     {
+        abort_if($journal->reference_type !== null, 403, 'Jurnal otomatis dari modul lain tidak dapat diedit melalui Memorial Jurnal.');
         abort_if($journal->status === 'posted', 403, 'Journal yang sudah diposting tidak dapat diedit.');
         $journal->load('lines.chartOfAccount');
         $accounts = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
@@ -122,6 +124,7 @@ class JournalEntryController extends Controller
 
     public function update(Request $request, JournalEntry $journal): RedirectResponse
     {
+        abort_if($journal->reference_type !== null, 403, 'Jurnal otomatis dari modul lain tidak dapat diubah melalui Memorial Jurnal.');
         abort_if($journal->status === 'posted', 403, 'Journal yang sudah diposting tidak dapat diubah.');
 
         $lines = $request->lines ?? [];
@@ -147,7 +150,7 @@ class JournalEntryController extends Controller
             'description.required' => 'Keterangan transaksi wajib diisi.',
             'lines.*.chart_of_account_id.required' => 'Pilih akun COA untuk setiap baris transaksi.',
             'lines.*.chart_of_account_id.exists' => 'Akun COA yang dipilih tidak valid.',
-            'lines.min' => 'Jurnal umum minimal harus memiliki 2 baris akun.',
+            'lines.min' => 'Memorial jurnal minimal harus memiliki 2 baris akun.',
         ]);
 
         if (abs($totalDebit - $totalCredit) > 0.01 || $totalDebit <= 0) {
@@ -185,6 +188,7 @@ class JournalEntryController extends Controller
 
     public function destroy(JournalEntry $journal): RedirectResponse
     {
+        abort_if($journal->reference_type !== null, 403, 'Jurnal otomatis dari modul lain tidak dapat dihapus melalui Memorial Jurnal.');
         abort_if($journal->status === 'posted', 403, 'Journal yang sudah diposting tidak dapat dihapus.');
         $journal->lines()->delete();
         $journal->delete();

@@ -4,37 +4,53 @@
 
 @section('content')
 <div class="animate-in">
-    <x-detail-header 
+    @if($transfer->status === 'draft')
+    <form id="form-ship-transfer" method="POST" action="{{ route('inventory.transfers.ship', $transfer) }}" style="display:none;">
+        @csrf @method('PATCH')
+    </form>
+    @elseif($transfer->status === 'in_transit')
+    <form id="form-receive-transfer" method="POST" action="{{ route('inventory.transfers.receive', $transfer) }}" style="display:none;">
+        @csrf @method('PATCH')
+    </form>
+    @endif
+
+    <x-page-header 
         :title="$transfer->transfer_number"
         subtitle="Pemindahan persediaan barang antar gudang"
         :back-url="route('inventory.transfers.index')"
-        :badge-text="strtoupper(str_replace('_', ' ', $transfer->status))"
-        :badge-class="'badge-' . ($transfer->status === 'completed' ? 'done' : ($transfer->status === 'in_transit' ? 'confirmed' : ($transfer->status === 'cancelled' ? 'cancelled' : 'draft')))"
     >
+        @if($transfer->status === 'draft')
         <x-slot:actions>
-            @if($transfer->status === 'draft')
-                <form method="POST" action="{{ route('inventory.transfers.ship', $transfer) }}" style="display:inline;">
-                    @csrf @method('PATCH')
-                    <button type="submit" class="btn btn-primary" onclick="return confirm('Posting / Kirim transfer barang ini? Stok gudang asal akan langsung dikurangi.')">
-                        <i class="fa-solid fa-paper-plane"></i> Posting / Kirim Transfer (Ship)
-                    </button>
-                </form>
-                <form method="POST" action="{{ route('inventory.transfers.cancel', $transfer) }}" style="display:inline;">
-                    @csrf @method('PATCH')
-                    <button type="submit" class="btn btn-danger" onclick="return confirm('Apakah Anda yakin ingin membatalkan draft transfer ini?')">
-                        <i class="fa-solid fa-ban"></i> Batalkan
-                    </button>
-                </form>
-            @elseif($transfer->status === 'in_transit')
-                <form method="POST" action="{{ route('inventory.transfers.receive', $transfer) }}" style="display:inline;">
-                    @csrf @method('PATCH')
-                    <button type="submit" class="btn btn-success" onclick="return confirm('Konfirmasi penerimaan barang di gudang tujuan? Stok gudang tujuan akan bertambah.')">
-                        <i class="fa-solid fa-boxes-packing"></i> Konfirmasi Diterima (Receive)
-                    </button>
-                </form>
-            @endif
+            <button type="button" class="btn btn-primary"
+                data-confirm-swal="form-ship-transfer"
+                data-swal-title="Posting / Kirim Transfer"
+                data-swal-html="Posting / kirim transfer barang <strong>{{ $transfer->transfer_number }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Stok gudang asal akan langsung dikurangi.</span>"
+                data-swal-icon="question"
+                data-swal-icon-color="#2563eb"
+                data-swal-btn-text="Ya, Kirim Transfer"
+                data-swal-btn-icon="fa-solid fa-paper-plane"
+                data-swal-btn-class="btn btn-primary"
+            >
+                <i class="fa-solid fa-paper-plane"></i> Posting / Kirim Transfer (Ship)
+            </button>
         </x-slot:actions>
-    </x-detail-header>
+        @elseif($transfer->status === 'in_transit')
+        <x-slot:actions>
+            <button type="button" class="btn btn-success"
+                data-confirm-swal="form-receive-transfer"
+                data-swal-title="Konfirmasi Penerimaan"
+                data-swal-html="Konfirmasi penerimaan barang untuk transfer <strong>{{ $transfer->transfer_number }}</strong> di gudang tujuan?<br><span style='font-size:12.5px; color:#64748b;'>Stok gudang tujuan akan otomatis bertambah.</span>"
+                data-swal-icon="question"
+                data-swal-icon-color="#16a34a"
+                data-swal-btn-text="Ya, Konfirmasi Diterima"
+                data-swal-btn-icon="fa-solid fa-boxes-packing"
+                data-swal-btn-class="btn btn-success"
+            >
+                <i class="fa-solid fa-boxes-packing"></i> Konfirmasi Diterima (Receive)
+            </button>
+        </x-slot:actions>
+        @endif
+    </x-page-header>
 
     <div class="grid grid-3" style="margin-bottom:20px;">
         <div class="card" style="grid-column:span 2;">
@@ -55,13 +71,13 @@
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Gudang Asal (Pengirim)</div>
                         <div style="font-size:16px; font-weight:700; color:var(--danger);">
-                            <i class="fa-solid fa-warehouse"></i> {{ $transfer->fromWarehouse->name ?? '-' }}
+                            {{ $transfer->fromWarehouse->name ?? '-' }}
                         </div>
                     </div>
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Gudang Tujuan (Penerima)</div>
                         <div style="font-size:16px; font-weight:700; color:var(--success);">
-                            <i class="fa-solid fa-warehouse"></i> {{ $transfer->toWarehouse->name ?? '-' }}
+                            {{ $transfer->toWarehouse->name ?? '-' }}
                         </div>
                     </div>
                     <div>

@@ -50,11 +50,7 @@
                     {{ $op->opname_number }}
                 </a>
             </td>
-            <td>
-                <span class="badge badge-confirmed">
-                    <i class="fa-solid fa-warehouse"></i> {{ $op->warehouse->name ?? '-' }}
-                </span>
-            </td>
+            <td>{{ $op->warehouse->name ?? '-' }}</td>
             <td>{{ $op->opname_date ? $op->opname_date->format('d/m/Y') : '-' }}</td>
             <td>{{ $op->user->name ?? '-' }}</td>
             <td style="text-align:center;">

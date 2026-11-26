@@ -74,6 +74,13 @@ class WarehouseTransferController extends Controller
             'items.*.product_id'    => 'required|exists:products,id',
             'items.*.qty'           => 'required_without:items.*.qty_requested|nullable|integer|min:1',
             'items.*.qty_requested' => 'nullable|integer|min:1',
+        ], [
+            'from_warehouse_id.required'  => 'Gudang asal wajib dipilih.',
+            'from_warehouse_id.different' => 'Gudang asal dan gudang tujuan tidak boleh sama.',
+            'to_warehouse_id.required'    => 'Gudang tujuan wajib dipilih.',
+            'transfer_date.required'      => 'Tanggal dokumen wajib diisi.',
+            'items.required'              => 'Tambahkan minimal 1 barang untuk ditransfer.',
+            'items.min'                   => 'Tambahkan minimal 1 barang untuk ditransfer.',
         ]);
 
         // Standardize qty input
@@ -159,6 +166,13 @@ class WarehouseTransferController extends Controller
             'items.*.product_id'    => 'required|exists:products,id',
             'items.*.qty'           => 'required_without:items.*.qty_requested|nullable|integer|min:1',
             'items.*.qty_requested' => 'nullable|integer|min:1',
+        ], [
+            'from_warehouse_id.required'  => 'Gudang asal wajib dipilih.',
+            'from_warehouse_id.different' => 'Gudang asal dan gudang tujuan tidak boleh sama.',
+            'to_warehouse_id.required'    => 'Gudang tujuan wajib dipilih.',
+            'transfer_date.required'      => 'Tanggal dokumen wajib diisi.',
+            'items.required'              => 'Tambahkan minimal 1 barang untuk ditransfer.',
+            'items.min'                   => 'Tambahkan minimal 1 barang untuk ditransfer.',
         ]);
 
         $itemsData = collect($request->items)->map(function ($i) {

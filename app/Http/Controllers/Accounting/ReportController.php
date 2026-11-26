@@ -137,6 +137,256 @@ class ReportController extends Controller
     }
 
     /**
+     * Laporan General Journal (General Journal, General Ledger, Trial Balance)
+     */
+    public function generalJournal(Request $request): View
+    {
+        return view('accounting.reports.general-journal', $this->generalJournalData($request));
+    }
+
+    public function generalJournalPdf(Request $request)
+    {
+        $reportType = (string) $request->input('report_type', '');
+        if (
+            !$request->filled('date_from') ||
+            !$request->filled('date_to') ||
+            !in_array($reportType, ['general_journal', 'general_ledger', 'trial_balance'], true)
+        ) {
+            return redirect()->route('accounting.reports.general-journal')
+                ->with('error', 'Silakan lengkapi Type dan Period terlebih dahulu.');
+        }
+
+        $data = $this->generalJournalData($request, true);
+        $typeSlug = str_replace('_', '-', $data['reportType']);
+        $filename = "Laporan-{$typeSlug}-{$data['dateFrom']}-sd-{$data['dateTo']}";
+
+        return $this->streamPdf('pdf.accounting-general-journal', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function generalJournalExcel(Request $request)
+    {
+        $reportType = (string) $request->input('report_type', '');
+        if (
+            !$request->filled('date_from') ||
+            !$request->filled('date_to') ||
+            !in_array($reportType, ['general_journal', 'general_ledger', 'trial_balance'], true)
+        ) {
+            return redirect()->route('accounting.reports.general-journal')
+                ->with('error', 'Silakan lengkapi Type dan Period terlebih dahulu.');
+        }
+
+        $data = $this->generalJournalData($request, true);
+        $typeSlug = str_replace('_', '-', $data['reportType']);
+        $filename = "Laporan-{$typeSlug}-{$data['dateFrom']}-sd-{$data['dateTo']}.xls";
+
+        $html = view('accounting.l_reports.general-journal-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function generalJournalData(Request $request, bool $forceLoad = false): array
+    {
+        $accounts   = ChartOfAccount::where('is_active', true)->orderBy('code')->get();
+        $reportType = (string) $request->input('report_type', '');
+        $dateFrom   = (string) $request->input('date_from', '');
+        $dateTo     = (string) $request->input('date_to', '');
+        $accountId  = (string) $request->input('chart_of_account_id', '');
+
+        $validType = in_array($reportType, ['general_journal', 'general_ledger', 'trial_balance'], true);
+        $hasViewed = ($forceLoad || $request->boolean('view')) && $validType && $dateFrom !== '' && $dateTo !== '';
+        $selectedAccount = $accountId !== '' ? $accounts->firstWhere('id', (int) $accountId) : null;
+
+        $baseData = [
+            'hasViewed'        => $hasViewed,
+            'accounts'         => $accounts,
+            'reportType'       => $reportType,
+            'dateFrom'         => $dateFrom,
+            'dateTo'           => $dateTo,
+            'accountId'        => $accountId,
+            'entries'          => collect(),
+            'selectedAccount'  => $selectedAccount,
+            'openingBalance'   => 0.0,
+            'ledgerLines'      => collect(),
+            'ledgerGroups'     => collect(),
+            'trialAccounts'    => collect(),
+            'grandTotalDebit'  => 0.0,
+            'grandTotalCredit' => 0.0,
+            'isBalanced'       => true,
+        ];
+
+        if (!$hasViewed) {
+            return $baseData;
+        }
+
+        if ($reportType === 'general_journal') {
+            $entriesQuery = JournalEntry::with(['lines.chartOfAccount', 'creator'])
+                ->where('status', 'posted')
+                ->whereDate('entry_date', '>=', $dateFrom)
+                ->whereDate('entry_date', '<=', $dateTo);
+
+            if ($selectedAccount) {
+                $entriesQuery->whereHas('lines', fn ($q) => $q->where('chart_of_account_id', $selectedAccount->id));
+            }
+
+            $entries = $entriesQuery
+                ->orderBy('entry_date', 'asc')
+                ->orderBy('id', 'asc')
+                ->get()
+                ->map(function ($entry) {
+                    $entry->source_label = $this->resolveJournalSourceLabel($entry->reference_type);
+                    return $entry;
+                });
+
+            $grandTotalDebit  = (float) $entries->sum(fn ($e) => $e->lines->sum('debit'));
+            $grandTotalCredit = (float) $entries->sum(fn ($e) => $e->lines->sum('credit'));
+
+            return array_merge($baseData, [
+                'entries'          => $entries,
+                'grandTotalDebit'  => $grandTotalDebit,
+                'grandTotalCredit' => $grandTotalCredit,
+                'isBalanced'       => abs($grandTotalDebit - $grandTotalCredit) < 0.01,
+            ]);
+        }
+
+        if ($reportType === 'general_ledger') {
+            $targetAccounts = $selectedAccount ? collect([$selectedAccount]) : $accounts;
+            $targetIds = $targetAccounts->pluck('id');
+
+            $openingMap = JournalLine::join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
+                ->whereIn('journal_lines.chart_of_account_id', $targetIds)
+                ->where('journal_entries.status', 'posted')
+                ->whereDate('journal_entries.entry_date', '<', $dateFrom)
+                ->selectRaw('journal_lines.chart_of_account_id, SUM(debit) as sum_debit, SUM(credit) as sum_credit')
+                ->groupBy('journal_lines.chart_of_account_id')
+                ->get()
+                ->keyBy('chart_of_account_id');
+
+            $periodLinesMap = JournalLine::with(['journalEntry', 'chartOfAccount'])
+                ->join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
+                ->whereIn('journal_lines.chart_of_account_id', $targetIds)
+                ->where('journal_entries.status', 'posted')
+                ->whereDate('journal_entries.entry_date', '>=', $dateFrom)
+                ->whereDate('journal_entries.entry_date', '<=', $dateTo)
+                ->orderBy('journal_entries.entry_date', 'asc')
+                ->orderBy('journal_entries.id', 'asc')
+                ->select('journal_lines.*')
+                ->get()
+                ->groupBy('chart_of_account_id');
+
+            $ledgerGroups = collect();
+            foreach ($targetAccounts as $acc) {
+                $isAssetOrExpense = in_array($acc->type, ['asset', 'expense']);
+                $openRow = $openingMap->get($acc->id);
+                $openDebit = $openRow ? (float) $openRow->sum_debit : 0.0;
+                $openCredit = $openRow ? (float) $openRow->sum_credit : 0.0;
+                $openBal = $isAssetOrExpense ? ($openDebit - $openCredit) : ($openCredit - $openDebit);
+
+                $rawLines = $periodLinesMap->get($acc->id, collect());
+
+                // Jika mode semua akun, lewati akun yang benar-benar tidak punya saldo awal maupun mutasi
+                if (!$selectedAccount && abs($openBal) < 0.01 && $rawLines->isEmpty()) {
+                    continue;
+                }
+
+                $running = $openBal;
+                $lines = $rawLines->map(function ($line) use (&$running, $isAssetOrExpense) {
+                    $change = $isAssetOrExpense ? ($line->debit - $line->credit) : ($line->credit - $line->debit);
+                    $running += $change;
+                    $line->running_balance = $running;
+                    return $line;
+                });
+
+                $ledgerGroups->push((object) [
+                    'account'        => $acc,
+                    'openingBalance' => $openBal,
+                    'lines'          => $lines,
+                    'totalDebit'     => (float) $lines->sum('debit'),
+                    'totalCredit'    => (float) $lines->sum('credit'),
+                    'endingBalance'  => $lines->isNotEmpty() ? (float) $lines->last()->running_balance : $openBal,
+                ]);
+            }
+
+            $firstGroup = $ledgerGroups->first();
+
+            return array_merge($baseData, [
+                'openingBalance'   => $selectedAccount && $firstGroup ? $firstGroup->openingBalance : (float) $ledgerGroups->sum('openingBalance'),
+                'ledgerLines'      => $selectedAccount && $firstGroup ? $firstGroup->lines : collect(),
+                'ledgerGroups'     => $ledgerGroups,
+                'grandTotalDebit'  => (float) $ledgerGroups->sum('totalDebit'),
+                'grandTotalCredit' => (float) $ledgerGroups->sum('totalCredit'),
+            ]);
+        }
+
+        // trial_balance
+        $totalsQuery = JournalLine::join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
+            ->where('journal_entries.status', 'posted')
+            ->whereDate('journal_entries.entry_date', '>=', $dateFrom)
+            ->whereDate('journal_entries.entry_date', '<=', $dateTo);
+
+        if ($selectedAccount) {
+            $totalsQuery->where('journal_lines.chart_of_account_id', $selectedAccount->id);
+        }
+
+        $totals = $totalsQuery
+            ->selectRaw('chart_of_account_id, SUM(debit) as total_debit, SUM(credit) as total_credit')
+            ->groupBy('chart_of_account_id')
+            ->get()
+            ->keyBy('chart_of_account_id');
+
+        $targetAccounts = $selectedAccount ? collect([$selectedAccount]) : $accounts;
+
+        $trialAccounts = $targetAccounts->map(function ($acc) use ($totals) {
+            $clone = clone $acc;
+            $t = $totals->get($clone->id);
+            $clone->total_debit  = $t ? (float) $t->total_debit : 0.0;
+            $clone->total_credit = $t ? (float) $t->total_credit : 0.0;
+            return $clone;
+        });
+
+        $grandTotalDebit  = (float) $trialAccounts->sum('total_debit');
+        $grandTotalCredit = (float) $trialAccounts->sum('total_credit');
+
+        return array_merge($baseData, [
+            'trialAccounts'    => $trialAccounts,
+            'grandTotalDebit'  => $grandTotalDebit,
+            'grandTotalCredit' => $grandTotalCredit,
+            'isBalanced'       => abs($grandTotalDebit - $grandTotalCredit) < 0.01,
+        ]);
+    }
+
+    private function resolveJournalSourceLabel(?string $referenceType): string
+    {
+        if (!$referenceType) {
+            return 'Memorial Jurnal';
+        }
+
+        return match ($referenceType) {
+            SalesInvoice::class      => 'Faktur Penjualan',
+            SalesPayment::class      => 'Pembayaran Piutang',
+            SalesReturn::class       => 'Retur Penjualan',
+            PurchaseInvoice::class   => 'Faktur Pembelian',
+            PurchasePayment::class   => 'Pembayaran Hutang',
+            PurchaseReturn::class    => 'Retur Pembelian',
+            CashBankReceipt::class   => 'Cash Bank Receipt',
+            CashBankExpense::class   => 'Cash Bank Expense',
+            DebitNote::class         => 'Debet Note',
+            CreditNote::class        => 'Kredit Note',
+            StockDisposition::class  => 'Disposisi Stok',
+            'OpeningBalance'         => 'Saldo Awal',
+            \App\Models\StockOpname::class     => 'Stock Opname',
+            \App\Models\StockOpnameItem::class => 'Stock Opname',
+            \App\Models\StockMovement::class   => 'Mutasi Stok',
+            \App\Models\FixedAsset::class      => 'Aset Tetap',
+            default                  => class_basename($referenceType),
+        };
+    }
+
+    /**
      * Ambil daftar COA aktif dari Interface Akuntansi berdasarkan nama variabel.
      */
     private function getInterfaceAccounts(string $variableName): Collection
@@ -539,26 +789,28 @@ class ReportController extends Controller
 
     public function receivablesPdf(Request $request)
     {
-        if (!$request->filled('customer_id') || !$request->filled('aging_bucket')) {
+        $reportType = strtoupper((string) $request->input('report_type', ''));
+        if (!in_array($reportType, ['SUMMARY', 'DETAIL'], true)) {
             return redirect()->route('accounting.reports.receivables')
-                ->with('error', 'Silakan pilih Customer dan Kategori Umur terlebih dahulu.');
+                ->with('error', 'Silakan pilih Type (SUMMARY / DETAIL) terlebih dahulu.');
         }
 
         $data = $this->receivablesData($request, true);
-        $filename = 'Laporan-Umur-Piutang-' . date('Y-m-d');
+        $filename = 'Laporan-Umur-Piutang-' . $data['reportType'] . '-' . date('Y-m-d');
 
         return $this->streamPdf('pdf.accounting-receivables', $data, $filename, 'a4', 'landscape');
     }
 
     public function receivablesExcel(Request $request)
     {
-        if (!$request->filled('customer_id') || !$request->filled('aging_bucket')) {
+        $reportType = strtoupper((string) $request->input('report_type', ''));
+        if (!in_array($reportType, ['SUMMARY', 'DETAIL'], true)) {
             return redirect()->route('accounting.reports.receivables')
-                ->with('error', 'Silakan pilih Customer dan Kategori Umur terlebih dahulu.');
+                ->with('error', 'Silakan pilih Type (SUMMARY / DETAIL) terlebih dahulu.');
         }
 
         $data = $this->receivablesData($request, true);
-        $filename = 'Laporan-Umur-Piutang-' . date('Y-m-d') . '.xls';
+        $filename = 'Laporan-Umur-Piutang-' . $data['reportType'] . '-' . date('Y-m-d') . '.xls';
 
         $html = view('accounting.l_reports.receivables-excel', $data)->render();
 
@@ -572,10 +824,20 @@ class ReportController extends Controller
 
     private function receivablesData(Request $request, bool $forceLoad = false): array
     {
+        $reportType  = strtoupper((string) $request->input('report_type', ''));
         $customerId  = (string) $request->input('customer_id', '');
-        $agingBucket = (string) $request->input('aging_bucket', '');
+        $agingBucket = (string) $request->input('aging_bucket', 'ALL');
+        if ($agingBucket === '') {
+            $agingBucket = 'ALL';
+        }
+
+        $validTypes   = ['SUMMARY', 'DETAIL'];
         $validBuckets = ['ALL', 'current', '1_30', '31_60', '61_90', 'over_90'];
-        $hasViewed = $forceLoad || ($request->boolean('view') && $customerId !== '' && in_array($agingBucket, $validBuckets, true));
+        if (!in_array($agingBucket, $validBuckets, true)) {
+            $agingBucket = 'ALL';
+        }
+
+        $hasViewed = ($forceLoad || $request->boolean('view')) && in_array($reportType, $validTypes, true);
 
         $customers = Customer::orderBy('name')->get(['id', 'code', 'name']);
         $selectedCustomerName = 'Semua Customer';
@@ -599,12 +861,15 @@ class ReportController extends Controller
         if (!$hasViewed) {
             return [
                 'hasViewed'            => false,
+                'reportType'           => $reportType,
                 'customerId'           => $customerId,
                 'agingBucket'          => $agingBucket,
                 'customers'            => $customers,
                 'selectedCustomerName' => $selectedCustomerName,
                 'selectedBucketLabel'  => $selectedBucketLabel,
                 'openInvoices'         => collect(),
+                'summaryRows'          => collect(),
+                'totalReceived'        => 0.0,
                 'totalOutstanding'     => 0.0,
                 'bucketCurrent'        => 0.0,
                 'bucket1to30'          => 0.0,
@@ -624,7 +889,7 @@ class ReportController extends Controller
         ])->whereNotIn('status', ['paid', 'draft']);
 
         if ($customerId !== '' && $customerId !== 'ALL') {
-            $query->whereHas('salesOrder', fn($q) => $q->where('customer_id', (int) $customerId));
+            $query->whereHas('salesOrder', fn ($q) => $q->where('customer_id', (int) $customerId));
         }
 
         $openInvoices = $query->get()
@@ -646,14 +911,37 @@ class ReportController extends Controller
 
                 return $inv;
             })
-            ->filter(fn($inv) => $inv->outstanding_amount > 0.01);
+            ->filter(fn ($inv) => $inv->outstanding_amount > 0.01);
 
-        if ($agingBucket !== '' && $agingBucket !== 'ALL') {
-            $openInvoices = $openInvoices->filter(fn($inv) => $inv->aging_bucket === $agingBucket);
+        if ($agingBucket !== 'ALL') {
+            $openInvoices = $openInvoices->filter(fn ($inv) => $inv->aging_bucket === $agingBucket);
         }
 
         $openInvoices = $openInvoices->sortByDesc('days_overdue')->values();
 
+        $summaryRows = $openInvoices
+            ->groupBy(fn ($inv) => $inv->salesOrder?->customer_id ?? 0)
+            ->map(function ($group) {
+                $customer = $group->first()->salesOrder?->customer;
+                return (object) [
+                    'customer_id'      => $customer?->id,
+                    'customer_code'    => $customer?->code ?? '-',
+                    'customer_name'    => $customer?->name ?? 'Pelanggan Umum',
+                    'invoice_count'    => $group->count(),
+                    'total_received'   => (float) $group->sum('total_paid'),
+                    'total_receivable' => (float) $group->sum('outstanding_amount'),
+                    'bucket_current'   => (float) $group->where('aging_bucket', 'current')->sum('outstanding_amount'),
+                    'bucket_1_30'      => (float) $group->where('aging_bucket', '1_30')->sum('outstanding_amount'),
+                    'bucket_31_60'     => (float) $group->where('aging_bucket', '31_60')->sum('outstanding_amount'),
+                    'bucket_61_90'     => (float) $group->where('aging_bucket', '61_90')->sum('outstanding_amount'),
+                    'bucket_over_90'   => (float) $group->where('aging_bucket', 'over_90')->sum('outstanding_amount'),
+                    'invoices'         => $group->sortBy('invoice_date')->values(),
+                ];
+            })
+            ->sortBy('customer_name')
+            ->values();
+
+        $totalReceived    = (float) $openInvoices->sum('total_paid');
         $totalOutstanding = (float) $openInvoices->sum('outstanding_amount');
         $bucketCurrent    = (float) $openInvoices->where('aging_bucket', 'current')->sum('outstanding_amount');
         $bucket1to30      = (float) $openInvoices->where('aging_bucket', '1_30')->sum('outstanding_amount');
@@ -662,10 +950,10 @@ class ReportController extends Controller
         $bucketOver90     = (float) $openInvoices->where('aging_bucket', 'over_90')->sum('outstanding_amount');
 
         return compact(
-            'hasViewed', 'customerId', 'agingBucket', 'customers',
+            'hasViewed', 'reportType', 'customerId', 'agingBucket', 'customers',
             'selectedCustomerName', 'selectedBucketLabel',
-            'openInvoices', 'totalOutstanding', 'bucketCurrent',
-            'bucket1to30', 'bucket31to60', 'bucket61to90', 'bucketOver90'
+            'openInvoices', 'summaryRows', 'totalReceived', 'totalOutstanding',
+            'bucketCurrent', 'bucket1to30', 'bucket31to60', 'bucket61to90', 'bucketOver90'
         );
     }
 
@@ -1359,57 +1647,120 @@ class ReportController extends Controller
      */
     public function receivablesByCustomer(Request $request): View
     {
-        $search = $request->input('q');
-        $onlyOutstanding = $request->has('only_outstanding')
-            ? $request->boolean('only_outstanding')
-            : true;
+        return view('accounting.reports.receivables-by-customer', $this->receivablesByCustomerData($request));
+    }
+
+    public function receivablesByCustomerPdf(Request $request)
+    {
+        if (!in_array((string) $request->input('scope', ''), ['outstanding', 'all'], true)) {
+            return redirect()->route('accounting.reports.receivables-by-customer')
+                ->with('error', 'Silakan pilih Status Saldo terlebih dahulu.');
+        }
+
+        $data = $this->receivablesByCustomerData($request, true);
+        $filename = 'Laporan-Rekap-Piutang-Customer-' . date('Y-m-d');
+
+        return $this->streamPdf('pdf.accounting-receivables-by-customer', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function receivablesByCustomerExcel(Request $request)
+    {
+        if (!in_array((string) $request->input('scope', ''), ['outstanding', 'all'], true)) {
+            return redirect()->route('accounting.reports.receivables-by-customer')
+                ->with('error', 'Silakan pilih Status Saldo terlebih dahulu.');
+        }
+
+        $data = $this->receivablesByCustomerData($request, true);
+        $filename = 'Laporan-Rekap-Piutang-Customer-' . date('Y-m-d') . '.xls';
+
+        $html = view('accounting.l_reports.receivables-by-customer-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function receivablesByCustomerData(Request $request, bool $forceLoad = false): array
+    {
+        $allCustomers = Customer::orderBy('name')->get(['id', 'code', 'name']);
+        $customerId   = (string) $request->input('customer_id', '');
+        $scope        = (string) $request->input('scope', '');
+        $validScope   = in_array($scope, ['outstanding', 'all'], true);
+        $hasViewed    = ($forceLoad || $request->boolean('view')) && $validScope;
+
+        $selectedCustomer = $customerId !== '' ? $allCustomers->firstWhere('id', (int) $customerId) : null;
+        $scopeLabel = match ($scope) {
+            'outstanding' => 'Hanya Sisa Piutang (> 0)',
+            'all'         => 'Semua Customer (Termasuk Lunas)',
+            default       => '',
+        };
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'          => false,
+                'allCustomers'       => $allCustomers,
+                'customerId'         => $customerId,
+                'selectedCustomer'   => $selectedCustomer,
+                'scope'              => $scope,
+                'scopeLabel'         => $scopeLabel,
+                'customers'          => collect(),
+                'totalCustomers'     => 0,
+                'totalAllReceivable' => 0.0,
+                'totalOpenInvoices'  => 0,
+            ];
+        }
 
         $query = Customer::with(['salesInvoices' => function ($q) {
-            $q->whereNotIn('sales_invoices.status', ['paid', 'draft'])->with(['payments', 'items', 'debitNoteInvoices.debitNote', 'creditNoteInvoices.creditNote']);
+            $q->whereNotIn('sales_invoices.status', ['paid', 'draft'])
+              ->with(['payments', 'items', 'debitNoteInvoices.debitNote', 'creditNoteInvoices.creditNote']);
         }]);
 
-        if ($search) {
-            $likeOperator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
-            $query->where(function ($q) use ($search, $likeOperator) {
-                $q->where('name', $likeOperator, "%{$search}%")
-                  ->orWhere('code', $likeOperator, "%{$search}%");
-            });
+        if ($selectedCustomer) {
+            $query->where('id', $selectedCustomer->id);
         }
 
         $customers = $query->orderBy('name')->get()->map(function ($customer) {
-            $openInvoices = $customer->salesInvoices->filter(fn($inv) => $inv->outstanding_amount > 0.01);
+            $openInvoices = $customer->salesInvoices->filter(fn ($inv) => $inv->outstanding_amount > 0.01);
             $customer->open_invoices_count = $openInvoices->count();
-            $customer->total_receivable = (float) $openInvoices->sum('outstanding_amount');
+            $customer->total_receivable    = (float) $openInvoices->sum('outstanding_amount');
 
             $oldestInv = $openInvoices->sortBy('due_date')->first();
             if ($oldestInv) {
                 $dueDate = Carbon::parse($oldestInv->due_date);
                 $customer->oldest_invoice_number = $oldestInv->invoice_number;
-                $customer->oldest_invoice_date = $oldestInv->invoice_date;
-                $customer->oldest_due_date = $dueDate;
+                $customer->oldest_invoice_date   = $oldestInv->invoice_date;
+                $customer->oldest_due_date       = $dueDate;
                 $diff = Carbon::today()->diffInDays($dueDate, false);
                 $customer->max_overdue_days = $diff < 0 ? abs($diff) : 0;
             } else {
                 $customer->oldest_invoice_number = null;
-                $customer->oldest_invoice_date = null;
-                $customer->oldest_due_date = null;
-                $customer->max_overdue_days = 0;
+                $customer->oldest_invoice_date   = null;
+                $customer->oldest_due_date       = null;
+                $customer->max_overdue_days      = 0;
             }
 
             return $customer;
         });
 
-        if ($onlyOutstanding) {
-            $customers = $customers->filter(fn($c) => $c->total_receivable > 0)->values();
+        if ($scope === 'outstanding') {
+            $customers = $customers->filter(fn ($c) => $c->total_receivable > 0)->values();
         }
 
-        $totalCustomers = $customers->count();
-        $totalAllReceivable = $customers->sum('total_receivable');
-        $totalOpenInvoices = $customers->sum('open_invoices_count');
-
-        return view('accounting.reports.receivables-by-customer', compact(
-            'customers', 'totalCustomers', 'totalAllReceivable', 'totalOpenInvoices', 'search', 'onlyOutstanding'
-        ));
+        return [
+            'hasViewed'          => true,
+            'allCustomers'       => $allCustomers,
+            'customerId'         => $customerId,
+            'selectedCustomer'   => $selectedCustomer,
+            'scope'              => $scope,
+            'scopeLabel'         => $scopeLabel,
+            'customers'          => $customers,
+            'totalCustomers'     => $customers->count(),
+            'totalAllReceivable' => (float) $customers->sum('total_receivable'),
+            'totalOpenInvoices'  => (int) $customers->sum('open_invoices_count'),
+        ];
     }
 
     /**
@@ -1417,20 +1768,96 @@ class ReportController extends Controller
      */
     public function receivablesUpcoming(Request $request): View
     {
-        $days = (int) $request->input('days', 7);
-        $search = $request->input('q');
+        return view('accounting.reports.receivables-upcoming', $this->receivablesUpcomingData($request));
+    }
+
+    public function receivablesUpcomingPdf(Request $request)
+    {
+        $daysRaw = strtolower((string) $request->input('days', ''));
+        if ($daysRaw !== 'all' && (int) $daysRaw <= 0) {
+            return redirect()->route('accounting.reports.receivables-upcoming')
+                ->with('error', 'Silakan pilih Rentang Jatuh Tempo terlebih dahulu.');
+        }
+
+        $data = $this->receivablesUpcomingData($request, true);
+        $slug = $data['days'] === 'all' ? 'Semua' : "{$data['days']}-Hari";
+        $filename = "Laporan-Piutang-Jatuh-Tempo-{$slug}-" . date('Y-m-d');
+
+        return $this->streamPdf('pdf.accounting-receivables-upcoming', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function receivablesUpcomingExcel(Request $request)
+    {
+        $daysRaw = strtolower((string) $request->input('days', ''));
+        if ($daysRaw !== 'all' && (int) $daysRaw <= 0) {
+            return redirect()->route('accounting.reports.receivables-upcoming')
+                ->with('error', 'Silakan pilih Rentang Jatuh Tempo terlebih dahulu.');
+        }
+
+        $data = $this->receivablesUpcomingData($request, true);
+        $slug = $data['days'] === 'all' ? 'Semua' : "{$data['days']}-Hari";
+        $filename = "Laporan-Piutang-Jatuh-Tempo-{$slug}-" . date('Y-m-d') . ".xls";
+
+        $html = view('accounting.l_reports.receivables-upcoming-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function receivablesUpcomingData(Request $request, bool $forceLoad = false): array
+    {
+        $customers  = Customer::orderBy('name')->get();
+        $daysRaw    = strtolower(trim((string) $request->input('days', '')));
+        $isAll      = $daysRaw === 'all';
+        $daysNum    = (!$isAll && $daysRaw !== '') ? (int) $daysRaw : 0;
+        $customerId = (string) $request->input('customer_id', '');
+        $search     = trim((string) $request->input('q', ''));
+
+        $hasViewed = ($forceLoad || $request->boolean('view')) && ($isAll || $daysNum > 0);
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'           => false,
+                'customers'           => $customers,
+                'customerId'          => $customerId,
+                'days'                => $daysRaw,
+                'daysLabel'           => '',
+                'search'              => $search,
+                'invoices'            => collect(),
+                'selectedCustomer'    => null,
+                'totalInvoiceAmount'  => 0.0,
+                'totalReversedAmount' => 0.0,
+                'totalPaidAmount'     => 0.0,
+                'totalUpcomingAmount' => 0.0,
+                'totalUpcomingCount'  => 0,
+            ];
+        }
+
         $today = Carbon::today();
-        $targetDate = $today->copy()->addDays($days);
+        $selectedCustomer = $customerId !== '' ? $customers->firstWhere('id', (int) $customerId) : null;
 
         $query = SalesInvoice::with(['salesOrder.customer', 'payments', 'items'])
             ->whereNotIn('status', ['paid', 'draft'])
-            ->whereDate('due_date', '>=', $today)
-            ->whereDate('due_date', '<=', $targetDate);
+            ->whereDate('due_date', '>=', $today);
 
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('invoice_number', 'like', "%{$search}%")
-                  ->orWhereHas('salesOrder.customer', fn($c) => $c->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"));
+        if (!$isAll) {
+            $query->whereDate('due_date', '<=', $today->copy()->addDays($daysNum));
+        }
+
+        if ($selectedCustomer) {
+            $query->whereHas('salesOrder', fn ($so) => $so->where('customer_id', $selectedCustomer->id));
+        }
+
+        if ($search !== '') {
+            $kw = '%' . strtolower($search) . '%';
+            $query->where(function ($q) use ($kw) {
+                $q->whereRaw('LOWER(invoice_number) LIKE ?', [$kw])
+                  ->orWhereHas('salesOrder', fn ($so) => $so->whereRaw('LOWER(so_number) LIKE ?', [$kw]))
+                  ->orWhereHas('salesOrder.customer', fn ($c) => $c->whereRaw('LOWER(name) LIKE ?', [$kw])->orWhereRaw('LOWER(code) LIKE ?', [$kw]));
             });
         }
 
@@ -1442,16 +1869,24 @@ class ReportController extends Controller
                 $inv->days_remaining = max(0, $diff);
                 return $inv;
             })
-            // Filter hanya tagihan yang masih ada sisa outstanding setelah memperhitungkan retur & pembayaran
-            ->filter(fn($inv) => $inv->outstanding_amount > 0.01)
+            ->filter(fn ($inv) => $inv->outstanding_amount > 0.01)
             ->values();
 
-        $totalUpcomingAmount = (float) $invoices->sum('outstanding_amount');
-        $totalUpcomingCount = $invoices->count();
-
-        return view('accounting.reports.receivables-upcoming', compact(
-            'invoices', 'days', 'search', 'totalUpcomingAmount', 'totalUpcomingCount'
-        ));
+        return [
+            'hasViewed'           => true,
+            'customers'           => $customers,
+            'customerId'          => $customerId,
+            'days'                => $isAll ? 'all' : $daysNum,
+            'daysLabel'           => $isAll ? 'Semua Periode Mendatang' : ($daysNum . ' Hari ke Depan'),
+            'search'              => $search,
+            'invoices'            => $invoices,
+            'selectedCustomer'    => $selectedCustomer,
+            'totalInvoiceAmount'  => (float) $invoices->sum('total_amount'),
+            'totalReversedAmount' => (float) $invoices->sum('total_reversed_amount'),
+            'totalPaidAmount'     => (float) $invoices->sum('total_paid'),
+            'totalUpcomingAmount' => (float) $invoices->sum('outstanding_amount'),
+            'totalUpcomingCount'  => $invoices->count(),
+        ];
     }
 
     /**

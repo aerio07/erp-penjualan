@@ -1,12 +1,12 @@
 @extends('layouts.app')
-@section('title', 'Buat Jurnal Umum')
-@section('page-title', 'Buat Jurnal Umum')
+@section('title', 'Buat Memorial Jurnal')
+@section('page-title', 'Buat Memorial Jurnal')
 
 @section('content')
 <div class="animate-in" x-data="journalForm()">
     <x-page-header 
-        title="Buat Jurnal Umum" 
-        subtitle="Input transaksi penyesuaian / manual double-entry akuntansi"
+        title="Buat Memorial Jurnal" 
+        subtitle="Input transaksi manual / penyesuaian double-entry akuntansi"
         :back-url="route('accounting.journals.index')"
     />
 

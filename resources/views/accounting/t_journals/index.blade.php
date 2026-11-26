@@ -1,13 +1,13 @@
 @extends('layouts.app')
-@section('title', 'Jurnal Umum')
-@section('page-title', 'Jurnal Umum (General Journal)')
+@section('title', 'Memorial Jurnal')
+@section('page-title', 'Memorial Jurnal')
 
 @section('content')
 <div class="animate-in">
-    <x-page-header title="Jurnal Umum (General Journal)" subtitle="Pencatatan transaksi akuntansi double-entry (Debit / Kredit)">
+    <x-page-header title="Memorial Jurnal" subtitle="Pencatatan jurnal manual double-entry untuk transaksi di luar modul otomatis">
         <x-slot:actions>
             <a href="{{ route('accounting.journals.create') }}" class="btn btn-primary">
-                <i class="fa-solid fa-plus"></i> Buat Jurnal Manual
+                <i class="fa-solid fa-plus"></i> Buat Memorial Jurnal
             </a>
         </x-slot:actions>
     </x-page-header>

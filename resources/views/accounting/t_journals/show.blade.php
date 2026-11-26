@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Detail Jurnal - ' . $journal->entry_number)
-@section('page-title', 'Detail Jurnal Umum')
+@section('page-title', 'Detail Jurnal')
 
 @section('content')
 <div class="animate-in">
