@@ -61,6 +61,38 @@
             justify-content: center !important;
         }
 
+        #erp-sidebar-search-wrap {
+            flex-shrink: 0 !important;
+            padding: 10px 10px 6px 10px !important;
+            border-bottom: 1px solid #1b2e52 !important;
+        }
+        #erp-sidebar-search {
+            width: 100% !important;
+            height: 34px !important;
+            padding: 0 28px 0 30px !important;
+            background-color: #0b2247 !important;
+            color: #ffffff !important;
+            border: 1px solid #1e3a66 !important;
+            border-radius: 7px !important;
+            font-size: 12px !important;
+            outline: none !important;
+            box-sizing: border-box !important;
+            transition: border-color 0.15s, box-shadow 0.15s !important;
+        }
+        #erp-sidebar-search::placeholder {
+            color: rgba(255, 255, 255, 0.45) !important;
+        }
+        #erp-sidebar-search:focus {
+            border-color: #3b82f6 !important;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25) !important;
+        }
+        #erp-sidebar-nav.sidebar-search-active .search-hidden {
+            display: none !important;
+        }
+        #erp-sidebar-nav.sidebar-search-active .search-force-open {
+            display: flex !important;
+        }
+
         #erp-sidebar-nav {
             flex: 1 1 0% !important;
             min-height: 0 !important;
@@ -1320,6 +1352,27 @@
             <img src="{{ asset('assets/FlashSuitePro - white.png') }}" alt="FlashSuite Pro" class="h-[22px] max-h-[26px] w-auto max-w-[172px] object-contain shrink-0" style="flex-shrink: 0;">
         </a>
 
+        <!-- Sidebar Menu Search Filter -->
+        <div id="erp-sidebar-search-wrap">
+            <div style="position: relative; display: flex; align-items: center;">
+                <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 10px; color: rgba(255,255,255,0.45); font-size: 11px; pointer-events: none;"></i>
+                <input
+                    id="erp-sidebar-search"
+                    type="text"
+                    placeholder="Cari menu..."
+                    autocomplete="off"
+                >
+                <button
+                    id="erp-sidebar-search-clear"
+                    type="button"
+                    title="Hapus pencarian"
+                    style="display: none; position: absolute; right: 7px; background: none; border: none; color: rgba(255,255,255,0.55); cursor: pointer; padding: 2px 4px; font-size: 11px;"
+                >
+                    <i class="fa-solid fa-circle-xmark"></i>
+                </button>
+            </div>
+        </div>
+
         <nav id="erp-sidebar-nav" class="flex-1 flex flex-col gap-1 px-2 pt-3 pb-6 overflow-y-auto">
             @php
                 $u = auth()->user();
@@ -1640,6 +1693,11 @@
                 @endif
             </a>
             @endif
+
+            <div id="erp-sidebar-search-empty" style="display: none; padding: 20px 12px; text-align: center; color: rgba(255,255,255,0.45); font-size: 12px;">
+                <i class="fa-solid fa-magnifying-glass" style="display: block; font-size: 18px; margin-bottom: 6px; opacity: 0.5;"></i>
+                Menu tidak ditemukan
+            </div>
 
             <!-- Logout Button -->
             <form method="POST" action="{{ route('logout') }}" class="mt-auto mb-4">
@@ -2017,6 +2075,144 @@
             });
         };
         initErpNativeDatePickers();
+
+        // Sidebar Menu Search Filter
+        const sidebarNav = document.getElementById('erp-sidebar-nav');
+        const searchInput = document.getElementById('erp-sidebar-search');
+        const clearBtn = document.getElementById('erp-sidebar-search-clear');
+        const emptyState = document.getElementById('erp-sidebar-search-empty');
+
+        function applySidebarSearch() {
+            if (!sidebarNav || !searchInput) return;
+            const q = searchInput.value.trim().toLowerCase();
+
+            if (clearBtn) {
+                clearBtn.style.display = q ? 'block' : 'none';
+            }
+
+            // Reset semua state pencarian
+            sidebarNav.querySelectorAll('.search-hidden').forEach(el => el.classList.remove('search-hidden'));
+            sidebarNav.querySelectorAll('.search-force-open').forEach(el => el.classList.remove('search-force-open'));
+
+            if (!q) {
+                sidebarNav.classList.remove('sidebar-search-active');
+                if (emptyState) emptyState.style.display = 'none';
+                return;
+            }
+
+            sidebarNav.classList.add('sidebar-search-active');
+            let totalVisibleLinks = 0;
+
+            // 1. Cek link top-level langsung di bawah nav (misal Dashboard, Approval)
+            Array.from(sidebarNav.children).forEach(child => {
+                if (child.tagName === 'A') {
+                    const text = child.textContent.toLowerCase();
+                    if (text.includes(q)) {
+                        totalVisibleLinks++;
+                    } else {
+                        child.classList.add('search-hidden');
+                    }
+                }
+            });
+
+            // 2. Cek setiap group menu (.group) dan sub-group di dalamnya
+            sidebarNav.querySelectorAll(':scope > .group').forEach(group => {
+                const groupBtn = group.querySelector(':scope > button');
+                const groupLabel = groupBtn ? groupBtn.textContent.toLowerCase() : '';
+                const groupMatchesDirectly = groupLabel.includes(q);
+                const contentWrap = group.querySelector(':scope > [x-show]');
+                let groupHasMatch = false;
+
+                if (contentWrap) {
+                    // Cek sub-group atau link langsung di dalam group
+                    Array.from(contentWrap.children).forEach(item => {
+                        if (item.tagName === 'A') {
+                            const match = groupMatchesDirectly || item.textContent.toLowerCase().includes(q);
+                            if (match) {
+                                groupHasMatch = true;
+                                totalVisibleLinks++;
+                            } else {
+                                item.classList.add('search-hidden');
+                            }
+                        } else if (item.tagName === 'DIV') {
+                            // Sub-group (misal Transaksi / Laporan)
+                            const subBtn = item.querySelector(':scope > button');
+                            const subLabel = subBtn ? subBtn.textContent.toLowerCase() : '';
+                            const subMatchesDirectly = groupMatchesDirectly || subLabel.includes(q);
+                            const subWrap = item.querySelector(':scope > [x-show]');
+                            let subHasMatch = false;
+
+                            if (subWrap) {
+                                subWrap.querySelectorAll('a').forEach(link => {
+                                    const match = subMatchesDirectly || link.textContent.toLowerCase().includes(q);
+                                    if (match) {
+                                        subHasMatch = true;
+                                        totalVisibleLinks++;
+                                    } else {
+                                        link.classList.add('search-hidden');
+                                    }
+                                });
+
+                                if (subHasMatch) {
+                                    groupHasMatch = true;
+                                    subWrap.classList.add('search-force-open');
+                                } else {
+                                    item.classList.add('search-hidden');
+                                }
+                            }
+                        }
+                    });
+
+                    if (groupHasMatch) {
+                        contentWrap.classList.add('search-force-open');
+                    } else {
+                        group.classList.add('search-hidden');
+                    }
+                }
+            });
+
+            // 3. Sembunyikan section title jika semua item di bawahnya tersembunyi
+            const navChildren = Array.from(sidebarNav.children);
+            navChildren.forEach((el, idx) => {
+                if (!el.classList.contains('sidebar-section-title')) return;
+                let hasVisibleFollowing = false;
+                for (let j = idx + 1; j < navChildren.length; j++) {
+                    const next = navChildren[j];
+                    if (next.classList.contains('sidebar-section-title') || next.tagName === 'FORM' || next.id === 'erp-sidebar-search-empty') {
+                        break;
+                    }
+                    if (!next.classList.contains('search-hidden')) {
+                        hasVisibleFollowing = true;
+                        break;
+                    }
+                }
+                if (!hasVisibleFollowing) {
+                    el.classList.add('search-hidden');
+                }
+            });
+
+            if (emptyState) {
+                emptyState.style.display = totalVisibleLinks === 0 ? 'block' : 'none';
+            }
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', applySidebarSearch);
+            searchInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    searchInput.value = '';
+                    applySidebarSearch();
+                    searchInput.blur();
+                }
+            });
+        }
+        if (clearBtn && searchInput) {
+            clearBtn.addEventListener('click', function() {
+                searchInput.value = '';
+                applySidebarSearch();
+                searchInput.focus();
+            });
+        }
     });
     </script>
     @stack('scripts')
