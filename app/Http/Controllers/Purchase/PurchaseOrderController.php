@@ -89,8 +89,10 @@ class PurchaseOrderController extends Controller
             'demand_ids'            => 'nullable|array',
             'demand_ids.*'          => 'exists:procurement_demands,id',
         ], [
+            'supplier_id.required'         => 'Supplier wajib dipilih.',
             'purchase_request_id.required' => 'Purchase Order wajib merujuk pada Purchase Request (PR) yang telah disetujui.',
             'purchase_request_id.exists'   => 'Purchase Request yang dipilih tidak valid.',
+            'order_date.required'          => 'Tanggal PO wajib diisi.',
             'expected_date.required'       => 'Tanggal expected delivery wajib diisi.',
             'expected_date.after_or_equal' => 'Tanggal expected delivery harus sama dengan atau setelah tanggal PO.',
         ]);
@@ -244,7 +246,9 @@ class PurchaseOrderController extends Controller
             'items.*.unit_price'   => 'required|numeric|min:0',
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
         ], [
-            'expected_date.required' => 'Tanggal expected delivery wajib diisi.',
+            'supplier_id.required'         => 'Supplier wajib dipilih.',
+            'order_date.required'          => 'Tanggal PO wajib diisi.',
+            'expected_date.required'       => 'Tanggal expected delivery wajib diisi.',
             'expected_date.after_or_equal' => 'Tanggal expected delivery harus sama dengan atau setelah tanggal PO.',
         ]);
 
@@ -350,13 +354,15 @@ class PurchaseOrderController extends Controller
         $order = $purchaseOrder;
         abort_if($order->status !== PurchaseOrderStatus::Draft, 403);
 
-        $order->update(['status' => PurchaseOrderStatus::WaitingApproval]);
-        $this->approvalService->request(
-            PurchaseOrder::class,
-            $order->id,
-            $order->total_amount,
-            "PO #{$order->po_number} membutuhkan approval sebelum dapat diproses."
-        );
+        DB::transaction(function () use ($order) {
+            $order->update(['status' => PurchaseOrderStatus::WaitingApproval]);
+            $this->approvalService->request(
+                PurchaseOrder::class,
+                $order->id,
+                $order->total_amount,
+                "PO #{$order->po_number} membutuhkan approval sebelum dapat diproses."
+            );
+        });
 
         return redirect()->route('purchase.orders.index')
             ->with('info', "Purchase Order #{$order->po_number} telah diajukan ke Menu Approval.");
@@ -367,12 +373,14 @@ class PurchaseOrderController extends Controller
         abort_if(!Auth::user()->isAdmin(), 403, 'Hanya Admin yang dapat menyetujui Purchase Order.');
         abort_if($purchaseOrder->status !== PurchaseOrderStatus::WaitingApproval, 403, 'Purchase Order tidak dalam status menunggu persetujuan.');
 
-        $approval = $purchaseOrder->approvalRequests()->where('status', 'pending')->latest()->first();
-        if ($approval) {
-            $this->approvalService->approve($approval);
-        }
+        DB::transaction(function () use ($purchaseOrder) {
+            $approval = $purchaseOrder->approvalRequests()->where('status', 'pending')->latest()->first();
+            if ($approval) {
+                $this->approvalService->approve($approval);
+            }
 
-        $purchaseOrder->update(['status' => PurchaseOrderStatus::Confirmed]);
+            $purchaseOrder->update(['status' => PurchaseOrderStatus::Confirmed]);
+        });
 
         return back()->with('success', "Purchase Order #{$purchaseOrder->po_number} berhasil disetujui (Approved) dan siap diteruskan ke supplier.");
     }
@@ -389,12 +397,14 @@ class PurchaseOrderController extends Controller
             'revision_reason.min'      => 'Catatan revisi minimal 3 karakter.',
         ]);
 
-        $approval = $purchaseOrder->approvalRequests()->where('status', 'pending')->latest()->first();
-        if ($approval) {
-            $this->approvalService->revise($approval, $request->revision_reason);
-        }
+        DB::transaction(function () use ($request, $purchaseOrder) {
+            $approval = $purchaseOrder->approvalRequests()->where('status', 'pending')->latest()->first();
+            if ($approval) {
+                $this->approvalService->revise($approval, $request->revision_reason);
+            }
 
-        $purchaseOrder->update(['status' => PurchaseOrderStatus::Draft]);
+            $purchaseOrder->update(['status' => PurchaseOrderStatus::Draft]);
+        });
 
         return back()->with('success', "Purchase Order #{$purchaseOrder->po_number} berhasil dikembalikan ke status Draft untuk direvisi.");
     }

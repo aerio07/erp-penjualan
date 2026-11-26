@@ -4,19 +4,19 @@
 
 @section('content')
 <div class="animate-in">
+    @if($goodsReceipt->canSubmitApproval())
     <form id="form-submit-grn" method="POST" action="{{ route('purchase.goods-receipts.submit', $goodsReceipt) }}" style="display:none;">
         @csrf
     </form>
+    @endif
 
-    <x-detail-header 
+    <x-page-header 
         :title="$goodsReceipt->receipt_number" 
         :subtitle="'Penerimaan untuk PO: ' . ($goodsReceipt->purchaseOrder->po_number ?? '-')"
-        :status="$goodsReceipt->status->value ?? 'draft'"
         :back-url="route('purchase.goods-receipts.index')"
     >
+        @if($goodsReceipt->canSubmitApproval())
         <x-slot:actions>
-            @if($goodsReceipt->canSubmitApproval())
-
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-submit-grn"
                 data-swal-title="Ajukan Approval"
@@ -29,29 +29,9 @@
             >
                 <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
             </button>
-            @endif
-
-            @if($goodsReceipt->isWaitingApproval() && auth()->user()->isAdmin())
-            <a href="{{ route('approvals.index') }}" class="btn btn-secondary">
-                <i class="fa-solid fa-stamp"></i> Buka Menu Approval
-            </a>
-            @endif
-
-            @if($goodsReceipt->isConfirmed())
-                @if(!$goodsReceipt->is_invoiced)
-                <a href="{{ route('purchase.invoices.create', ['po_id' => $goodsReceipt->purchase_order_id, 'grn_id' => $goodsReceipt->id]) }}" class="btn btn-primary">
-                    <i class="fa-solid fa-file-invoice-dollar"></i> Lempar ke Invoice / Buat Tagihan
-                </a>
-                @endif
-
-                @if($goodsReceipt->items->sum('qty_rejected') > 0 || $goodsReceipt->items->sum('qty_received') > 0)
-                <a href="{{ route('purchase.returns.create', ['grn_id' => $goodsReceipt->id]) }}" class="btn btn-warning">
-                    <i class="fa-solid fa-rotate-left"></i> Buat Retur Pembelian
-                </a>
-                @endif
-            @endif
         </x-slot:actions>
-    </x-detail-header>
+        @endif
+    </x-page-header>
 
     {{-- Banner Status: Perlu Revisi --}}
     @if($goodsReceipt->isRevised())

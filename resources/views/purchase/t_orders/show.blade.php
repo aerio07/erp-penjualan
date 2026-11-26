@@ -10,25 +10,19 @@
     @endphp
 
     {{-- Hidden forms for workflow actions --}}
-    <form id="form-cancel-po" method="POST" action="{{ route('purchase.orders.cancel', $order) }}" style="display:none;">
-        @csrf @method('PATCH')
-        <input type="hidden" name="cancel_reason" id="po-cancel-reason" value="">
-    </form>
+    @if($order->isDraft())
     <form id="form-confirm-po" method="POST" action="{{ route('purchase.orders.confirm', $order) }}" style="display:none;">
         @csrf @method('PATCH')
     </form>
+    @endif
 
-    <x-detail-header 
+    <x-page-header 
         :title="$order->po_number" 
         :subtitle="$order->supplier->name . ' · ' . $order->order_date->format('d/m/Y')"
-        :status="$order->status"
+        :back-url="route('purchase.orders.index')"
     >
+        @if($order->isDraft())
         <x-slot:actions>
-            {{-- Workflow buttons (left) --}}
-            @if($order->isDraft())
-            <button type="button" class="btn btn-danger" onclick="confirmCancelPO()">
-                <i class="fa-solid fa-ban"></i> Batalkan PO
-            </button>
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-confirm-po"
                 data-swal-title="Konfirmasi Purchase Order"
@@ -41,43 +35,9 @@
             >
                 <i class="fa-solid fa-check"></i> Konfirmasi PO
             </button>
-            @elseif($order->isWaitingApproval())
-                @if($isAdmin)
-                <a href="{{ route('approvals.index') }}" class="btn btn-secondary">
-                    <i class="fa-solid fa-stamp"></i> Buka Menu Approval
-                </a>
-                @endif
-                <button type="button" class="btn btn-danger" onclick="confirmCancelPO()">
-                    <i class="fa-solid fa-ban"></i> Batalkan PO
-                </button>
-            @elseif($order->status->canReceiveGoods())
-                @if($isAdmin && $order->goodsReceipts->where('status', '!=', 'cancelled')->count() === 0)
-                <button type="button" class="btn btn-danger" onclick="confirmCancelPO()">
-                    <i class="fa-solid fa-ban"></i> Batalkan PO
-                </button>
-                @endif
-                <a href="{{ route('purchase.goods-receipts.create', ['po_id' => $order->id]) }}" class="btn btn-primary">
-                    <i class="fa-solid fa-truck-ramp-box"></i> Terima Barang
-                </a>
-            @endif
-
-            {{-- Divider --}}
-            @if(
-                $order->isDraft() ||
-                $order->isWaitingApproval() ||
-                $order->status->canReceiveGoods()
-            )
-            <div style="width:1px; height:28px; background:var(--border); margin:0 4px;"></div>
-            @endif
-
-            {{-- Utility / Nav buttons (right) --}}
-            
-            <a href="{{ route('purchase.orders.index') }}" class="btn btn-secondary"><i class="fa-solid fa-arrow-left"></i> Kembali</a>
-            @if(in_array($order->status, [\App\Enums\PurchaseOrderStatus::Confirmed, \App\Enums\PurchaseOrderStatus::PartiallyReceived, \App\Enums\PurchaseOrderStatus::Done]))
-            <a href="{{ route('pdf.purchase-order', $order) }}" class="btn btn-secondary" target="_blank"><i class="fa-solid fa-file-pdf"></i> PDF</a>
-            @endif
         </x-slot:actions>
-    </x-detail-header>
+        @endif
+    </x-page-header>
 
     {{-- Banner: Permintaan Revisi dari Approver --}}
     @if($order->isDraft() && $latestApproval && $latestApproval->status === 'revised')
@@ -357,43 +317,3 @@
 
 </div>
 @endsection
-
-@push('scripts')
-<script>
-function confirmCancelPO() {
-    Swal.fire({
-        title: 'Batalkan Purchase Order',
-        html: `Apakah Anda yakin ingin membatalkan Purchase Order <strong>{{ $order->po_number }}</strong>?<br><span style="font-size:12.5px; color:#64748b;">Status PO akan diubah menjadi <strong>Dibatalkan (Cancelled)</strong>.</span>`,
-        icon: 'warning',
-        iconColor: '#dc2626',
-        input: 'textarea',
-        inputLabel: 'Alasan Pembatalan (Wajib Diisi)',
-        inputPlaceholder: 'Tuliskan alasan mengapa Purchase Order ini dibatalkan...',
-        inputAttributes: { 'aria-label': 'Alasan Pembatalan' },
-        showCancelButton: true,
-        confirmButtonText: '<i class="fa-solid fa-ban" style="margin-right:6px;"></i> Ya, Batalkan PO',
-        cancelButtonText: 'Kembali',
-        reverseButtons: true,
-        customClass: {
-            popup: 'erp-swal-modal',
-            confirmButton: 'btn btn-danger',
-            cancelButton: 'btn btn-secondary'
-        },
-        buttonsStyling: false,
-        inputValidator: (value) => {
-            if (!value || !value.trim()) {
-                return 'Alasan pembatalan Purchase Order wajib diisi!';
-            }
-            if (value.trim().length < 3) {
-                return 'Alasan pembatalan minimal 3 karakter!';
-            }
-        }
-    }).then((result) => {
-        if (result.isConfirmed) {
-            document.getElementById('po-cancel-reason').value = result.value.trim();
-            document.getElementById('form-cancel-po').submit();
-        }
-    });
-}
-</script>
-@endpush

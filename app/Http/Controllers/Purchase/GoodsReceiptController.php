@@ -93,6 +93,11 @@ class GoodsReceiptController extends Controller
             'items.*.qty_rejected'               => 'nullable|integer|min:0',
             'items.*.condition'                  => 'nullable|string',
             'items.*.shortage_reason'            => 'nullable|in:none,not_shipped,damaged_in_transit',
+        ], [
+            'purchase_order_id.required' => 'Purchase Order wajib dipilih.',
+            'warehouse_id.required'      => 'Gudang penerimaan wajib dipilih.',
+            'received_date.required'     => 'Tanggal diterima wajib diisi.',
+            'due_date.after_or_equal'    => 'Tanggal jatuh tempo harus sama atau setelah tanggal faktur.',
         ]);
 
         return DB::transaction(function () use ($request) {
@@ -229,6 +234,10 @@ class GoodsReceiptController extends Controller
             'items.*.qty_rejected'           => 'nullable|integer|min:0',
             'items.*.condition'              => 'nullable|string',
             'items.*.shortage_reason'        => 'nullable|in:none,not_shipped,damaged_in_transit',
+        ], [
+            'warehouse_id.required'   => 'Gudang penerimaan wajib dipilih.',
+            'received_date.required'  => 'Tanggal diterima wajib diisi.',
+            'due_date.after_or_equal' => 'Tanggal jatuh tempo harus sama atau setelah tanggal faktur.',
         ]);
 
         return DB::transaction(function () use ($request, $goodsReceipt) {
@@ -347,19 +356,21 @@ class GoodsReceiptController extends Controller
             return back()->with('error', 'Hanya dokumen berstatus Draft, Revisi, atau Ditolak yang dapat diajukan untuk approval.');
         }
 
-        $goodsReceipt->load(['items.purchaseOrderItem', 'user', 'purchaseOrder']);
+        DB::transaction(function () use ($goodsReceipt) {
+            $goodsReceipt->load(['items.purchaseOrderItem', 'user', 'purchaseOrder']);
 
-        $goodsReceipt->update([
-            'status'           => GoodsReceiptStatus::WaitingApproval,
-            'rejection_reason' => null,
-        ]);
+            $goodsReceipt->update([
+                'status'           => GoodsReceiptStatus::WaitingApproval,
+                'rejection_reason' => null,
+            ]);
 
-        $this->approvalService->request(
-            GoodsReceipt::class,
-            $goodsReceipt->id,
-            0,
-            "Penerimaan Barang #{$goodsReceipt->receipt_number} (PO #{$goodsReceipt->purchaseOrder->po_number}) diajukan oleh " . (Auth::user()->name ?? 'User') . "."
-        );
+            $this->approvalService->request(
+                GoodsReceipt::class,
+                $goodsReceipt->id,
+                0,
+                "Penerimaan Barang #{$goodsReceipt->receipt_number} (PO #{$goodsReceipt->purchaseOrder->po_number}) diajukan oleh " . (Auth::user()->name ?? 'User') . "."
+            );
+        });
 
         return redirect()->route('purchase.goods-receipts.index')
             ->with('success', "Penerimaan Barang {$goodsReceipt->receipt_number} berhasil diajukan. Dokumen kini berada di antrean Menu Approval.");

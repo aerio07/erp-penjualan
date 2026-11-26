@@ -71,11 +71,7 @@
                 @endif
             </td>
             <td>{{ $receipt->purchaseOrder->supplier->name ?? '-' }}</td>
-            <td>
-                <span class="badge badge-confirmed">
-                    <i class="fa-solid fa-warehouse"></i> {{ $receipt->warehouse->name ?? $receipt->warehouse_names }}
-                </span>
-            </td>
+            <td>{{ $receipt->warehouse->name ?? $receipt->warehouse_names }}</td>
             <td>{{ $receipt->received_date ? $receipt->received_date->format('d/m/Y') : '-' }}</td>
             <td>
                 <span class="badge {{ $receipt->status_badge }}">

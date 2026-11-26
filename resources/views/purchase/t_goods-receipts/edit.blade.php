@@ -10,7 +10,7 @@
         :back-url="route('purchase.goods-receipts.index')"
     />
 
-    <form method="POST" action="{{ route('purchase.goods-receipts.update', $goodsReceipt) }}" @submit="validateForm($event)">
+    <form method="POST" action="{{ route('purchase.goods-receipts.update', $goodsReceipt) }}" x-ref="grnForm" novalidate @submit="validateForm($event)" @change="if($event.target.name) clearError($event.target.name)" @input="if($event.target.name) clearError($event.target.name)">
         @csrf
         @method('PUT')
 
@@ -31,7 +31,7 @@
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Gudang Penerimaan <span style="color:var(--danger);">*</span></label>
+                            <label class="form-label">Gudang Penerimaan <span style="color:#ef4444; font-weight:700;">*</span></label>
                             <x-searchable-select 
                                 name="warehouse_id" 
                                 :options="$warehouses->map(fn($wh) => ['id' => $wh->id, 'name' => $wh->name . ' (' . $wh->code . ')'])" 
@@ -39,14 +39,26 @@
                                 placeholder="-- Pilih Gudang Penerimaan --" 
                                 search-placeholder="Cari nama atau kode gudang..." 
                                 on-select="whId => onWarehouseHeaderChange(whId)" 
-                                required 
                             />
                             @error('warehouse_id')<div class="invalid-feedback" style="display:block;">{{ $message }}</div>@enderror
+                            <template x-if="clientErrors.warehouse_id">
+                                <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                    <i class="fa-solid fa-circle-exclamation"></i>
+                                    <span x-text="clientErrors.warehouse_id"></span>
+                                </div>
+                            </template>
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Tanggal Diterima <span style="color:var(--danger);">*</span></label>
-                            <input type="date" name="received_date" value="{{ old('received_date', $goodsReceipt->received_date?->format('Y-m-d') ?? date('Y-m-d')) }}" class="form-control" required>
+                            <label class="form-label">Tanggal Diterima <span style="color:#ef4444; font-weight:700;">*</span></label>
+                            <input type="date" name="received_date" value="{{ old('received_date', $goodsReceipt->received_date?->format('Y-m-d') ?? date('Y-m-d')) }}" class="form-control {{ $errors->has('received_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.received_date }">
+                            @error('received_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <template x-if="clientErrors.received_date">
+                                <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                    <i class="fa-solid fa-circle-exclamation"></i>
+                                    <span x-text="clientErrors.received_date"></span>
+                                </div>
+                            </template>
                         </div>
                     </div>
 
@@ -114,7 +126,7 @@
                             <th style="text-align:center; width:80px;">Dipesan</th>
                             <th style="text-align:center; width:90px;">Tiba di LPB Lain</th>
                             <th style="text-align:center; width:85px;">Maksimal</th>
-                            <th style="width:130px;">Qty Datang <span style="color:var(--danger);">*</span></th>
+                            <th style="width:130px;">Qty Datang <span style="color:#ef4444; font-weight:700;">*</span></th>
                             <th style="width:120px;">Qty Rusak</th>
                             <th style="text-align:center; width:140px; background:rgba(16, 185, 129, 0.08);">Qty Baik (Masuk Stok)</th>
                             <th style="min-width:160px;">Alasan Sisa / Rusak</th>
@@ -137,7 +149,7 @@
                                     <span class="badge badge-pending" x-text="row.max_available"></span>
                                 </td>
                                 <td>
-                                    <input type="number" x-model.number="row.qty_physical" @input="onQtyChange(row)" class="form-control" min="0" required placeholder="0" title="Total fisik yang datang">
+                                    <input type="number" x-model.number="row.qty_physical" @input="onQtyChange(row)" class="form-control" min="0" placeholder="0" title="Total fisik yang datang">
                                 </td>
                                 <td>
                                     <input type="number" :name="`items[${idx}][qty_rejected]`" x-model.number="row.qty_rejected" @input="onQtyChange(row)" class="form-control" min="0" placeholder="0" title="Jumlah rusak">
@@ -195,6 +207,12 @@
                         </span>
                     </div>
                 </template>
+                <template x-if="clientErrors.items_general">
+                    <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:8px 12px; font-size:12.5px; margin-top:8px; display:flex; align-items:center; gap:6px;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span x-text="clientErrors.items_general"></span>
+                    </div>
+                </template>
             </div>
         </div>
 
@@ -202,8 +220,7 @@
         <div class="card" style="margin-bottom:20px; border-left: 4px solid var(--primary);">
             <div class="card-header" style="background:#f8fafc; display:flex !important; flex-direction:row !important; justify-content:space-between !important; align-items:center !important; flex-wrap:wrap !important; gap:16px !important;">
                 <div style="flex:1 1 300px; min-width:250px;">
-                    <h3 style="display:flex; align-items:center; gap:8px; margin:0; font-size:15px; font-weight:700;">
-                        <i class="fa-solid fa-file-invoice-dollar" style="color:var(--primary);"></i>
+                    <h3 style="margin:0; font-size:15px; font-weight:700;">
                         Faktur Pembelian (Purchase Invoice) & Jurnal Akuntansi
                     </h3>
                     <p style="margin:4px 0 0 0; font-size:12.5px; color:var(--text-secondary);">
@@ -238,22 +255,34 @@
 
                         <div class="form-row form-row-2">
                             <div class="form-group">
-                                <label class="form-label">Tanggal Faktur / Invoice <span style="color:var(--danger);">*</span></label>
-                                <input type="date" name="invoice_date" x-model="invoiceDate" @change="onInvoiceDateChange()" class="form-control" :required="autoGenerateInvoice">
+                                <label class="form-label">Tanggal Faktur / Invoice <span style="color:#ef4444; font-weight:700;">*</span></label>
+                                <input type="date" name="invoice_date" x-model="invoiceDate" @change="onInvoiceDateChange(); clearError('invoice_date')" class="form-control" :class="{ 'is-invalid': clientErrors.invoice_date }">
                                 <small style="color:var(--text-secondary); font-size:11.5px;">Tgl pengakuan hutang dagang</small>
+                                <template x-if="clientErrors.invoice_date">
+                                    <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                        <i class="fa-solid fa-circle-exclamation"></i>
+                                        <span x-text="clientErrors.invoice_date"></span>
+                                    </div>
+                                </template>
                             </div>
 
                             <div class="form-group">
-                                <label class="form-label">Tanggal Jatuh Tempo <span style="color:var(--danger);">*</span></label>
-                                <input type="date" name="due_date" x-model="dueDate" class="form-control" :required="autoGenerateInvoice">
+                                <label class="form-label">Tanggal Jatuh Tempo <span style="color:#ef4444; font-weight:700;">*</span></label>
+                                <input type="date" name="due_date" x-model="dueDate" @change="clearError('due_date')" class="form-control" :class="{ 'is-invalid': clientErrors.due_date }">
                                 <small style="color:var(--text-secondary); font-size:11.5px;">Batas akhir pelunasan tagihan</small>
+                                <template x-if="clientErrors.due_date">
+                                    <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                        <i class="fa-solid fa-circle-exclamation"></i>
+                                        <span x-text="clientErrors.due_date"></span>
+                                    </div>
+                                </template>
                             </div>
                         </div>
 
                         <div class="form-row form-row-2">
                             <div class="form-group">
                                 <label class="form-label">No. Faktur / Nota Supplier</label>
-                                <input type="text" name="supplier_invoice_number" x-model="supplierInvoiceNumber" class="form-control" placeholder="No. invoice resmi vendor (opsional)">
+                                <input type="text" name="supplier_invoice_number" x-model="supplierInvoiceNumber" class="form-control" placeholder="No. invoice resmi vendor">
                                 <small style="color:var(--text-secondary); font-size:11.5px;">Nomor referensi faktur fisik vendor</small>
                             </div>
 
@@ -330,6 +359,15 @@ function grnEditForm() {
         dueDate: "{{ old('due_date', $goodsReceipt->due_date?->format('Y-m-d') ?? '') }}",
         taxRate: {{ old('invoice_tax_rate', $goodsReceipt->invoice_tax_rate ?? ($goodsReceipt->purchaseOrder->tax_rate ?? 11)) }},
         paymentTerm: {{ $paymentTerm }},
+        clientErrors: {},
+
+        clearError(key) {
+            if (this.clientErrors[key]) {
+                const copy = { ...this.clientErrors };
+                delete copy[key];
+                this.clientErrors = copy;
+            }
+        },
 
         get selectedWarehouseName() {
             if (this.headerWarehouseId && this.warehouses[this.headerWarehouseId]) {
@@ -341,6 +379,7 @@ function grnEditForm() {
 
         onWarehouseHeaderChange(whId) {
             this.headerWarehouseId = whId ? String(whId) : '';
+            this.clearError('warehouse_id');
         },
 
         onToggleAutoInvoice() {
@@ -373,6 +412,7 @@ function grnEditForm() {
         },
 
         onQtyChange(row) {
+            this.clearError('items_general');
             const physical = Number(row.qty_physical) || 0;
             const rejected = Number(row.qty_rejected) || 0;
             
@@ -428,23 +468,38 @@ function grnEditForm() {
         },
 
         validateForm(e) {
+            const errors = {};
+            const form = this.$refs.grnForm;
+            const receivedDate = form?.querySelector("[name='received_date']")?.value?.trim() || '';
+
             if (!this.headerWarehouseId) {
-                alert('Pilih Gudang Penerimaan terlebih dahulu.');
-                e.preventDefault();
-                return false;
+                errors.warehouse_id = 'Gudang penerimaan wajib dipilih.';
+            }
+            if (!receivedDate) {
+                errors.received_date = 'Tanggal diterima wajib diisi.';
             }
             if (this.hasInvalidRejection) {
-                alert('Ada baris dengan Qty Rusak yang melebihi Qty Datang Fisik. Mohon periksa kembali.');
-                e.preventDefault();
-                return false;
+                errors.items_general = 'Ada baris dengan Qty Rusak yang melebihi Qty Datang Fisik. Mohon periksa kembali.';
+            } else if (this.hasExceededAllocation) {
+                errors.items_general = 'Ada item yang total penerimaan fisiknya melebihi sisa PO. Mohon periksa kembali.';
+            } else if (this.totalPhysicalQty <= 0) {
+                errors.items_general = 'Isi minimal satu qty fisik barang yang datang.';
             }
-            if (this.hasExceededAllocation) {
-                alert('Ada item yang total penerimaan fisiknya melebihi sisa PO. Mohon periksa kembali.');
-                e.preventDefault();
-                return false;
+            if (this.autoGenerateInvoice) {
+                const invDate = form?.querySelector("[name='invoice_date']")?.value?.trim() || this.invoiceDate;
+                const dDate = form?.querySelector("[name='due_date']")?.value?.trim() || this.dueDate;
+                if (!invDate) {
+                    errors.invoice_date = 'Tanggal faktur wajib diisi.';
+                }
+                if (!dDate) {
+                    errors.due_date = 'Tanggal jatuh tempo wajib diisi.';
+                } else if (invDate && dDate < invDate) {
+                    errors.due_date = 'Tanggal jatuh tempo harus sama atau setelah tanggal faktur.';
+                }
             }
-            if (this.totalPhysicalQty <= 0) {
-                alert('Isi minimal satu qty fisik barang yang datang.');
+
+            this.clientErrors = errors;
+            if (Object.keys(errors).length > 0) {
                 e.preventDefault();
                 return false;
             }
