@@ -124,6 +124,11 @@ class PurchaseReturnController extends Controller
             'items.*.source_type'           => 'required|in:accepted,rejected',
             'items.*.qty'                   => 'required|integer|min:0',
             'items.*.unit_cost'             => 'required|numeric|min:0',
+        ], [
+            'goods_receipt_id.required' => 'Bukti Penerimaan Barang (LPB) wajib dipilih.',
+            'return_date.required'      => 'Tanggal retur wajib diisi.',
+            'items.required'            => 'Minimal harus ada 1 item retur.',
+            'items.min'                 => 'Minimal harus ada 1 item retur.',
         ]);
 
         $grn = GoodsReceipt::with([

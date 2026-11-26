@@ -10,7 +10,7 @@
         :back-url="route('purchase.returns.index')"
     />
 
-    <form method="POST" action="{{ route('purchase.returns.store') }}" @submit="validateForm($event)">
+    <form method="POST" action="{{ route('purchase.returns.store') }}" x-ref="returnForm" novalidate @submit="validateForm($event)" @change="if($event.target.name) clearError($event.target.name)" @input="if($event.target.name) clearError($event.target.name)">
         @csrf
 
         <div class="card" style="margin-bottom:20px;">
@@ -18,32 +18,47 @@
             <div class="card-body">
                 <div class="form-row form-row-3">
                     <div class="form-group">
-                        <label class="form-label">Purchase Order (PO) <span style="color:var(--danger);">*</span></label>
+                        <label class="form-label">Purchase Order (PO) <span style="color:#ef4444; font-weight:700;">*</span></label>
                         <x-searchable-select 
                             name="purchase_order_id" 
                             :options="$purchaseOrders->map(fn($po) => ['id' => $po->id, 'name' => $po->po_number . ' — ' . ($po->supplier->name ?? '-') . ' (' . ($po->order_date ? $po->order_date->format('d/m/Y') : '-') . ')'])" 
                             placeholder="-- Pilih Purchase Order --" 
                             search-placeholder="Cari nomor PO atau nama supplier..." 
-                            on-select="poId => { selectedPoId = poId; onPoChange(); }" 
-                            required 
+                            on-select="poId => { selectedPoId = poId; clearError('purchase_order_id'); onPoChange(); }" 
                         />
-                        <small style="color:var(--text-secondary); font-size:11.5px; display:block; margin-top:3px;">Pilih PO untuk memfilter bukti penerimaan (LPB)</small>
+                        <template x-if="clientErrors.purchase_order_id">
+                            <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span x-text="clientErrors.purchase_order_id"></span>
+                            </div>
+                        </template>
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Bukti Penerimaan (LPB) <span style="color:var(--danger);">*</span></label>
-                        <select name="goods_receipt_id" class="form-control" x-model="selectedGrnId" @change="onGrnChange()" :disabled="!selectedPoId" required>
+                        <label class="form-label">Bukti Penerimaan (LPB) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <select name="goods_receipt_id" class="form-control" :class="{ 'is-invalid': clientErrors.goods_receipt_id }" x-model="selectedGrnId" @change="clearError('goods_receipt_id'); onGrnChange()" :disabled="!selectedPoId">
                             <option value="">-- Pilih LPB --</option>
                             <template x-for="r in filteredReceipts" :key="r.id">
                                 <option :value="r.id" x-text="`${r.receipt_number} (${formatDate(r.received_date)})`"></option>
                             </template>
                         </select>
-                        <small style="color:var(--text-secondary); font-size:11.5px;" x-text="selectedPoId ? (filteredReceipts.length + ' LPB ditemukan untuk PO ini') : 'Pilih PO terlebih dahulu'"></small>
+                        <template x-if="clientErrors.goods_receipt_id">
+                            <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span x-text="clientErrors.goods_receipt_id"></span>
+                            </div>
+                        </template>
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Tanggal Retur <span style="color:var(--danger);">*</span></label>
-                        <input type="date" name="return_date" value="{{ old('return_date', date('Y-m-d')) }}" class="form-control" required>
+                        <label class="form-label">Tanggal Retur <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <input type="date" name="return_date" value="{{ old('return_date', date('Y-m-d')) }}" class="form-control" :class="{ 'is-invalid': clientErrors.return_date }">
+                        <template x-if="clientErrors.return_date">
+                            <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span x-text="clientErrors.return_date"></span>
+                            </div>
+                        </template>
                     </div>
                 </div>
 
@@ -127,6 +142,7 @@
                                     <input type="number" 
                                            :name="`items[${idx}][qty]`" 
                                            x-model.number="item.qty_return" 
+                                           @input="clearError('items_general')"
                                            class="form-control" 
                                            min="0" 
                                            :max="item.final_max"
@@ -144,6 +160,14 @@
                     </tbody>
                 </table>
             </div>
+            <template x-if="clientErrors.items_general">
+                <div style="padding:12px 20px; border-top:1px solid var(--border); background:#f8fafc;">
+                    <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:8px 12px; font-size:12.5px; display:flex; align-items:center; gap:6px;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span x-text="clientErrors.items_general"></span>
+                    </div>
+                </div>
+            </template>
         </div>
 
         <x-form-actions 
@@ -182,6 +206,15 @@ function returnForm() {
         invoice: null,
         isFullyPaid: false,
         items: [],
+        clientErrors: {},
+
+        clearError(key) {
+            if (this.clientErrors[key]) {
+                const copy = { ...this.clientErrors };
+                delete copy[key];
+                this.clientErrors = copy;
+            }
+        },
 
         init() {
             if (this.selectedGrnId) {
@@ -343,18 +376,29 @@ function returnForm() {
         },
 
         validateForm(e) {
+            const errors = {};
+            const form = this.$refs.returnForm;
+            const returnDate = form?.querySelector("[name='return_date']")?.value?.trim() || '';
+
+            if (!this.selectedPoId) {
+                errors.purchase_order_id = 'Purchase Order (PO) wajib dipilih.';
+            }
             if (!this.selectedGrn) {
-                alert('Pilih Surat Penerimaan Barang (LPB) terlebih dahulu.');
-                e.preventDefault();
-                return false;
+                errors.goods_receipt_id = 'Bukti Penerimaan (LPB) wajib dipilih.';
             }
-            if (this.isFullyPaid) {
-                alert('Invoice untuk LPB ini sudah lunas penuh sehingga retur tidak dapat diproses.');
-                e.preventDefault();
-                return false;
+            if (!returnDate) {
+                errors.return_date = 'Tanggal retur wajib diisi.';
             }
-            if (!this.hasAnyReturnQty) {
-                alert('Isi minimal 1 jumlah barang yang ingin diretur.');
+            if (this.selectedGrn) {
+                if (this.isFullyPaid) {
+                    errors.items_general = 'Invoice untuk LPB ini sudah lunas penuh sehingga retur tidak dapat diproses.';
+                } else if (!this.hasAnyReturnQty) {
+                    errors.items_general = 'Isi minimal 1 jumlah barang yang ingin diretur.';
+                }
+            }
+
+            this.clientErrors = errors;
+            if (Object.keys(errors).length > 0) {
                 e.preventDefault();
                 return false;
             }

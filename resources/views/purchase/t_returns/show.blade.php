@@ -4,23 +4,34 @@
 
 @section('content')
 <div class="animate-in">
-    <x-detail-header 
+    @if($return->isDraft())
+    <form id="form-complete-return" method="POST" action="{{ route('purchase.returns.complete', $return) }}" style="display:none;">
+        @csrf @method('PATCH')
+    </form>
+    @endif
+
+    <x-page-header 
         :title="$return->return_number" 
         :subtitle="'Supplier: ' . ($return->supplier->name ?? '-') . ' · Ref LPB: ' . ($return->goodsReceipt->receipt_number ?? '-')"
-        :status="$return->status"
         :back-url="route('purchase.returns.index')"
     >
+        @if($return->isDraft())
         <x-slot:actions>
-            @if($return->isDraft())
-            <form method="POST" action="{{ route('purchase.returns.complete', $return) }}" style="display:inline;">
-                @csrf @method('PATCH')
-                <button type="submit" class="btn btn-primary" onclick="return confirm('Selesaikan retur dan kurangi stok barang di gudang?')">
-                    <i class="fa-solid fa-check"></i> Selesaikan Retur & Potong Stok
-                </button>
-            </form>
-            @endif
+            <button type="button" class="btn btn-primary"
+                data-confirm-swal="form-complete-return"
+                data-swal-title="Selesaikan Retur Pembelian"
+                data-swal-html="Selesaikan retur <strong>{{ $return->return_number }}</strong> dan kurangi stok barang di gudang?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi pembalik akan otomatis diterbitkan jika LPB sudah di-invoice.</span>"
+                data-swal-icon="question"
+                data-swal-icon-color="#2563eb"
+                data-swal-btn-text="Ya, Selesaikan Retur"
+                data-swal-btn-icon="fa-solid fa-check"
+                data-swal-btn-class="btn btn-primary"
+            >
+                <i class="fa-solid fa-check"></i> Selesaikan Retur & Potong Stok
+            </button>
         </x-slot:actions>
-    </x-detail-header>
+        @endif
+    </x-page-header>
 
     <div class="grid grid-3" style="margin-bottom:20px;">
         <div class="card" style="grid-column:span 2;">
@@ -32,7 +43,7 @@
                 <div class="form-row form-row-2">
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Gudang Penyimpanan Barang</div>
-                        <div style="font-weight:600;"><i class="fa-solid fa-warehouse"></i> {{ $return->goodsReceipt->warehouse_names }}</div>
+                        <div style="font-weight:600;">{{ $return->goodsReceipt->warehouse_names }}</div>
                     </div>
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Tanggal Retur</div>

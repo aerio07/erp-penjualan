@@ -135,7 +135,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware('role:admin,purchasing,finance')->prefix('purchase')->name('purchase.')->group(function () {
         Route::get('reports/fulfillment', [PurchaseReportController::class, 'fulfillment'])->name('reports.fulfillment');
+        Route::get('reports/fulfillment/pdf', [PurchaseReportController::class, 'fulfillmentPdf'])->name('reports.fulfillment.pdf');
+        Route::get('reports/fulfillment/excel', [PurchaseReportController::class, 'fulfillmentExcel'])->name('reports.fulfillment.excel');
         Route::get('reports/recap-by-product', [PurchaseReportController::class, 'recapByProduct'])->name('reports.recap-by-product');
+        Route::get('reports/recap-by-product/pdf', [PurchaseReportController::class, 'recapByProductPdf'])->name('reports.recap-by-product.pdf');
+        Route::get('reports/recap-by-product/excel', [PurchaseReportController::class, 'recapByProductExcel'])->name('reports.recap-by-product.excel');
     });
 
     // =========================================================
@@ -192,6 +196,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware('role:admin,sales,finance')->prefix('sales')->name('sales.')->group(function () {
         Route::get('reports/fulfillment', [SalesReportController::class, 'fulfillment'])->name('reports.fulfillment');
+        Route::get('reports/fulfillment/pdf', [SalesReportController::class, 'fulfillmentPdf'])->name('reports.fulfillment.pdf');
+        Route::get('reports/fulfillment/excel', [SalesReportController::class, 'fulfillmentExcel'])->name('reports.fulfillment.excel');
         Route::get('reports/recap-by-product', [SalesReportController::class, 'recapByProduct'])->name('reports.recap-by-product');
     });
 

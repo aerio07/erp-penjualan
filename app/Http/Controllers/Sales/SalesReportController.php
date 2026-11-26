@@ -9,19 +9,87 @@ use App\Models\ProductCategory;
 use App\Models\SalesInvoice;
 use App\Models\SalesOrder;
 use App\Models\SalesPayment;
+use App\Traits\ExportsPdfDocument;
 use App\Traits\HasListFilters;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class SalesReportController extends Controller
 {
-    use HasListFilters;
+    use HasListFilters, ExportsPdfDocument;
 
     /**
      * Laporan Monitoring Fulfillment Sales Order (SO -> SJ -> Retur -> Invoice -> Pembayaran)
      */
     public function fulfillment(Request $request): View
     {
+        return view('sales.reports.fulfillment', $this->fulfillmentData($request));
+    }
+
+    public function fulfillmentPdf(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route('sales.reports.fulfillment')
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->fulfillmentData($request, true);
+        $filename = "Status-Pemenuhan-SO-{$data['dateFrom']}-sd-{$data['dateTo']}";
+
+        return $this->streamPdf('pdf.sales-fulfillment', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function fulfillmentExcel(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route('sales.reports.fulfillment')
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->fulfillmentData($request, true);
+        $filename = "Status-Pemenuhan-SO-{$data['dateFrom']}-sd-{$data['dateTo']}.xls";
+
+        $html = view('sales.reports.fulfillment-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function fulfillmentData(Request $request, bool $forceLoad = false): array
+    {
+        $dateFrom      = (string) $request->input('date_from', '');
+        $dateTo        = (string) $request->input('date_to', '');
+        $customerId    = (string) $request->input('customer_id', '');
+        $status        = (string) $request->input('status', '');
+        $paymentStatus = (string) $request->input('payment_status', '');
+        $billingStatus = (string) $request->input('billing_status', '');
+        $hasViewed     = $forceLoad || ($request->boolean('view') && $dateFrom !== '' && $dateTo !== '');
+
+        $customers = Customer::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']);
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'              => false,
+                'orders'                 => collect(),
+                'customers'              => $customers,
+                'totalOrdersCount'       => 0,
+                'totalOrdersAmount'      => 0.0,
+                'totalInvoicedAmount'    => 0.0,
+                'totalPaidAmount'        => 0.0,
+                'totalOutstandingAmount' => 0.0,
+                'dateFrom'               => $dateFrom,
+                'dateTo'                 => $dateTo,
+                'customerId'             => $customerId,
+                'status'                 => $status,
+                'paymentStatus'          => $paymentStatus,
+                'billingStatus'          => $billingStatus,
+            ];
+        }
+
         $subQuery = SalesOrder::query()
             ->select('sales_orders.*')
             ->selectRaw('(SELECT COALESCE(SUM(qty_ordered), 0) FROM sales_order_items WHERE sales_order_items.sales_order_id = sales_orders.id) as qty_ordered_sum')
@@ -81,10 +149,7 @@ class SalesReportController extends Controller
         // Default sort: order_date desc
         $query = $this->applySort($query, $request, ['order_date', 'so_number', 'total_amount', 'created_at'], 'order_date', 'desc');
 
-        $orders = $query->paginate($request->get('per_page', 10))->withQueryString();
-
-        // Mutasi & Dekorasi data untuk kebutuhan UI
-        $orders->getCollection()->transform(function ($order) {
+        $transformOrder = function ($order) {
             $totalInvGross = (float) $order->total_invoice_sum;
             $totalReversed = (float) $order->total_reversed_amount_sum;
             $totalInvEffective = max(0, round($totalInvGross - $totalReversed, 2));
@@ -123,7 +188,14 @@ class SalesReportController extends Controller
             $order->invoice_progress_percent = $order->net_qty_delivered > 0 ? min(100, round(($order->net_qty_invoiced / $order->net_qty_delivered) * 100)) : 0;
 
             return $order;
-        });
+        };
+
+        if ($forceLoad) {
+            $orders = $query->get()->transform($transformOrder);
+        } else {
+            $orders = $query->paginate($request->get('per_page', 10))->withQueryString();
+            $orders->getCollection()->transform($transformOrder);
+        }
 
         // Metrik Ringkasan (Executive Summary KPI Cards)
         $kpiQuery = SalesOrder::query();
@@ -145,17 +217,22 @@ class SalesReportController extends Controller
         $totalPaidAmount = (float) SalesPayment::whereHas('salesInvoice', fn($q) => $q->whereIn('sales_order_id', $filteredSoIds))->sum('amount');
         $totalOutstandingAmount = max(0, round($totalInvoicedAmount - $totalPaidAmount, 2));
 
-        $customers = Customer::where('is_active', true)->orderBy('name')->get();
-
-        return view('sales.reports.fulfillment', compact(
-            'orders',
-            'customers',
-            'totalOrdersCount',
-            'totalOrdersAmount',
-            'totalInvoicedAmount',
-            'totalPaidAmount',
-            'totalOutstandingAmount'
-        ));
+        return [
+            'hasViewed'              => true,
+            'orders'                 => $orders,
+            'customers'              => $customers,
+            'totalOrdersCount'       => $totalOrdersCount,
+            'totalOrdersAmount'      => $totalOrdersAmount,
+            'totalInvoicedAmount'    => $totalInvoicedAmount,
+            'totalPaidAmount'        => $totalPaidAmount,
+            'totalOutstandingAmount' => $totalOutstandingAmount,
+            'dateFrom'               => $dateFrom,
+            'dateTo'                 => $dateTo,
+            'customerId'             => $customerId,
+            'status'                 => $status,
+            'paymentStatus'          => $paymentStatus,
+            'billingStatus'          => $billingStatus,
+        ];
     }
 
     /**

@@ -9,20 +9,100 @@ use App\Models\PurchaseInvoice;
 use App\Models\PurchaseOrder;
 use App\Models\PurchasePayment;
 use App\Models\Supplier;
+use App\Traits\ExportsPdfDocument;
 use App\Traits\HasListFilters;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PurchaseReportController extends Controller
 {
-    use HasListFilters;
+    use HasListFilters, ExportsPdfDocument;
 
     /**
      * Laporan Monitoring Fulfillment Purchase Order (PO -> LPB -> Retur -> Invoice -> Pembayaran)
      */
     public function fulfillment(Request $request): View
     {
+        return view('purchase.reports.fulfillment', $this->fulfillmentData($request));
+    }
+
+    public function fulfillmentPdf(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route('purchase.reports.fulfillment')
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->fulfillmentData($request, true);
+        $filename = "Status-Pemenuhan-PO-{$data['dateFrom']}-sd-{$data['dateTo']}";
+
+        return $this->streamPdf('pdf.purchase-fulfillment', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function fulfillmentExcel(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route('purchase.reports.fulfillment')
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->fulfillmentData($request, true);
+        $filename = "Status-Pemenuhan-PO-{$data['dateFrom']}-sd-{$data['dateTo']}.xls";
+
+        $html = view('purchase.reports.fulfillment-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function fulfillmentData(Request $request, bool $forceLoad = false): array
+    {
+        $dateFrom      = (string) $request->input('date_from', '');
+        $dateTo        = (string) $request->input('date_to', '');
+        $supplierId    = (string) $request->input('supplier_id', '');
+        $status        = (string) $request->input('status', '');
+        $paymentStatus = (string) $request->input('payment_status', '');
+        $billingStatus = (string) $request->input('billing_status', '');
+        $hasViewed     = $forceLoad || ($request->boolean('view') && $dateFrom !== '' && $dateTo !== '');
+
+        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']);
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'              => false,
+                'orders'                 => collect(),
+                'suppliers'              => $suppliers,
+                'totalOrdersCount'       => 0,
+                'totalOrdersAmount'      => 0.0,
+                'totalInvoicedAmount'    => 0.0,
+                'totalPaidAmount'        => 0.0,
+                'totalOutstandingAmount' => 0.0,
+                'dateFrom'               => $dateFrom,
+                'dateTo'                 => $dateTo,
+                'supplierId'             => $supplierId,
+                'status'                 => $status,
+                'paymentStatus'          => $paymentStatus,
+                'billingStatus'          => $billingStatus,
+            ];
+        }
+
+        $subQuery = PurchaseOrder::query()
+            ->select('purchase_orders.*')
+            ->selectRaw('(SELECT COALESCE(SUM(qty_ordered), 0) FROM purchase_order_items WHERE purchase_order_items.purchase_order_id = purchase_orders.id) as qty_ordered_sum')
+            ->selectRaw('(SELECT COALESCE(SUM(gri.qty_received), 0) FROM goods_receipt_items gri JOIN goods_receipts gr ON gr.id = gri.goods_receipt_id WHERE gr.purchase_order_id = purchase_orders.id) as qty_received_sum')
+            ->selectRaw("(SELECT COALESCE(SUM(pri.qty), 0) FROM purchase_return_items pri JOIN purchase_returns pr ON pr.id = pri.purchase_return_id JOIN goods_receipts gr ON gr.id = pr.goods_receipt_id WHERE gr.purchase_order_id = purchase_orders.id AND pr.status = 'completed' AND pri.source_type = 'accepted') as qty_returned_sum")
+            ->selectRaw('(SELECT COALESCE(SUM(pii.qty_invoiced), 0) FROM purchase_invoice_items pii JOIN purchase_invoices pi ON pi.id = pii.purchase_invoice_id WHERE pi.purchase_order_id = purchase_orders.id) as qty_invoiced_sum')
+            ->selectRaw('(SELECT COALESCE(SUM(pii.reversed_qty), 0) FROM purchase_invoice_items pii JOIN purchase_invoices pi ON pi.id = pii.purchase_invoice_id WHERE pi.purchase_order_id = purchase_orders.id) as qty_reversed_sum')
+            ->selectRaw('(SELECT COALESCE(SUM(pi.total_amount), 0) FROM purchase_invoices pi WHERE pi.purchase_order_id = purchase_orders.id) as total_invoice_sum')
+            ->selectRaw('(SELECT COALESCE(SUM(CASE WHEN pii.qty_invoiced > 0 THEN ((pii.subtotal + pii.tax_amount) / pii.qty_invoiced) * (CASE WHEN pii.reversed_qty < pii.qty_invoiced THEN pii.reversed_qty ELSE pii.qty_invoiced END) ELSE 0 END), 0) FROM purchase_invoice_items pii JOIN purchase_invoices pi ON pi.id = pii.purchase_invoice_id WHERE pi.purchase_order_id = purchase_orders.id) as total_reversed_amount_sum')
+            ->selectRaw('(SELECT COALESCE(SUM(pp.amount), 0) FROM purchase_payments pp JOIN purchase_invoices pi ON pi.id = pp.purchase_invoice_id WHERE pi.purchase_order_id = purchase_orders.id) as total_paid_sum');
+
         $query = PurchaseOrder::query()
+            ->fromSub($subQuery, 'purchase_orders')
             ->with([
                 'supplier',
                 'items',
@@ -32,16 +112,7 @@ class PurchaseReportController extends Controller
                 'invoices.items',
                 'returns.goodsReceipt',
                 'returns.items.product',
-            ])
-            ->select('purchase_orders.*')
-            ->selectRaw('(SELECT COALESCE(SUM(qty_ordered), 0) FROM purchase_order_items WHERE purchase_order_items.purchase_order_id = purchase_orders.id) as qty_ordered_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(gri.qty_received), 0) FROM goods_receipt_items gri JOIN goods_receipts gr ON gr.id = gri.goods_receipt_id WHERE gr.purchase_order_id = purchase_orders.id) as qty_received_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(pri.qty), 0) FROM purchase_return_items pri JOIN purchase_returns pr ON pr.id = pri.purchase_return_id JOIN goods_receipts gr ON gr.id = pr.goods_receipt_id WHERE gr.purchase_order_id = purchase_orders.id AND pr.status = "completed" AND pri.source_type = "accepted") as qty_returned_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(pii.qty_invoiced), 0) FROM purchase_invoice_items pii JOIN purchase_invoices pi ON pi.id = pii.purchase_invoice_id WHERE pi.purchase_order_id = purchase_orders.id) as qty_invoiced_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(pii.reversed_qty), 0) FROM purchase_invoice_items pii JOIN purchase_invoices pi ON pi.id = pii.purchase_invoice_id WHERE pi.purchase_order_id = purchase_orders.id) as qty_reversed_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(pi.total_amount), 0) FROM purchase_invoices pi WHERE pi.purchase_order_id = purchase_orders.id) as total_invoice_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(CASE WHEN pii.qty_invoiced > 0 THEN ((pii.subtotal + pii.tax_amount) / pii.qty_invoiced) * (CASE WHEN pii.reversed_qty < pii.qty_invoiced THEN pii.reversed_qty ELSE pii.qty_invoiced END) ELSE 0 END), 0) FROM purchase_invoice_items pii JOIN purchase_invoices pi ON pi.id = pii.purchase_invoice_id WHERE pi.purchase_order_id = purchase_orders.id) as total_reversed_amount_sum')
-            ->selectRaw('(SELECT COALESCE(SUM(pp.amount), 0) FROM purchase_payments pp JOIN purchase_invoices pi ON pi.id = pp.purchase_invoice_id WHERE pi.purchase_order_id = purchase_orders.id) as total_paid_sum');
+            ]);
 
         // Filter: supplier_id, status, rentang tanggal
         $query = $this->applyFilter($query, $request, 'supplier_id');
@@ -53,13 +124,13 @@ class PurchaseReportController extends Controller
         if ($request->filled('payment_status')) {
             $ps = $request->payment_status;
             if ($ps === 'no_invoice') {
-                $query->having('total_invoice_sum', '<=', 0);
+                $query->where('total_invoice_sum', '<=', 0);
             } elseif ($ps === 'unpaid') {
-                $query->havingRaw('total_invoice_sum > total_reversed_amount_sum AND total_paid_sum <= 0');
+                $query->whereRaw('total_invoice_sum > total_reversed_amount_sum AND total_paid_sum <= 0');
             } elseif ($ps === 'partial') {
-                $query->havingRaw('total_invoice_sum > total_reversed_amount_sum AND total_paid_sum > 0 AND total_paid_sum < (total_invoice_sum - total_reversed_amount_sum)');
+                $query->whereRaw('total_invoice_sum > total_reversed_amount_sum AND total_paid_sum > 0 AND total_paid_sum < (total_invoice_sum - total_reversed_amount_sum)');
             } elseif ($ps === 'paid') {
-                $query->havingRaw('(total_invoice_sum > 0 AND (total_invoice_sum - total_reversed_amount_sum) <= 0) OR (total_invoice_sum > 0 AND total_paid_sum >= (total_invoice_sum - total_reversed_amount_sum))');
+                $query->whereRaw('(total_invoice_sum > 0 AND (total_invoice_sum - total_reversed_amount_sum) <= 0) OR (total_invoice_sum > 0 AND total_paid_sum >= (total_invoice_sum - total_reversed_amount_sum))');
             }
         }
 
@@ -67,21 +138,18 @@ class PurchaseReportController extends Controller
         if ($request->filled('billing_status')) {
             $bs = $request->billing_status;
             if ($bs === 'unbilled') {
-                $query->havingRaw('(qty_received_sum - qty_returned_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) = 0');
+                $query->whereRaw('(qty_received_sum - qty_returned_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) = 0');
             } elseif ($bs === 'partial_billed') {
-                $query->havingRaw('(qty_invoiced_sum - qty_reversed_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) < (qty_received_sum - qty_returned_sum)');
+                $query->whereRaw('(qty_invoiced_sum - qty_reversed_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) < (qty_received_sum - qty_returned_sum)');
             } elseif ($bs === 'fully_billed') {
-                $query->havingRaw('(qty_received_sum - qty_returned_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) >= (qty_received_sum - qty_returned_sum)');
+                $query->whereRaw('(qty_received_sum - qty_returned_sum) > 0 AND (qty_invoiced_sum - qty_reversed_sum) >= (qty_received_sum - qty_returned_sum)');
             }
         }
 
         // Default sort: order_date desc
         $query = $this->applySort($query, $request, ['order_date', 'po_number', 'total_amount', 'created_at'], 'order_date', 'desc');
 
-        $orders = $query->paginate($request->get('per_page', 10))->withQueryString();
-
-        // Mutasi & Dekorasi data untuk kebutuhan UI
-        $orders->getCollection()->transform(function ($order) {
+        $transformOrder = function ($order) {
             $totalInvGross = (float) $order->total_invoice_sum;
             $totalReversed = (float) $order->total_reversed_amount_sum;
             $totalInvEffective = max(0, round($totalInvGross - $totalReversed, 2));
@@ -120,7 +188,14 @@ class PurchaseReportController extends Controller
             $order->invoice_progress_percent = $order->net_qty_received > 0 ? min(100, round(($order->net_qty_invoiced / $order->net_qty_received) * 100)) : 0;
 
             return $order;
-        });
+        };
+
+        if ($forceLoad) {
+            $orders = $query->get()->transform($transformOrder);
+        } else {
+            $orders = $query->paginate($request->get('per_page', 10))->withQueryString();
+            $orders->getCollection()->transform($transformOrder);
+        }
 
         // Metrik Ringkasan (Executive Summary KPI Cards)
         $kpiQuery = PurchaseOrder::query();
@@ -139,17 +214,22 @@ class PurchaseReportController extends Controller
         $totalPaidAmount = (float) PurchasePayment::whereHas('purchaseInvoice', fn($q) => $q->where('status', '!=', 'draft')->whereIn('purchase_order_id', $filteredPoIds))->sum('amount');
         $totalOutstandingAmount = max(0, round($totalInvoicedAmount - $totalPaidAmount, 2));
 
-        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
-
-        return view('purchase.reports.fulfillment', compact(
-            'orders',
-            'suppliers',
-            'totalOrdersCount',
-            'totalOrdersAmount',
-            'totalInvoicedAmount',
-            'totalPaidAmount',
-            'totalOutstandingAmount'
-        ));
+        return [
+            'hasViewed'              => true,
+            'orders'                 => $orders,
+            'suppliers'              => $suppliers,
+            'totalOrdersCount'       => $totalOrdersCount,
+            'totalOrdersAmount'      => $totalOrdersAmount,
+            'totalInvoicedAmount'    => $totalInvoicedAmount,
+            'totalPaidAmount'        => $totalPaidAmount,
+            'totalOutstandingAmount' => $totalOutstandingAmount,
+            'dateFrom'               => $dateFrom,
+            'dateTo'                 => $dateTo,
+            'supplierId'             => $supplierId,
+            'status'                 => $status,
+            'paymentStatus'          => $paymentStatus,
+            'billingStatus'          => $billingStatus,
+        ];
     }
 
     /**
@@ -157,12 +237,69 @@ class PurchaseReportController extends Controller
      */
     public function recapByProduct(Request $request): View
     {
-        $dateFrom   = $request->input('date_from');
-        $dateTo     = $request->input('date_to');
-        $categoryId = $request->input('category_id');
-        $search     = $request->input('q');
+        return view('purchase.reports.recap-by-product', $this->recapByProductData($request));
+    }
 
-        $categories = ProductCategory::where('is_active', true)->orderBy('name')->get();
+    public function recapByProductPdf(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route('purchase.reports.recap-by-product')
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->recapByProductData($request, true);
+        $filename = "Rekap-Beli-Barang-{$data['dateFrom']}-sd-{$data['dateTo']}";
+
+        return $this->streamPdf('pdf.purchase-recap-by-product', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function recapByProductExcel(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route('purchase.reports.recap-by-product')
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->recapByProductData($request, true);
+        $filename = "Rekap-Beli-Barang-{$data['dateFrom']}-sd-{$data['dateTo']}.xls";
+
+        $html = view('purchase.reports.recap-by-product-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function recapByProductData(Request $request, bool $forceLoad = false): array
+    {
+        $dateFrom   = (string) $request->input('date_from', '');
+        $dateTo     = (string) $request->input('date_to', '');
+        $categoryId = (string) $request->input('category_id', '');
+        $productId  = (string) $request->input('product_id', '');
+        $search     = (string) $request->input('q', '');
+        $hasViewed  = $forceLoad || ($request->boolean('view') && $dateFrom !== '' && $dateTo !== '');
+
+        $categories     = ProductCategory::where('is_active', true)->orderBy('name')->get();
+        $productOptions = Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'sku']);
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'           => false,
+                'products'            => collect(),
+                'categories'          => $categories,
+                'productOptions'      => $productOptions,
+                'totalItemsPurchased' => 0.0,
+                'totalSpend'          => 0.0,
+                'dateFrom'            => $dateFrom,
+                'dateTo'              => $dateTo,
+                'categoryId'          => $categoryId,
+                'productId'           => $productId,
+                'search'              => $search,
+            ];
+        }
 
         $query = Product::with(['productCategory', 'category'])
             ->where('is_active', true)
@@ -183,6 +320,10 @@ class PurchaseReportController extends Controller
             $query->where('category_id', $categoryId);
         }
 
+        if ($productId) {
+            $query->where('id', $productId);
+        }
+
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
@@ -190,17 +331,24 @@ class PurchaseReportController extends Controller
             });
         }
 
-        $perPage = $request->integer('per_page', 10);
-        $products = $query->orderByDesc('total_amount')->paginate($perPage)->withQueryString();
-
-        $products->getCollection()->transform(function ($p) {
+        $transformProduct = function ($p) {
             $p->avg_price = $p->total_qty > 0 ? round($p->total_amount / $p->total_qty, 2) : $p->purchase_price;
+            $p->category_name = $p->productCategory->name ?? ($p->category?->name ?? '-');
             return $p;
-        });
+        };
+
+        if ($forceLoad) {
+            $products = $query->orderByDesc('total_amount')->get()->transform($transformProduct);
+        } else {
+            $perPage = $request->integer('per_page', 10);
+            $products = $query->orderByDesc('total_amount')->paginate($perPage)->withQueryString();
+            $products->getCollection()->transform($transformProduct);
+        }
 
         // Metrik Ringkasan (KPI Cards)
-        $summaryQuery = Product::query();
+        $summaryQuery = Product::where('is_active', true);
         if ($categoryId) $summaryQuery->where('category_id', $categoryId);
+        if ($productId)  $summaryQuery->where('id', $productId);
         if ($search) {
             $summaryQuery->where(fn($q) => $q->where('name', 'like', "%{$search}%")->orWhere('sku', 'like', "%{$search}%"));
         }
@@ -214,8 +362,18 @@ class PurchaseReportController extends Controller
             if ($dateTo)   $q->whereHas('purchaseInvoice', fn($pi) => $pi->where('invoice_date', '<=', $dateTo));
         }], 'subtotal')->get()->sum('total_amt');
 
-        return view('purchase.reports.recap-by-product', compact(
-            'products', 'categories', 'totalItemsPurchased', 'totalSpend', 'dateFrom', 'dateTo', 'categoryId', 'search'
-        ));
+        return [
+            'hasViewed'           => true,
+            'products'            => $products,
+            'categories'          => $categories,
+            'productOptions'      => $productOptions,
+            'totalItemsPurchased' => $totalItemsPurchased,
+            'totalSpend'          => $totalSpend,
+            'dateFrom'            => $dateFrom,
+            'dateTo'              => $dateTo,
+            'categoryId'          => $categoryId,
+            'productId'           => $productId,
+            'search'              => $search,
+        ];
     }
 }

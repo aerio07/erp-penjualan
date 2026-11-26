@@ -3,28 +3,189 @@
 @section('title', 'Laporan Monitoring Fulfillment Purchase Order')
 @section('page-title', 'Monitoring PO')
 
-@section('content')
-<div class="animate-in" x-data="{ activeRow: null }">
-    {{-- Header Halaman --}}
-    <x-page-header 
-        title="Laporan Monitoring Fulfillment Purchase Order" 
-        subtitle="Pantau progres siklus lengkap pengadaan: pesanan (PO) &rarr; penerimaan gudang (LPB) &rarr; retur pembelian &rarr; penagihan (Invoice) &rarr; pelunasan hutang."
-    >
-        <x-slot:actions>
-            <a href="{{ route('purchase.orders.index') }}" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-cart-shopping"></i> Kelola Purchase Order
-            </a>
-            <a href="{{ route('purchase.returns.index') }}" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-rotate-left"></i> Kelola Retur
-            </a>
-            <a href="{{ route('purchase.invoices.index') }}" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-file-invoice-dollar"></i> Kelola Invoice
-            </a>
-        </x-slot:actions>
-    </x-page-header>
+@php
+    $supplierFilterOptions = collect([['id' => '', 'name' => '-- Semua Supplier --']])->concat(
+        $suppliers->map(fn($s) => [
+            'id'      => (string) $s->id,
+            'name'    => $s->name . ($s->code ? ' (' . $s->code . ')' : ''),
+            'subtext' => $s->code,
+        ])
+    );
+@endphp
 
+@section('content')
+<div class="animate-in flex flex-col gap-6" x-data="{
+    activeRow: null,
+    errorMsg: '',
+    getValues() {
+        const form = this.$refs.filterForm;
+        return {
+            supplierId: form?.querySelector('[name=supplier_id]')?.value || '',
+            status: form?.querySelector('[name=status]')?.value || '',
+            paymentStatus: form?.querySelector('[name=payment_status]')?.value || '',
+            billingStatus: form?.querySelector('[name=billing_status]')?.value || '',
+            dateFrom: form?.querySelector('[name=date_from]')?.value || '',
+            dateTo: form?.querySelector('[name=date_to]')?.value || '',
+        };
+    },
+    validateInputs() {
+        const { dateFrom, dateTo } = this.getValues();
+        if (!dateFrom || !dateTo) {
+            this.errorMsg = 'Tanggal Mulai (Start) dan Tanggal Akhir (End) wajib diisi terlebih dahulu.';
+            return false;
+        }
+        if (dateFrom > dateTo) {
+            this.errorMsg = 'Tanggal Mulai tidak boleh lebih besar dari Tanggal Akhir.';
+            return false;
+        }
+        this.errorMsg = '';
+        return true;
+    },
+    get queryParams() {
+        const { supplierId, status, paymentStatus, billingStatus, dateFrom, dateTo } = this.getValues();
+        return new URLSearchParams({
+            date_from: dateFrom,
+            date_to: dateTo,
+            supplier_id: supplierId,
+            status: status,
+            payment_status: paymentStatus,
+            billing_status: billingStatus
+        }).toString();
+    },
+    submitView(e) {
+        if (!this.validateInputs()) {
+            e.preventDefault();
+            return false;
+        }
+        return true;
+    },
+    exportPdf() {
+        if (!this.validateInputs()) return;
+        window.open('{{ route('purchase.reports.fulfillment.pdf') }}?' + this.queryParams, '_blank');
+    },
+    exportExcel() {
+        if (!this.validateInputs()) return;
+        window.location.href = '{{ route('purchase.reports.fulfillment.excel') }}?' + this.queryParams;
+    }
+}">
+    <div class="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1>Laporan Monitoring Fulfillment Purchase Order</h1>
+            <p>Pantau progres siklus lengkap pengadaan: pesanan (PO) &rarr; penerimaan gudang (LPB) &rarr; retur pembelian &rarr; penagihan (Invoice) &rarr; pelunasan hutang.</p>
+        </div>
+    </div>
+
+    @if(session('error'))
+    <div class="alert alert-danger" style="margin-bottom: 0; display: flex; align-items: center; gap: 10px;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 18px;"></i>
+        <div>{{ session('error') }}</div>
+    </div>
+    @endif
+
+    {{-- Filter Card (Model Horizontal Rapi seperti Laporan Arus Kas) --}}
+    <div class="card mb-0">
+        <div class="card-header">
+            <h3>Filter Status Pemenuhan PO</h3>
+        </div>
+        <div class="card-body">
+            <form x-ref="filterForm" method="GET" action="{{ route('purchase.reports.fulfillment') }}" @submit="submitView($event)">
+                <input type="hidden" name="view" value="1">
+
+                <div class="form-row form-row-3" style="margin-bottom: 14px; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 92px !important; margin-bottom: 0 !important; flex-shrink: 0;">Supplier</label>
+                        <div style="flex: 1; min-width: 0;">
+                            <x-searchable-select
+                                name="supplier_id"
+                                :options="$supplierFilterOptions"
+                                :value="$supplierId"
+                                placeholder="-- Semua Supplier --"
+                                search-placeholder="Cari nama atau kode supplier..."
+                            />
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 92px !important; margin-bottom: 0 !important; flex-shrink: 0;">Status PO</label>
+                        <div style="flex: 1; min-width: 0;">
+                            <select name="status" class="form-control" style="height: 40px !important; width: 100% !important;">
+                                <option value="">-- Semua Status --</option>
+                                <option value="draft" {{ $status === 'draft' ? 'selected' : '' }}>Draft</option>
+                                <option value="confirmed" {{ $status === 'confirmed' ? 'selected' : '' }}>Confirmed</option>
+                                <option value="partially_received" {{ $status === 'partially_received' ? 'selected' : '' }}>Sebagian Diterima</option>
+                                <option value="done" {{ $status === 'done' ? 'selected' : '' }}>Done / Selesai</option>
+                                <option value="cancelled" {{ $status === 'cancelled' ? 'selected' : '' }}>Cancelled</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 92px !important; margin-bottom: 0 !important; flex-shrink: 0;">Period <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <div style="flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+                            <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Mulai">
+                            <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Akhir">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row form-row-2" style="margin-bottom: 18px; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 92px !important; margin-bottom: 0 !important; flex-shrink: 0;">Status Bayar</label>
+                        <div style="flex: 1; min-width: 0;">
+                            <select name="payment_status" class="form-control" style="height: 40px !important; width: 100% !important;">
+                                <option value="">-- Semua Status Bayar --</option>
+                                <option value="no_invoice" {{ $paymentStatus === 'no_invoice' ? 'selected' : '' }}>Belum Ada Invoice</option>
+                                <option value="unpaid" {{ $paymentStatus === 'unpaid' ? 'selected' : '' }}>Belum Dibayar</option>
+                                <option value="partial" {{ $paymentStatus === 'partial' ? 'selected' : '' }}>Sebagian</option>
+                                <option value="paid" {{ $paymentStatus === 'paid' ? 'selected' : '' }}>Lunas</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 92px !important; margin-bottom: 0 !important; flex-shrink: 0;">Penagihan</label>
+                        <div style="flex: 1; min-width: 0;">
+                            <select name="billing_status" class="form-control" style="height: 40px !important; width: 100% !important;">
+                                <option value="">-- Semua Status Penagihan --</option>
+                                <option value="unbilled" {{ $billingStatus === 'unbilled' ? 'selected' : '' }}>Ada LPB Belum Di-Invoice</option>
+                                <option value="partial_billed" {{ $billingStatus === 'partial_billed' ? 'selected' : '' }}>Sebagian LPB Di-Invoice</option>
+                                <option value="fully_billed" {{ $billingStatus === 'fully_billed' ? 'selected' : '' }}>Semua LPB Sudah Di-Invoice</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <template x-if="errorMsg">
+                    <div style="margin-bottom: 14px; padding: 10px 14px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; color: #b91c1c; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span x-text="errorMsg"></span>
+                    </div>
+                </template>
+
+                <hr style="border:none; border-top:1px solid var(--border); margin: 0 0 18px 0;">
+
+                {{-- 4 Action Buttons Centered --}}
+                <div class="flex flex-wrap justify-center items-center gap-3">
+                    <button type="submit" class="btn btn-primary" style="height:40px; padding:0 18px; font-weight:600;">
+                        <i class="fa-solid fa-eye"></i> View Report
+                    </button>
+                    <button type="button" @click="exportPdf()" class="btn btn-danger" style="height:40px; padding:0 18px; font-weight:600;">
+                        <i class="fa-solid fa-file-pdf"></i> Export to PDF
+                    </button>
+                    <button type="button" @click="exportExcel()" class="btn btn-success" style="height:40px; padding:0 18px; font-weight:600; background:#16a34a; color:#fff; border-color:#16a34a;">
+                        <i class="fa-solid fa-file-excel"></i> Export to Excel
+                    </button>
+                    <a href="{{ route('purchase.reports.fulfillment') }}" class="btn btn-secondary" style="height:40px; padding:0 18px; font-weight:600; display:inline-flex; align-items:center;">
+                        <i class="fa-solid fa-rotate-left"></i> Clear
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if($hasViewed)
     {{-- Executive Summary KPI Cards --}}
-    <div class="grid grid-4" style="gap: 16px; margin-bottom: 20px;">
+    <div class="grid grid-4" style="gap: 16px;">
         <div class="card" style="border-left: 4px solid var(--primary); padding: 16px 20px;">
             <div style="font-size: 11.5px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">Total Purchase Order</div>
             <div style="font-size: 24px; font-weight: 700; color: var(--text-primary); margin-top: 4px;">
@@ -51,7 +212,7 @@
                 Rp {{ number_format($totalPaidAmount, 0, ',', '.') }}
             </div>
             <div style="font-size: 12px; color: #059669; margin-top: 4px; font-weight: 500;">
-                <i class="fa-solid fa-circle-check"></i> Kas Keluar Dibayarkan
+                Kas Keluar Dibayarkan
             </div>
         </div>
 
@@ -61,50 +222,10 @@
                 Rp {{ number_format($totalOutstandingAmount, 0, ',', '.') }}
             </div>
             <div style="font-size: 12px; color: #dc2626; margin-top: 4px; font-weight: 500;">
-                <i class="fa-solid fa-clock"></i> Belum Dibayarkan ke Supplier
+                Belum Dibayarkan ke Supplier
             </div>
         </div>
     </div>
-
-    {{-- Filter Bar --}}
-    <x-list-filter-bar :action="route('purchase.reports.fulfillment')" placeholder="Cari No. PO, Supplier..." :showDateFilter="true" dateFromParam="date_from" dateToParam="date_to">
-        <!-- Supplier Dropdown -->
-        <select name="supplier_id" class="form-control">
-            <option value="">-- Semua Supplier --</option>
-            @foreach($suppliers as $s)
-            <option value="{{ $s->id }}" {{ request('supplier_id') == $s->id ? 'selected' : '' }}>
-                {{ $s->name }}
-            </option>
-            @endforeach
-        </select>
-
-        <!-- Status PO Dropdown -->
-        <select name="status" class="form-control">
-            <option value="">-- Status PO --</option>
-            <option value="draft" {{ request('status') == 'draft' ? 'selected' : '' }}>Draft</option>
-            <option value="confirmed" {{ request('status') == 'confirmed' ? 'selected' : '' }}>Confirmed</option>
-            <option value="partially_received" {{ request('status') == 'partially_received' ? 'selected' : '' }}>Sebagian Diterima</option>
-            <option value="done" {{ request('status') == 'done' ? 'selected' : '' }}>Done / Selesai</option>
-            <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>Cancelled</option>
-        </select>
-
-        <!-- Status Bayar Dropdown -->
-        <select name="payment_status" class="form-control">
-            <option value="">-- Status Bayar --</option>
-            <option value="no_invoice" {{ request('payment_status') == 'no_invoice' ? 'selected' : '' }}>Belum Ada Invoice</option>
-            <option value="unpaid" {{ request('payment_status') == 'unpaid' ? 'selected' : '' }}>Belum Dibayar</option>
-            <option value="partial" {{ request('payment_status') == 'partial' ? 'selected' : '' }}>Sebagian</option>
-            <option value="paid" {{ request('payment_status') == 'paid' ? 'selected' : '' }}>Lunas</option>
-        </select>
-
-        <!-- Status Penagihan Dropdown -->
-        <select name="billing_status" class="form-control">
-            <option value="">-- Status Penagihan --</option>
-            <option value="unbilled" {{ request('billing_status') == 'unbilled' ? 'selected' : '' }}>Ada LPB Belum Di-Invoice</option>
-            <option value="partial_billed" {{ request('billing_status') == 'partial_billed' ? 'selected' : '' }}>Sebagian LPB Di-Invoice</option>
-            <option value="fully_billed" {{ request('billing_status') == 'fully_billed' ? 'selected' : '' }}>Semua LPB Sudah Di-Invoice</option>
-        </select>
-    </x-list-filter-bar>
 
     {{-- Tabel Monitoring Fulfillment --}}
     <div class="card" style="padding: 0; overflow: hidden;">
@@ -482,5 +603,6 @@
         </div>
         @endif
     </div>
+    @endif
 </div>
 @endsection
