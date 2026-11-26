@@ -25,7 +25,6 @@
             <tr>
                 <x-sortable-header column="code" title="Kode" />
                 <x-sortable-header column="name" title="Nama Supplier" />
-                <x-sortable-header column="contact_person" title="Contact Person" />
                 <th>Telepon</th>
                 <x-sortable-header column="payment_term" title="Payment Term" />
                 <th style="text-align:center;">Status</th>
@@ -46,9 +45,6 @@
                         {{ $s->name }}
                     </a>
                 </div>
-                @if($s->email)
-                <div style="font-size:12px; color:var(--text-secondary);">{{ $s->email }}</div>
-                @endif
             </td>
             <td>{{ $s->contact_person ?? '-' }}</td>
             <td>{{ $s->phone ?? '-' }}</td>

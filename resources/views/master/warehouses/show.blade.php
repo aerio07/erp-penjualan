@@ -1,103 +1,46 @@
 @extends('layouts.app')
-@section('title', 'Gudang — ' . $warehouse->name)
+@section('title', 'Detail Gudang — ' . $warehouse->name)
 @section('page-title', 'Detail Gudang')
 
 @section('content')
 <div class="animate-in">
-    <!-- Header (Template 3) -->
-    <x-detail-header
-        :title="$warehouse->name"
-        :back-url="route('master.warehouses.index')">
-        <x-slot:badge>
-            <span class="badge {{ $warehouse->is_active ? 'badge-done' : 'badge-cancelled' }}" style="font-size:11px; padding:3px 8px;">
-                {{ $warehouse->is_active ? 'Aktif' : 'Nonaktif' }}
-            </span>
-        </x-slot:badge>
-        <x-slot:subtitle>
-            Kode Gudang: <strong style="color:var(--primary);">{{ $warehouse->code }}</strong>
-        </x-slot:subtitle>
-        <x-slot:actions>
-            <form method="POST" action="{{ route('master.warehouses.toggle-status', $warehouse) }}" style="display:inline;" onsubmit="return confirm('Apakah Anda yakin ingin {{ $warehouse->is_active ? 'menonaktifkan' : 'mengaktifkan' }} gudang ini?');">
-                @csrf
-                @method('PATCH')
-                @if($warehouse->is_active)
-                    <button type="submit" class="btn btn-secondary" style="color:#b91c1c; border-color:#fca5a5;" title="Nonaktifkan Gudang">
-                        <i class="fa-solid fa-ban"></i> Nonaktifkan
-                    </button>
-                @else
-                    <button type="submit" class="btn btn-primary" style="background:#16a34a; border-color:#16a34a;" title="Aktifkan Gudang">
-                        <i class="fa-solid fa-check"></i> Aktifkan
-                    </button>
-                @endif
-            </form>
+    <x-page-header
+        :title="'Detail Gudang — ' . $warehouse->name"
+        subtitle="Tampilan detail informasi gudang (hanya lihat)"
+        :back-url="route('master.warehouses.index')"
+    />
 
-
-
-            <button type="button" data-confirm-delete="del-wh-show" data-name="{{ $warehouse->name }} ({{ $warehouse->code }})" class="btn btn-danger" title="Hapus Gudang">
-                <i class="fa-solid fa-trash"></i> Hapus
-            </button>
-            <form id="del-wh-show" method="POST" action="{{ route('master.warehouses.destroy', $warehouse) }}" style="display:none;">
-                @csrf
-                @method('DELETE')
-            </form>
-        </x-slot:actions>
-    </x-detail-header>
-
-    @if($warehouse->address)
-    <div class="card" style="margin-bottom:20px;">
-        <div class="card-body" style="display:flex; align-items:center; gap:12px;">
-            <i class="fa-solid fa-location-dot" style="color:var(--primary); font-size:18px;"></i>
-            <span style="color:var(--text-secondary);">{{ $warehouse->address }}</span>
-        </div>
-    </div>
-    @endif
-
-    <div class="card">
+    <div class="card w-full">
         <div class="card-header">
-            <h3><i class="fa-solid fa-cubes" style="color:var(--primary); margin-right:8px;"></i> Ringkasan Stok</h3>
-            <a href="{{ route('inventory.stock-card') }}?warehouse_id={{ $warehouse->id }}" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-rectangle-list"></i> Kartu Stok
-            </a>
+            <h3>Informasi Gudang</h3>
         </div>
-        <div class="table-responsive">
-            <table class="erp-table">
-                <thead>
-                    <tr>
-                        <th>SKU</th>
-                        <th>Produk</th>
-                        <th>Unit</th>
-                        <th style="text-align:right;">Stok</th>
-                        <th style="text-align:right;">Nilai (HPP)</th>
-                        <th style="text-align:center;">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($stockSummary as $item)
-                    <tr>
-                        <td style="font-weight:600; color:var(--primary);">{{ $item->sku }}</td>
-                        <td>{{ $item->name }}</td>
-                        <td>{{ $item->unit }}</td>
-                        <td style="text-align:right; font-weight:600;">{{ number_format($item->current_stock) }}</td>
-                        <td style="text-align:right;">Rp {{ number_format($item->stock_value ?? 0, 0, ',', '.') }}</td>
-                        <td style="text-align:center;">
-                            @if($item->current_stock <= 0)
-                                <span class="badge badge-cancelled">Habis</span>
-                            @elseif($item->current_stock <= $item->min_stock)
-                                <span class="badge badge-pending">Hampir Habis</span>
-                            @else
-                                <span class="badge badge-done">Aman</span>
-                            @endif
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="6" style="text-align:center; padding:36px; color:var(--text-secondary);">
-                            Belum ada stok di gudang ini
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
+        <div class="card-body">
+            <!-- Row 1: 3 Kolom (Kode, Nama Gudang, Status Gudang) -->
+            <div class="form-row form-row-3">
+                <div class="form-group">
+                    <label class="form-label">Kode Gudang</label>
+                    <input type="text" value="{{ $warehouse->code }}" class="form-control bg-slate-100 font-bold text-[#0e1b35]" readonly disabled>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Nama Gudang</label>
+                    <input type="text" value="{{ $warehouse->name }}" class="form-control bg-slate-50" readonly disabled>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Status Gudang</label>
+                    <select class="form-control bg-slate-50" disabled>
+                        <option value="1" {{ $warehouse->is_active ? 'selected' : '' }}>Aktif</option>
+                        <option value="0" {{ !$warehouse->is_active ? 'selected' : '' }}>Nonaktif</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Row 2: Alamat Lengkap Gudang -->
+            <div class="form-group mb-0">
+                <label class="form-label">Alamat Lengkap Gudang</label>
+                <textarea class="form-control bg-slate-50" rows="2" readonly disabled>{{ $warehouse->address ?: '-' }}</textarea>
+            </div>
         </div>
     </div>
 </div>

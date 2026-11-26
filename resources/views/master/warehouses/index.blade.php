@@ -20,69 +20,65 @@
         </select>
     </x-list-filter-bar>
 
-    <div class="grid grid-3" style="margin-bottom:24px;">
+    <x-data-table :paginator="$warehouses">
+        <x-slot:head>
+            <tr>
+                <x-sortable-header column="code" title="Kode Gudang" />
+                <x-sortable-header column="name" title="Nama Gudang" />
+                <th style="text-align:center; width:130px;">Status</th>
+                <th style="text-align:center; width:130px;">Aksi</th>
+            </tr>
+        </x-slot:head>
+
         @forelse($warehouses as $wh)
-        <div class="card" style="transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 24px rgba(0,0,0,0.08)';" onmouseout="this.style.transform='none';this.style.boxShadow='';">
-            <div class="card-body">
-                <div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:16px;">
-                    <div style="width:48px; height:48px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); display:flex; align-items:center; justify-content:center; color:white; font-size:20px;">
-                        <i class="fa-solid fa-warehouse"></i>
-                    </div>
-                    <form method="POST" action="{{ route('master.warehouses.toggle-status', $wh) }}" style="display:inline;">
-                        @csrf
-                        @method('PATCH')
-                        <button type="submit" style="background:none; border:none; padding:0; cursor:pointer;" title="Klik untuk {{ $wh->is_active ? 'menonaktifkan' : 'mengaktifkan' }} gudang ini">
-                            <span class="badge {{ $wh->is_active ? 'badge-done' : 'badge-cancelled' }}" style="cursor:pointer; transition:opacity 0.2s;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
-                                <i class="fa-solid {{ $wh->is_active ? 'fa-check' : 'fa-xmark' }}" style="font-size:10px; margin-right:3px;"></i>
-                                {{ $wh->is_active ? 'Aktif' : 'Nonaktif' }}
-                            </span>
-                        </button>
+        <tr>
+            <td style="font-weight:600; white-space:nowrap;">
+                <a href="{{ route('master.warehouses.show', $wh) }}" style="color:var(--primary); text-decoration:none;" title="Lihat Detail Gudang">
+                    {{ $wh->code }}
+                </a>
+            </td>
+            <td style="font-weight:600;">
+                <a href="{{ route('master.warehouses.show', $wh) }}" style="color:inherit; text-decoration:none;" title="Lihat Detail Gudang">
+                    {{ $wh->name }}
+                </a>
+            </td>
+            <td style="text-align:center;">
+                <form method="POST" action="{{ route('master.warehouses.toggle-status', $wh) }}" style="display:inline;">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit" style="background:none; border:none; padding:0; cursor:pointer;" title="Klik untuk {{ $wh->is_active ? 'menonaktifkan' : 'mengaktifkan' }} gudang ini">
+                        <span class="badge {{ $wh->is_active ? 'badge-done' : 'badge-cancelled' }}" style="cursor:pointer; transition:opacity 0.2s;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+                            <i class="fa-solid {{ $wh->is_active ? 'fa-check' : 'fa-xmark' }}" style="font-size:10px; margin-right:3px;"></i>
+                            {{ $wh->is_active ? 'Aktif' : 'Nonaktif' }}
+                        </span>
+                    </button>
+                </form>
+            </td>
+            <td class="col-actions" style="text-align:center;">
+                <div style="display:flex; gap:6px; justify-content:center;">
+                    <a href="{{ route('master.warehouses.show', $wh) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
+                        <i class="fa-solid fa-eye"></i>
+                    </a>
+                    <a href="{{ route('master.warehouses.edit', $wh) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
+                        <i class="fa-solid fa-pen"></i>
+                    </a>
+                    <button type="button" data-confirm-delete="del-wh-{{ $wh->id }}" data-name="{{ $wh->name }} ({{ $wh->code }})" class="btn btn-danger btn-sm btn-icon" title="Hapus Gudang">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                    <form id="del-wh-{{ $wh->id }}" method="POST" action="{{ route('master.warehouses.destroy', $wh) }}" style="display:none;">
+                        @csrf @method('DELETE')
                     </form>
                 </div>
-                <div style="font-weight:700; font-size:16px; margin-bottom:4px;">
-                    <a href="{{ route('master.warehouses.show', $wh) }}" style="color:inherit; text-decoration:none;">
-                        {{ $wh->name }}
-                    </a>
-                </div>
-                <div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px;">Kode: <strong style="color:var(--primary);">{{ $wh->code }}</strong></div>
-                @if($wh->address)
-                <div style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">
-                    <i class="fa-solid fa-location-dot" style="width:14px;"></i> {{ Str::limit($wh->address, 60) }}
-                </div>
-                @endif
-                <div style="display:flex; align-items:center; justify-content:space-between; padding-top:12px; border-top:1px solid var(--border);">
-                    <span style="font-size:12px; color:var(--text-secondary);">
-                        <i class="fa-solid fa-box"></i> {{ $wh->stock_movements_count }} transaksi
-                    </span>
-                    <div style="display:flex; gap:6px;">
-                        <a href="{{ route('master.warehouses.show', $wh) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Stok">
-                            <i class="fa-solid fa-eye"></i>
-                        </a>
-                        <a href="{{ route('master.warehouses.edit', $wh) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
-                            <i class="fa-solid fa-pen"></i>
-                        </a>
-                        <button type="button" data-confirm-delete="del-wh-{{ $wh->id }}" data-name="{{ $wh->name }} ({{ $wh->code }})" class="btn btn-danger btn-sm btn-icon" title="Hapus">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                        <form id="del-wh-{{ $wh->id }}" method="POST" action="{{ route('master.warehouses.destroy', $wh) }}" style="display:none;">@csrf @method('DELETE')</form>
-                    </div>
-                </div>
-            </div>
-        </div>
+            </td>
+        </tr>
         @empty
-        <div class="card" style="grid-column:span 3;">
-            <div class="card-body" style="text-align:center; padding:48px; color:var(--text-secondary);">
-                <i class="fa-solid fa-warehouse" style="font-size:36px; opacity:0.3; display:block; margin-bottom:12px;"></i>
-                Belum ada data gudang yang sesuai filter.
-            </div>
-        </div>
+        <tr>
+            <td colspan="4" style="text-align:center; padding:48px; color:var(--text-secondary);">
+                <i class="fa-solid fa-warehouse" style="font-size:32px; margin-bottom:12px; display:block; opacity:0.4;"></i>
+                Belum ada data gudang yang sesuai filter
+            </td>
+        </tr>
         @endforelse
-    </div>
-
-    @if($warehouses->hasPages())
-    <div style="padding:16px 20px; background:var(--card-bg, #fff); border-radius:10px; border:1px solid var(--border, #e5e7eb);">
-        {{ $warehouses->links() }}
-    </div>
-    @endif
+    </x-data-table>
 </div>
 @endsection
