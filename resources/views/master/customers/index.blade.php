@@ -38,7 +38,6 @@
             <tr>
                 <x-sortable-header column="code" title="Kode" />
                 <x-sortable-header column="name" title="Nama Customer" />
-                <x-sortable-header column="contact_person" title="Contact Person" />
                 <th>Sales PIC</th>
                 <th>Telepon</th>
                 <x-sortable-header column="tax_type" title="Tipe" />
@@ -62,18 +61,10 @@
                         {{ $c->name }}
                     </a>
                 </div>
-                @if($c->email)
-                <div style="font-size:12px; color:var(--text-secondary);">{{ $c->email }}</div>
-                @endif
             </td>
-            <td>{{ $c->contact_person ?? '-' }}</td>
             <td>{{ $c->salesPerson->name ?? '-' }}</td>
             <td>{{ $c->phone ?? '-' }}</td>
-            <td>
-                <span class="badge {{ $c->tax_type === 'pkp' ? 'badge-primary' : 'badge-pending' }}">
-                    {{ strtoupper($c->tax_type ?? 'NON_PKP') }}
-                </span>
-            </td>
+            <td>{{ $c->tax_type === 'pkp' ? 'PKP' : 'Non-PKP' }}</td>
             <td style="text-align:right;">Rp {{ number_format($c->credit_limit, 0, ',', '.') }}</td>
             <td>
                 @if($c->payment_term)
@@ -113,7 +104,7 @@
         </tr>
         @empty
         <tr>
-            <td colspan="10" style="text-align:center; padding:48px; color:var(--text-secondary);">
+            <td colspan="9" style="text-align:center; padding:48px; color:var(--text-secondary);">
                 <i class="fa-solid fa-users" style="font-size:32px; opacity:0.3; display:block; margin-bottom:12px;"></i>
                 Belum ada data customer yang sesuai filter
             </td>

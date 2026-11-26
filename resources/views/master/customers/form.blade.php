@@ -77,7 +77,6 @@
                         <label class="form-label">Kode Customer <span class="text-xs text-slate-400 font-normal lowercase">(otomatis sistem)</span></label>
                         @if(isset($customer))
                             <input type="text" name="code" value="{{ $customer->code }}" class="form-control bg-slate-100 font-bold text-[#0e1b35]" readonly title="Kode customer tetap">
-                            <span class="form-text" style="font-size:11px; color:var(--text-secondary); margin-top:3px;">Kode pengenal permanen customer.</span>
                         @else
                             <input type="text" value="[Dibuat Otomatis oleh Sistem]" class="form-control bg-slate-100 font-semibold text-slate-500 cursor-not-allowed" readonly style="border-style:dashed;">
                             <span class="form-text" style="font-size:11px; color:var(--text-secondary); margin-top:3px;">Format: CUST-XXXX digenerate saat disimpan.</span>
@@ -197,15 +196,11 @@
                     </div>
                 </div>
 
-                <!-- ========================================================= -->
-                <!-- INFORMASI PERPAJAKAN & IDENTITAS (SECTION) -->
-                <!-- ========================================================= -->
+                <!-- INFORMASI PERPAJAKAN & IDENTITAS -->
                 <div class="p-4 rounded-lg border border-border-light bg-[#FAF9FF] mb-5 w-full">
-                    <div class="flex items-center gap-2 mb-1">
-                        <span class="text-sm font-bold text-[#0e1b35] font-sans">Informasi Perpajakan & Identitas</span>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-[#E0E7FF] text-[#3730A3] border border-[#3730A3]/20">Status Pajak</span>
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="text-sm font-bold text-[#0e1b35] font-sans">Informasi Perpajakan &amp; Identitas</span>
                     </div>
-                    <p class="text-xs text-on-surface-variant mb-4">Klasifikasi Pengusaha Kena Pajak (PKP), NPWP perusahaan, atau NIK untuk customer non-pajak/perorangan.</p>
 
                     <div class="form-row form-row-3 mb-3">
                         <!-- Tipe Customer (PKP / Non-PKP) -->
@@ -215,9 +210,6 @@
                                 <option value="non_pkp">Non-PKP (Bukan Pengusaha Kena Pajak / Perorangan)</option>
                                 <option value="pkp">PKP (Pengusaha Kena Pajak / Badan)</option>
                             </select>
-                            <span class="form-text" style="font-size:11px; color:var(--text-secondary); margin-top:3px;">
-                                Customer PKP akan dapat diterbitkan Faktur Pajak resmi pada invoice penjualan.
-                            </span>
                             <template x-if="clientErrors.tax_type">
                                 <div class="invalid-feedback" style="display:flex; align-items:flex-start; gap:6px; color:#b91c1c; font-size:12px; margin-top:6px; background:#fef2f2; padding:8px 10px; border-radius:6px; border:1px solid #fecaca; line-height:1.4;">
                                     <i class="fa-solid fa-circle-exclamation" style="margin-top:2px; flex-shrink:0;"></i>
@@ -244,10 +236,6 @@
                                 class="form-control {{ $errors->has('npwp') ? 'is-invalid' : '' }}" 
                                 :required="taxType === 'pkp'"
                                 placeholder="00.000.000.0-000.000">
-                            <span class="form-text" style="font-size:11px; color:var(--text-secondary); margin-top:3px;">
-                                <span x-show="taxType === 'pkp'" class="text-red-600 font-semibold">Wajib diisi untuk customer PKP.</span>
-                                <span x-show="taxType !== 'pkp'">Opsional jika non-PKP.</span>
-                            </span>
                             <template x-if="clientErrors.npwp">
                                 <div class="invalid-feedback" style="display:flex; align-items:flex-start; gap:6px; color:#b91c1c; font-size:12px; margin-top:6px; background:#fef2f2; padding:8px 10px; border-radius:6px; border:1px solid #fecaca; line-height:1.4;">
                                     <i class="fa-solid fa-circle-exclamation" style="margin-top:2px; flex-shrink:0;"></i>
@@ -276,10 +264,6 @@
                                 minlength="16" maxlength="16" pattern="\d{16}" inputmode="numeric"
                                 title="Nomor NIK harus tepat 16 digit angka"
                                 @input="$event.target.value = $event.target.value.replace(/\D/g, '').slice(0, 16); clearError('nik');">
-                            <span class="form-text" style="font-size:11px; color:var(--text-secondary); margin-top:3px;">
-                                <span x-show="taxType === 'non_pkp'" class="text-red-600 font-semibold">Wajib diisi tepat 16 digit angka untuk customer Non-PKP (non-pajak).</span>
-                                <span x-show="taxType === 'pkp'">Opsional untuk perwakilan PKP (16 digit angka jika diisi).</span>
-                            </span>
                             <template x-if="clientErrors.nik">
                                 <div class="invalid-feedback" style="display:flex; align-items:flex-start; gap:6px; color:#b91c1c; font-size:12px; margin-top:6px; background:#fef2f2; padding:8px 10px; border-radius:6px; border:1px solid #fecaca; line-height:1.4;">
                                     <i class="fa-solid fa-circle-exclamation" style="margin-top:2px; flex-shrink:0;"></i>
@@ -322,13 +306,14 @@
                     </template>
                 </div>
 
-                <div class="form-group">
-                    <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
-                        <input type="checkbox" name="is_active" value="1"
-                            {{ old('is_active', $customer->is_active ?? true) ? 'checked' : '' }}
-                            style="width:16px; height:16px; cursor:pointer;">
-                        <span class="form-label" style="margin-bottom:0;">Customer Aktif</span>
-                    </label>
+                <div class="form-row form-row-4">
+                    <div class="form-group">
+                        <label class="form-label">Status Customer</label>
+                        <select name="is_active" class="form-control">
+                            <option value="1" {{ (string) old('is_active', isset($customer) ? ($customer->is_active ? '1' : '0') : '1') === '1' ? 'selected' : '' }}>Aktif</option>
+                            <option value="0" {{ (string) old('is_active', isset($customer) ? ($customer->is_active ? '1' : '0') : '1') === '0' ? 'selected' : '' }}>Nonaktif</option>
+                        </select>
+                    </div>
                 </div>
 
                 <x-form-actions 
