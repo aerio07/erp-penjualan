@@ -249,7 +249,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('receivables-upcoming/pdf', [ReportController::class, 'receivablesUpcomingPdf'])->name('receivables-upcoming.pdf');
             Route::get('receivables-upcoming/excel', [ReportController::class, 'receivablesUpcomingExcel'])->name('receivables-upcoming.excel');
             Route::get('payables-upcoming', [ReportController::class, 'payablesUpcoming'])->name('payables-upcoming');
+            Route::get('payables-upcoming/pdf', [ReportController::class, 'payablesUpcomingPdf'])->name('payables-upcoming.pdf');
+            Route::get('payables-upcoming/excel', [ReportController::class, 'payablesUpcomingExcel'])->name('payables-upcoming.excel');
             Route::get('payables-by-vendor', [ReportController::class, 'payablesByVendor'])->name('payables-by-vendor');
+            Route::get('payables-by-vendor/pdf', [ReportController::class, 'payablesByVendorPdf'])->name('payables-by-vendor.pdf');
+            Route::get('payables-by-vendor/excel', [ReportController::class, 'payablesByVendorExcel'])->name('payables-by-vendor.excel');
             Route::get('receivables-by-customer', [ReportController::class, 'receivablesByCustomer'])->name('receivables-by-customer');
             Route::get('receivables-by-customer/pdf', [ReportController::class, 'receivablesByCustomerPdf'])->name('receivables-by-customer.pdf');
             Route::get('receivables-by-customer/excel', [ReportController::class, 'receivablesByCustomerExcel'])->name('receivables-by-customer.excel');

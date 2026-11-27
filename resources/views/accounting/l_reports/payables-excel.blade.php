@@ -11,59 +11,106 @@
     </style>
 </head>
 <body>
+@if($reportType === 'SUMMARY')
     <table>
-        <tr>
-            <td colspan="10" class="font-bold" style="font-size: 14px; border: none;">LAPORAN UMUR HUTANG (AP AGING)</td>
-        </tr>
-        <tr>
-            <td colspan="10" style="border: none;">
-                Supplier: {{ $selectedSupplierName }} | Kategori Umur: {{ $selectedBucketLabel }} | Per Tanggal: {{ now()->format('d/m/Y') }}
-            </td>
-        </tr>
-        <tr><td colspan="10" style="border: none;"></td></tr>
+        <tr><td colspan="9" class="font-bold" style="font-size: 14px; border: none;">LAPORAN UMUR HUTANG (AP AGING) - SUMMARY</td></tr>
+        <tr><td colspan="9" style="border: none;">Supplier: {{ $selectedSupplierName }} | Kategori Umur: {{ $selectedBucketLabel }} | Per Tanggal: {{ now()->format('d/m/Y') }}</td></tr>
+        <tr><td colspan="9" style="border: none;"></td></tr>
         <thead>
             <tr>
                 <th class="text-center">No</th>
-                <th>No. Invoice</th>
                 <th>Supplier</th>
-                <th>Tgl Invoice</th>
-                <th>Jatuh Tempo</th>
-                <th class="text-center">Umur (Aging)</th>
-                <th class="text-right">Nominal Tagihan (Rp)</th>
-                <th class="text-right">Debit Note (Rp)</th>
-                <th class="text-right">Credit Note (Rp)</th>
-                <th class="text-right">Sisa Hutang (Rp)</th>
+                <th class="text-right">Total Dibayar (Rp)</th>
+                <th class="text-right">Total Payables (Rp)</th>
+                <th class="text-right">Belum Jatuh Tempo (Rp)</th>
+                <th class="text-right">1 - 30 Hari (Rp)</th>
+                <th class="text-right">31 - 60 Hari (Rp)</th>
+                <th class="text-right">61 - 90 Hari (Rp)</th>
+                <th class="text-right">&gt; 90 Hari (Rp)</th>
             </tr>
         </thead>
         <tbody>
-            @foreach($openInvoices as $i => $inv)
+            @foreach($summaryRows as $i => $row)
             <tr>
                 <td class="text-center">{{ $i + 1 }}</td>
-                <td>{{ $inv->invoice_number }}</td>
-                <td>{{ $inv->purchaseOrder?->supplier?->name ?? '-' }}</td>
-                <td>{{ $inv->invoice_date ? $inv->invoice_date->format('d/m/Y') : '-' }}</td>
-                <td>{{ $inv->due_date ? $inv->due_date->format('d/m/Y') : '-' }}</td>
-                <td class="text-center">
-                    @if($inv->aging_bucket === 'current') Belum Jatuh Tempo
-                    @elseif($inv->aging_bucket === '1_30') 1 - 30 Hari
-                    @elseif($inv->aging_bucket === '31_60') 31 - 60 Hari
-                    @elseif($inv->aging_bucket === '61_90') 61 - 90 Hari
-                    @else &gt; 90 Hari
-                    @endif
-                </td>
-                <td class="text-right">{{ round($inv->effective_total_amount, 2) }}</td>
-                <td class="text-right">{{ round($inv->total_debit_note_amount, 2) }}</td>
-                <td class="text-right">{{ round($inv->total_credit_note_amount, 2) }}</td>
-                <td class="text-right">{{ round($inv->outstanding_amount, 2) }}</td>
+                <td>{{ $row->supplier_code !== '-' ? $row->supplier_code . ' - ' : '' }}{{ $row->supplier_name }}</td>
+                <td class="text-right">{{ round($row->total_paid, 2) }}</td>
+                <td class="text-right">{{ round($row->total_payable, 2) }}</td>
+                <td class="text-right">{{ round($row->bucket_current, 2) }}</td>
+                <td class="text-right">{{ round($row->bucket_1_30, 2) }}</td>
+                <td class="text-right">{{ round($row->bucket_31_60, 2) }}</td>
+                <td class="text-right">{{ round($row->bucket_61_90, 2) }}</td>
+                <td class="text-right">{{ round($row->bucket_over_90, 2) }}</td>
             </tr>
             @endforeach
         </tbody>
         <tfoot>
             <tr style="background-color: #f1f5f9;" class="font-bold">
-                <td colspan="9" class="text-right">TOTAL SISA HUTANG</td>
+                <td colspan="2" class="text-right">TOTAL KESELURUHAN</td>
+                <td class="text-right">{{ round($totalPaid, 2) }}</td>
                 <td class="text-right">{{ round($totalOutstanding, 2) }}</td>
+                <td class="text-right">{{ round($bucketCurrent, 2) }}</td>
+                <td class="text-right">{{ round($bucket1to30, 2) }}</td>
+                <td class="text-right">{{ round($bucket31to60, 2) }}</td>
+                <td class="text-right">{{ round($bucket61to90, 2) }}</td>
+                <td class="text-right">{{ round($bucketOver90, 2) }}</td>
             </tr>
         </tfoot>
     </table>
+@else
+    <table>
+        <tr><td colspan="12" class="font-bold" style="font-size: 14px; border: none;">LAPORAN UMUR HUTANG (AP AGING) - DETAIL</td></tr>
+        <tr><td colspan="12" style="border: none;">Supplier: {{ $selectedSupplierName }} | Kategori Umur: {{ $selectedBucketLabel }} | Per Tanggal: {{ now()->format('d/m/Y') }}</td></tr>
+        <tr><td colspan="12" style="border: none;"></td></tr>
+        <thead>
+            <tr>
+                <th class="text-center">No</th>
+                <th>Supplier</th>
+                <th>No. Invoice</th>
+                <th>Tgl Invoice</th>
+                <th>Jatuh Tempo</th>
+                <th class="text-right">Total Dibayar (Rp)</th>
+                <th class="text-right">Total Payables (Rp)</th>
+                <th class="text-right">Belum Jatuh Tempo (Rp)</th>
+                <th class="text-right">1 - 30 Hari (Rp)</th>
+                <th class="text-right">31 - 60 Hari (Rp)</th>
+                <th class="text-right">61 - 90 Hari (Rp)</th>
+                <th class="text-right">&gt; 90 Hari (Rp)</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach($summaryRows as $sIdx => $row)
+                @foreach($row->invoices as $invIdx => $inv)
+                <tr>
+                    <td class="text-center">{{ $invIdx === 0 ? $sIdx + 1 : '' }}</td>
+                    <td>{{ $invIdx === 0 ? (($row->supplier_code !== '-' ? $row->supplier_code . ' - ' : '') . $row->supplier_name) : '' }}</td>
+                    <td>{{ $inv->invoice_number }}</td>
+                    <td>{{ $inv->invoice_date ? $inv->invoice_date->format('d/m/Y') : '-' }}</td>
+                    <td>{{ $inv->due_date ? $inv->due_date->format('d/m/Y') : '-' }}</td>
+                    <td class="text-right">{{ round($inv->total_paid, 2) }}</td>
+                    <td class="text-right">{{ round($inv->outstanding_amount, 2) }}</td>
+                    <td class="text-right">{{ $inv->aging_bucket === 'current' ? round($inv->outstanding_amount, 2) : 0 }}</td>
+                    <td class="text-right">{{ $inv->aging_bucket === '1_30' ? round($inv->outstanding_amount, 2) : 0 }}</td>
+                    <td class="text-right">{{ $inv->aging_bucket === '31_60' ? round($inv->outstanding_amount, 2) : 0 }}</td>
+                    <td class="text-right">{{ $inv->aging_bucket === '61_90' ? round($inv->outstanding_amount, 2) : 0 }}</td>
+                    <td class="text-right">{{ $inv->aging_bucket === 'over_90' ? round($inv->outstanding_amount, 2) : 0 }}</td>
+                </tr>
+                @endforeach
+            @endforeach
+        </tbody>
+        <tfoot>
+            <tr style="background-color: #f1f5f9;" class="font-bold">
+                <td colspan="5" class="text-right">TOTAL KESELURUHAN</td>
+                <td class="text-right">{{ round($totalPaid, 2) }}</td>
+                <td class="text-right">{{ round($totalOutstanding, 2) }}</td>
+                <td class="text-right">{{ round($bucketCurrent, 2) }}</td>
+                <td class="text-right">{{ round($bucket1to30, 2) }}</td>
+                <td class="text-right">{{ round($bucket31to60, 2) }}</td>
+                <td class="text-right">{{ round($bucket61to90, 2) }}</td>
+                <td class="text-right">{{ round($bucketOver90, 2) }}</td>
+            </tr>
+        </tfoot>
+    </table>
+@endif
 </body>
 </html>

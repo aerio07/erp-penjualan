@@ -8,29 +8,30 @@
     getValues() {
         const form = this.$refs.filterForm;
         return {
+            reportType: form?.querySelector('[name=report_type]')?.value || '',
             supplierId: form?.querySelector('[name=supplier_id]')?.value || '',
-            agingBucket: form?.querySelector('[name=aging_bucket]')?.value || '',
+            agingBucket: form?.querySelector('[name=aging_bucket]')?.value || 'ALL',
         };
     },
     validateInputs() {
-        const { supplierId, agingBucket } = this.getValues();
-        if (!supplierId) {
-            this.errorMsg = 'Supplier wajib dipilih terlebih dahulu.';
-            return false;
-        }
-        if (!agingBucket) {
-            this.errorMsg = 'Kategori Umur (Aging) wajib dipilih terlebih dahulu.';
+        const { reportType } = this.getValues();
+        if (!reportType) {
+            this.errorMsg = 'Type laporan (SUMMARY / DETAIL) wajib dipilih terlebih dahulu.';
             return false;
         }
         this.errorMsg = '';
         return true;
     },
     get queryParams() {
-        const { supplierId, agingBucket } = this.getValues();
-        return new URLSearchParams({
-            supplier_id: supplierId,
-            aging_bucket: agingBucket
-        }).toString();
+        const { reportType, supplierId, agingBucket } = this.getValues();
+        const params = {
+            report_type: reportType,
+            aging_bucket: agingBucket || 'ALL',
+        };
+        if (supplierId) {
+            params.supplier_id = supplierId;
+        }
+        return new URLSearchParams(params).toString();
     },
     submitView(e) {
         if (!this.validateInputs()) {
@@ -51,15 +52,7 @@
     <div class="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
             <h1>Umur Hutang (AP Aging)</h1>
-            <p>Rincian kewajiban pembayaran ke supplier dikelompokkan berdasarkan umur jatuh tempo</p>
-        </div>
-        <div class="flex items-center gap-2 flex-wrap">
-            <a href="{{ route('accounting.reports.payables-by-vendor') }}" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-truck-field"></i> Rekap per Supplier
-            </a>
-            <a href="{{ route('accounting.reports.payables-upcoming') }}" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-calendar-week"></i> Jatuh Tempo
-            </a>
+            <p>Analisis umur hutang pembelian dalam mode Summary (per Supplier) atau Detail (per Invoice)</p>
         </div>
     </div>
 
@@ -76,41 +69,41 @@
             <h3>Filter Laporan Umur Hutang</h3>
         </div>
         <div class="card-body">
-            <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.payables') }}" @submit="submitView($event)">
+            <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.payables') }}" @submit="submitView($event)" novalidate>
                 <input type="hidden" name="view" value="1">
 
-                <div class="form-row" style="margin-bottom: 18px; align-items: center;">
-                    {{-- Kiri: Supplier (Searchable Select) --}}
-                    @php
-                        $supplierOptions = collect([
-                            ['value' => 'ALL', 'label' => 'Semua Supplier'],
-                        ])->merge(
-                            $suppliers->map(fn($s) => [
-                                'value' => (string) $s->id,
-                                'label' => ($s->code ? "[{$s->code}] " : '') . $s->name,
-                            ])
-                        )->values()->all();
-                    @endphp
+                <div class="form-row form-row-3" style="margin-bottom: 18px; align-items: center;">
+                    {{-- Kiri: Type (SUMMARY / DETAIL) --}}
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 90px !important; margin-bottom: 0 !important; flex-shrink: 0;">Supplier <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Type <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <div style="flex: 1; min-width: 0;">
+                            <select name="report_type" class="form-control" style="height: 40px !important; width: 100% !important;">
+                                <option value="">-- Pilih Tipe --</option>
+                                <option value="SUMMARY" {{ $reportType === 'SUMMARY' ? 'selected' : '' }}>SUMMARY (Per Supplier)</option>
+                                <option value="DETAIL" {{ $reportType === 'DETAIL' ? 'selected' : '' }}>DETAIL (Per Invoice)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {{-- Tengah: Supplier (Searchable, Opsional) --}}
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Supplier</label>
                         <div style="flex: 1; min-width: 0;">
                             <x-searchable-select
                                 name="supplier_id"
-                                :options="$supplierOptions"
+                                :options="$suppliers"
                                 :value="$supplierId"
-                                placeholder="-- Cari / Pilih Supplier --"
-                                searchPlaceholder="Cari kode atau nama supplier..."
-                                :required="true"
+                                placeholder="-- Semua Supplier --"
+                                search-placeholder="Cari kode atau nama supplier..."
                             />
                         </div>
                     </div>
 
-                    {{-- Kanan: Umur (Aging) --}}
+                    {{-- Kanan: Umur (Aging, Opsional) --}}
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 90px !important; margin-bottom: 0 !important; flex-shrink: 0;">Umur <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Umur</label>
                         <div style="flex: 1; min-width: 0;">
-                            <select name="aging_bucket" class="form-control" required style="height: 40px !important; width: 100% !important;">
-                                <option value="" {{ $agingBucket === '' ? 'selected' : '' }}>-- Pilih Kategori Umur --</option>
+                            <select name="aging_bucket" class="form-control" style="height: 40px !important; width: 100% !important;">
                                 <option value="ALL" {{ $agingBucket === 'ALL' ? 'selected' : '' }}>Semua Umur</option>
                                 <option value="current" {{ $agingBucket === 'current' ? 'selected' : '' }}>Belum Jatuh Tempo</option>
                                 <option value="1_30" {{ $agingBucket === '1_30' ? 'selected' : '' }}>1 - 30 Hari</option>
@@ -155,7 +148,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         <div class="stat-card border-l-4 border-[#03193c]" style="padding: 12px 14px !important; gap: 10px !important;">
             <div class="stat-icon" style="background:#e2e8f0; color:#03193c; width: 38px !important; height: 38px !important; min-width: 38px !important; font-size: 16px !important;">
-                <i class="fa-solid fa-sack-dollar"></i>
+                <i class="fa-solid fa-file-invoice-dollar"></i>
             </div>
             <div class="stat-info" style="min-width: 0;">
                 <div class="stat-label" style="font-size: 10.5px !important; margin-bottom: 2px !important;">Total Hutang</div>
@@ -231,85 +224,66 @@
     <div class="card mb-0">
         @if($hasViewed)
         <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <h3>Rincian Umur Hutang ({{ $selectedSupplierName }})</h3>
+            <h3>
+                {{ $reportType === 'SUMMARY' ? 'Summary Umur Hutang per Supplier' : 'Detail Umur Hutang per Invoice' }}
+                ({{ $selectedSupplierName }})
+            </h3>
             <span style="font-size:12px; color:var(--text-secondary);">
-                Filter: {{ $selectedBucketLabel }} • {{ $openInvoices->count() }} invoice
+                Umur: {{ $selectedBucketLabel }} &bull;
+                {{ $reportType === 'SUMMARY' ? $summaryRows->count() . ' supplier' : $openInvoices->count() . ' invoice' }}
             </span>
         </div>
         @endif
+
         <div class="table-responsive mb-0">
-            <table class="erp-table">
-                <thead>
-                    <tr>
-                        <th style="width:40px; text-align:center;">No</th>
-                        <th>No. Invoice</th>
-                        <th>Supplier</th>
-                        <th>Tgl Invoice</th>
-                        <th>Jatuh Tempo</th>
-                        <th style="text-align:center;">Umur (Aging)</th>
-                        <th style="text-align:right;">Nominal Tagihan</th>
-                        <th style="text-align:right;">Sisa Hutang</th>
-                        <th style="text-align:center;">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if(!$hasViewed)
-                    <tr>
-                        <td colspan="9" class="text-center py-10 text-slate-400 font-sans">
-                            No data found. Silakan pilih <strong>Supplier</strong> dan <strong>Umur</strong> terlebih dahulu, lalu klik <strong>View Report</strong>.
-                        </td>
-                    </tr>
-                    @else
-                        @forelse($openInvoices as $i => $inv)
+            @if(!$hasViewed)
+                <table class="erp-table">
+                    <tbody>
+                        <tr>
+                            <td class="text-center py-10 text-slate-400 font-sans">
+                                No data found. Silakan pilih <strong>Type (SUMMARY / DETAIL)</strong> terlebih dahulu, lalu klik <strong>View Report</strong>.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            @elseif($reportType === 'SUMMARY')
+                <table class="erp-table">
+                    <thead>
+                        <tr>
+                            <th style="width:45px; text-align:center;">No</th>
+                            <th>Supplier</th>
+                            <th style="text-align:right; white-space:nowrap;">Total Dibayar</th>
+                            <th style="text-align:right; white-space:nowrap;">Total Payables</th>
+                            <th style="text-align:right; white-space:nowrap;">Belum Jatuh Tempo</th>
+                            <th style="text-align:right; white-space:nowrap;">1 - 30 Hari</th>
+                            <th style="text-align:right; white-space:nowrap;">31 - 60 Hari</th>
+                            <th style="text-align:right; white-space:nowrap;">61 - 90 Hari</th>
+                            <th style="text-align:right; white-space:nowrap;">&gt; 90 Hari</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($summaryRows as $i => $row)
                         <tr>
                             <td style="text-align:center;">{{ $i + 1 }}</td>
-                            <td style="font-family:monospace; font-weight:600;">
-                                <a href="{{ route('purchase.invoices.show', $inv) }}" class="text-[#03193c] hover:underline">
-                                    {{ $inv->invoice_number }}
-                                </a>
+                            <td>
+                                <div class="font-semibold text-slate-900">
+                                    {{ $row->supplier_code !== '-' ? $row->supplier_code . ' - ' : '' }}{{ $row->supplier_name }}
+                                </div>
+                                <div style="font-size: 11px; color: var(--text-secondary);">
+                                    {{ $row->invoice_count }} invoice belum lunas
+                                </div>
                             </td>
-                            <td class="font-medium">{{ $inv->purchaseOrder?->supplier?->name ?? '-' }}</td>
-                            <td>{{ $inv->invoice_date ? $inv->invoice_date->format('d/m/Y') : '-' }}</td>
-                            <td>{{ $inv->due_date ? $inv->due_date->format('d/m/Y') : '-' }}</td>
-                            <td style="text-align:center;">
-                                @if($inv->aging_bucket === 'current')
-                                    <span class="badge badge-done" style="background:#e0f2fe; color:#0369a1; border-color:#bae6fd;">Belum Jatuh Tempo</span>
-                                @elseif($inv->aging_bucket === '1_30')
-                                    <span class="badge" style="background:#fef3c7; color:#b45309; border-color:#fde68a;">1 - 30 Hari</span>
-                                @elseif($inv->aging_bucket === '31_60')
-                                    <span class="badge" style="background:#ffedd5; color:#c2410c; border-color:#fed7aa;">31 - 60 Hari</span>
-                                @elseif($inv->aging_bucket === '61_90')
-                                    <span class="badge badge-cancelled" style="background:#fee2e2; color:#b91c1c; border-color:#fecaca;">61 - 90 Hari</span>
-                                @else
-                                    <span class="badge badge-cancelled" style="background:#7f1d1d; color:#ffffff; border-color:#991b1b;">&gt; 90 Hari</span>
-                                @endif
+                            <td style="text-align:right; font-weight:600; color:#059669;">
+                                Rp {{ number_format($row->total_paid, 0, ',', '.') }}
                             </td>
-                            <td style="text-align:right;">
-                                Rp {{ number_format($inv->effective_total_amount, 0, ',', '.') }}
-                                @if($inv->total_reversed_amount > 0)
-                                    <div class="text-[11px] text-slate-400">
-                                        Retur: -Rp {{ number_format($inv->total_reversed_amount, 0, ',', '.') }}
-                                    </div>
-                                @endif
-                                @if($inv->total_debit_note_amount > 0)
-                                    <div class="text-[11px] text-emerald-600">
-                                        Debit Note: -Rp {{ number_format($inv->total_debit_note_amount, 0, ',', '.') }}
-                                    </div>
-                                @endif
-                                @if($inv->total_credit_note_amount > 0)
-                                    <div class="text-[11px] text-amber-600">
-                                        Credit Note: +Rp {{ number_format($inv->total_credit_note_amount, 0, ',', '.') }}
-                                    </div>
-                                @endif
+                            <td style="text-align:right; font-weight:700; color:#0f172a;">
+                                Rp {{ number_format($row->total_payable, 0, ',', '.') }}
                             </td>
-                            <td style="text-align:right;" class="font-bold text-rose-600">
-                                Rp {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
-                            </td>
-                            <td style="text-align:center;">
-                                <a href="{{ route('purchase.payments.create') }}?invoice_id={{ $inv->id }}" class="btn btn-success btn-sm">
-                                    <i class="fa-solid fa-money-check-dollar"></i> Bayar Hutang
-                                </a>
-                            </td>
+                            <td style="text-align:right;">Rp {{ number_format($row->bucket_current, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:{{ $row->bucket_1_30 > 0 ? '#d97706' : 'inherit' }};">Rp {{ number_format($row->bucket_1_30, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:{{ $row->bucket_31_60 > 0 ? '#ea580c' : 'inherit' }};">Rp {{ number_format($row->bucket_31_60, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:{{ $row->bucket_61_90 > 0 ? '#dc2626' : 'inherit' }};">Rp {{ number_format($row->bucket_61_90, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:{{ $row->bucket_over_90 > 0 ? '#991b1b' : 'inherit' }};">Rp {{ number_format($row->bucket_over_90, 0, ',', '.') }}</td>
                         </tr>
                         @empty
                         <tr>
@@ -318,18 +292,104 @@
                             </td>
                         </tr>
                         @endforelse
+                    </tbody>
+                    @if($summaryRows->isNotEmpty())
+                    <tfoot>
+                        <tr style="background:#f1f5f9; font-weight:800;">
+                            <td colspan="2" style="text-align:right;">TOTAL KESELURUHAN:</td>
+                            <td style="text-align:right; color:#059669;">Rp {{ number_format($totalPaid, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#0f172a;">Rp {{ number_format($totalOutstanding, 0, ',', '.') }}</td>
+                            <td style="text-align:right;">Rp {{ number_format($bucketCurrent, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#d97706;">Rp {{ number_format($bucket1to30, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#ea580c;">Rp {{ number_format($bucket31to60, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#dc2626;">Rp {{ number_format($bucket61to90, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#991b1b;">Rp {{ number_format($bucketOver90, 0, ',', '.') }}</td>
+                        </tr>
+                    </tfoot>
                     @endif
-                </tbody>
-                @if($hasViewed)
-                <tfoot>
-                    <tr style="background:#f1f5f9; font-weight:700;">
-                        <td colspan="7" style="text-align:right;">TOTAL SISA HUTANG:</td>
-                        <td style="text-align:right; color:#dc2626; font-size:14px;">Rp {{ number_format($totalOutstanding, 0, ',', '.') }}</td>
-                        <td></td>
-                    </tr>
-                </tfoot>
-                @endif
-            </table>
+                </table>
+            @else
+                <table class="erp-table">
+                    <thead>
+                        <tr>
+                            <th style="width:45px; text-align:center;">No</th>
+                            <th>Supplier</th>
+                            <th style="white-space:nowrap;">No. Invoice</th>
+                            <th style="white-space:nowrap;">Tgl Invoice</th>
+                            <th style="white-space:nowrap;">Jatuh Tempo</th>
+                            <th style="text-align:right; white-space:nowrap;">Total Dibayar</th>
+                            <th style="text-align:right; white-space:nowrap;">Total Payables</th>
+                            <th style="text-align:right; white-space:nowrap;">Belum Jatuh Tempo</th>
+                            <th style="text-align:right; white-space:nowrap;">1 - 30 Hari</th>
+                            <th style="text-align:right; white-space:nowrap;">31 - 60 Hari</th>
+                            <th style="text-align:right; white-space:nowrap;">61 - 90 Hari</th>
+                            <th style="text-align:right; white-space:nowrap;">&gt; 90 Hari</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($summaryRows as $sIdx => $row)
+                            @foreach($row->invoices as $invIdx => $inv)
+                            <tr>
+                                <td style="text-align:center;">{{ $invIdx === 0 ? $sIdx + 1 : '' }}</td>
+                                <td class="font-semibold text-slate-900">
+                                    @if($invIdx === 0)
+                                        {{ $row->supplier_code !== '-' ? $row->supplier_code . ' - ' : '' }}{{ $row->supplier_name }}
+                                    @endif
+                                </td>
+                                <td style="font-family:monospace; font-weight:600; white-space:nowrap;">
+                                    <a href="{{ route('purchase.invoices.show', $inv) }}" class="text-[#03193c] hover:underline">
+                                        {{ $inv->invoice_number }}
+                                    </a>
+                                </td>
+                                <td style="white-space:nowrap;">{{ $inv->invoice_date ? $inv->invoice_date->format('d/m/Y') : '-' }}</td>
+                                <td style="white-space:nowrap;">{{ $inv->due_date ? $inv->due_date->format('d/m/Y') : '-' }}</td>
+                                <td style="text-align:right; font-weight:600; color:#059669; white-space:nowrap;">
+                                    Rp {{ number_format($inv->total_paid, 0, ',', '.') }}
+                                </td>
+                                <td style="text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">
+                                    Rp {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
+                                </td>
+                                <td style="text-align:right; white-space:nowrap;">
+                                    Rp {{ number_format($inv->aging_bucket === 'current' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
+                                </td>
+                                <td style="text-align:right; white-space:nowrap; color:{{ $inv->aging_bucket === '1_30' ? '#d97706' : 'inherit' }};">
+                                    Rp {{ number_format($inv->aging_bucket === '1_30' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
+                                </td>
+                                <td style="text-align:right; white-space:nowrap; color:{{ $inv->aging_bucket === '31_60' ? '#ea580c' : 'inherit' }};">
+                                    Rp {{ number_format($inv->aging_bucket === '31_60' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
+                                </td>
+                                <td style="text-align:right; white-space:nowrap; color:{{ $inv->aging_bucket === '61_90' ? '#dc2626' : 'inherit' }};">
+                                    Rp {{ number_format($inv->aging_bucket === '61_90' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
+                                </td>
+                                <td style="text-align:right; white-space:nowrap; color:{{ $inv->aging_bucket === 'over_90' ? '#991b1b' : 'inherit' }};">
+                                    Rp {{ number_format($inv->aging_bucket === 'over_90' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
+                                </td>
+                            </tr>
+                            @endforeach
+                        @empty
+                        <tr>
+                            <td colspan="12" class="text-center py-8 text-slate-400 font-sans">
+                                Tidak ada hutang beredar pada filter yang dipilih.
+                            </td>
+                        </tr>
+                        @endforelse
+                    </tbody>
+                    @if($openInvoices->isNotEmpty())
+                    <tfoot>
+                        <tr style="background:#f1f5f9; font-weight:800;">
+                            <td colspan="5" style="text-align:right;">TOTAL KESELURUHAN:</td>
+                            <td style="text-align:right; color:#059669; white-space:nowrap;">Rp {{ number_format($totalPaid, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#0f172a; white-space:nowrap;">Rp {{ number_format($totalOutstanding, 0, ',', '.') }}</td>
+                            <td style="text-align:right; white-space:nowrap;">Rp {{ number_format($bucketCurrent, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#d97706; white-space:nowrap;">Rp {{ number_format($bucket1to30, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#ea580c; white-space:nowrap;">Rp {{ number_format($bucket31to60, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#dc2626; white-space:nowrap;">Rp {{ number_format($bucket61to90, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#991b1b; white-space:nowrap;">Rp {{ number_format($bucketOver90, 0, ',', '.') }}</td>
+                        </tr>
+                    </tfoot>
+                    @endif
+                </table>
+            @endif
         </div>
     </div>
 </div>

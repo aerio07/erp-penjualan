@@ -967,26 +967,28 @@ class ReportController extends Controller
 
     public function payablesPdf(Request $request)
     {
-        if (!$request->filled('supplier_id') || !$request->filled('aging_bucket')) {
+        $reportType = strtoupper((string) $request->input('report_type', ''));
+        if (!in_array($reportType, ['SUMMARY', 'DETAIL'], true)) {
             return redirect()->route('accounting.reports.payables')
-                ->with('error', 'Silakan pilih Supplier dan Kategori Umur terlebih dahulu.');
+                ->with('error', 'Silakan pilih Type (SUMMARY / DETAIL) terlebih dahulu.');
         }
 
         $data = $this->payablesData($request, true);
-        $filename = 'Laporan-Umur-Hutang-' . date('Y-m-d');
+        $filename = 'Laporan-Umur-Hutang-' . $data['reportType'] . '-' . date('Y-m-d');
 
         return $this->streamPdf('pdf.accounting-payables', $data, $filename, 'a4', 'landscape');
     }
 
     public function payablesExcel(Request $request)
     {
-        if (!$request->filled('supplier_id') || !$request->filled('aging_bucket')) {
+        $reportType = strtoupper((string) $request->input('report_type', ''));
+        if (!in_array($reportType, ['SUMMARY', 'DETAIL'], true)) {
             return redirect()->route('accounting.reports.payables')
-                ->with('error', 'Silakan pilih Supplier dan Kategori Umur terlebih dahulu.');
+                ->with('error', 'Silakan pilih Type (SUMMARY / DETAIL) terlebih dahulu.');
         }
 
         $data = $this->payablesData($request, true);
-        $filename = 'Laporan-Umur-Hutang-' . date('Y-m-d') . '.xls';
+        $filename = 'Laporan-Umur-Hutang-' . $data['reportType'] . '-' . date('Y-m-d') . '.xls';
 
         $html = view('accounting.l_reports.payables-excel', $data)->render();
 
@@ -1000,10 +1002,20 @@ class ReportController extends Controller
 
     private function payablesData(Request $request, bool $forceLoad = false): array
     {
-        $supplierId   = (string) $request->input('supplier_id', '');
-        $agingBucket  = (string) $request->input('aging_bucket', '');
+        $reportType  = strtoupper((string) $request->input('report_type', ''));
+        $supplierId  = (string) $request->input('supplier_id', '');
+        $agingBucket = (string) $request->input('aging_bucket', 'ALL');
+        if ($agingBucket === '') {
+            $agingBucket = 'ALL';
+        }
+
+        $validTypes   = ['SUMMARY', 'DETAIL'];
         $validBuckets = ['ALL', 'current', '1_30', '31_60', '61_90', 'over_90'];
-        $hasViewed = $forceLoad || ($request->boolean('view') && $supplierId !== '' && in_array($agingBucket, $validBuckets, true));
+        if (!in_array($agingBucket, $validBuckets, true)) {
+            $agingBucket = 'ALL';
+        }
+
+        $hasViewed = ($forceLoad || $request->boolean('view')) && in_array($reportType, $validTypes, true);
 
         $suppliers = Supplier::orderBy('name')->get(['id', 'code', 'name']);
         $selectedSupplierName = 'Semua Supplier';
@@ -1027,12 +1039,15 @@ class ReportController extends Controller
         if (!$hasViewed) {
             return [
                 'hasViewed'            => false,
+                'reportType'           => $reportType,
                 'supplierId'           => $supplierId,
                 'agingBucket'          => $agingBucket,
                 'suppliers'            => $suppliers,
                 'selectedSupplierName' => $selectedSupplierName,
                 'selectedBucketLabel'  => $selectedBucketLabel,
                 'openInvoices'         => collect(),
+                'summaryRows'          => collect(),
+                'totalPaid'            => 0.0,
                 'totalOutstanding'     => 0.0,
                 'bucketCurrent'        => 0.0,
                 'bucket1to30'          => 0.0,
@@ -1052,7 +1067,7 @@ class ReportController extends Controller
         ])->whereNotIn('status', ['paid', 'draft']);
 
         if ($supplierId !== '' && $supplierId !== 'ALL') {
-            $query->whereHas('purchaseOrder', fn($q) => $q->where('supplier_id', (int) $supplierId));
+            $query->whereHas('purchaseOrder', fn ($q) => $q->where('supplier_id', (int) $supplierId));
         }
 
         $openInvoices = $query->get()
@@ -1074,14 +1089,37 @@ class ReportController extends Controller
 
                 return $inv;
             })
-            ->filter(fn($inv) => $inv->outstanding_amount > 0.01);
+            ->filter(fn ($inv) => $inv->outstanding_amount > 0.01);
 
-        if ($agingBucket !== '' && $agingBucket !== 'ALL') {
-            $openInvoices = $openInvoices->filter(fn($inv) => $inv->aging_bucket === $agingBucket);
+        if ($agingBucket !== 'ALL') {
+            $openInvoices = $openInvoices->filter(fn ($inv) => $inv->aging_bucket === $agingBucket);
         }
 
         $openInvoices = $openInvoices->sortByDesc('days_overdue')->values();
 
+        $summaryRows = $openInvoices
+            ->groupBy(fn ($inv) => $inv->purchaseOrder?->supplier_id ?? 0)
+            ->map(function ($group) {
+                $supplier = $group->first()->purchaseOrder?->supplier;
+                return (object) [
+                    'supplier_id'    => $supplier?->id,
+                    'supplier_code'  => $supplier?->code ?? '-',
+                    'supplier_name'  => $supplier?->name ?? 'Supplier Umum',
+                    'invoice_count'  => $group->count(),
+                    'total_paid'     => (float) $group->sum('total_paid'),
+                    'total_payable'  => (float) $group->sum('outstanding_amount'),
+                    'bucket_current' => (float) $group->where('aging_bucket', 'current')->sum('outstanding_amount'),
+                    'bucket_1_30'    => (float) $group->where('aging_bucket', '1_30')->sum('outstanding_amount'),
+                    'bucket_31_60'   => (float) $group->where('aging_bucket', '31_60')->sum('outstanding_amount'),
+                    'bucket_61_90'   => (float) $group->where('aging_bucket', '61_90')->sum('outstanding_amount'),
+                    'bucket_over_90' => (float) $group->where('aging_bucket', 'over_90')->sum('outstanding_amount'),
+                    'invoices'       => $group->sortBy('invoice_date')->values(),
+                ];
+            })
+            ->sortBy('supplier_name')
+            ->values();
+
+        $totalPaid        = (float) $openInvoices->sum('total_paid');
         $totalOutstanding = (float) $openInvoices->sum('outstanding_amount');
         $bucketCurrent    = (float) $openInvoices->where('aging_bucket', 'current')->sum('outstanding_amount');
         $bucket1to30      = (float) $openInvoices->where('aging_bucket', '1_30')->sum('outstanding_amount');
@@ -1090,10 +1128,10 @@ class ReportController extends Controller
         $bucketOver90     = (float) $openInvoices->where('aging_bucket', 'over_90')->sum('outstanding_amount');
 
         return compact(
-            'hasViewed', 'supplierId', 'agingBucket', 'suppliers',
+            'hasViewed', 'reportType', 'supplierId', 'agingBucket', 'suppliers',
             'selectedSupplierName', 'selectedBucketLabel',
-            'openInvoices', 'totalOutstanding', 'bucketCurrent',
-            'bucket1to30', 'bucket31to60', 'bucket61to90', 'bucketOver90'
+            'openInvoices', 'summaryRows', 'totalPaid', 'totalOutstanding',
+            'bucketCurrent', 'bucket1to30', 'bucket31to60', 'bucket61to90', 'bucketOver90'
         );
     }
 
@@ -1589,57 +1627,120 @@ class ReportController extends Controller
      */
     public function payablesByVendor(Request $request): View
     {
-        $search = $request->input('q');
-        $onlyOutstanding = $request->has('only_outstanding')
-            ? $request->boolean('only_outstanding')
-            : true;
+        return view('accounting.reports.payables-by-vendor', $this->payablesByVendorData($request));
+    }
+
+    public function payablesByVendorPdf(Request $request)
+    {
+        if (!in_array((string) $request->input('scope', ''), ['outstanding', 'all'], true)) {
+            return redirect()->route('accounting.reports.payables-by-vendor')
+                ->with('error', 'Silakan pilih Status Saldo terlebih dahulu.');
+        }
+
+        $data = $this->payablesByVendorData($request, true);
+        $filename = 'Laporan-Rekap-Hutang-Vendor-' . date('Y-m-d');
+
+        return $this->streamPdf('pdf.accounting-payables-by-vendor', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function payablesByVendorExcel(Request $request)
+    {
+        if (!in_array((string) $request->input('scope', ''), ['outstanding', 'all'], true)) {
+            return redirect()->route('accounting.reports.payables-by-vendor')
+                ->with('error', 'Silakan pilih Status Saldo terlebih dahulu.');
+        }
+
+        $data = $this->payablesByVendorData($request, true);
+        $filename = 'Laporan-Rekap-Hutang-Vendor-' . date('Y-m-d') . '.xls';
+
+        $html = view('accounting.l_reports.payables-by-vendor-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function payablesByVendorData(Request $request, bool $forceLoad = false): array
+    {
+        $allSuppliers = Supplier::orderBy('name')->get(['id', 'code', 'name']);
+        $supplierId   = (string) $request->input('supplier_id', '');
+        $scope        = (string) $request->input('scope', '');
+        $validScope   = in_array($scope, ['outstanding', 'all'], true);
+        $hasViewed    = ($forceLoad || $request->boolean('view')) && $validScope;
+
+        $selectedSupplier = $supplierId !== '' ? $allSuppliers->firstWhere('id', (int) $supplierId) : null;
+        $scopeLabel = match ($scope) {
+            'outstanding' => 'Hanya Sisa Hutang (> 0)',
+            'all'         => 'Semua Vendor (Termasuk Lunas)',
+            default       => '',
+        };
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'         => false,
+                'allSuppliers'      => $allSuppliers,
+                'supplierId'        => $supplierId,
+                'selectedSupplier'  => $selectedSupplier,
+                'scope'             => $scope,
+                'scopeLabel'        => $scopeLabel,
+                'suppliers'         => collect(),
+                'totalVendors'      => 0,
+                'totalAllPayable'   => 0.0,
+                'totalOpenInvoices' => 0,
+            ];
+        }
 
         $query = Supplier::with(['purchaseInvoices' => function ($q) {
-            $q->whereNotIn('purchase_invoices.status', ['paid', 'draft'])->with(['payments', 'items', 'debitNoteInvoices.debitNote', 'creditNoteInvoices.creditNote']);
+            $q->whereNotIn('purchase_invoices.status', ['paid', 'draft'])
+              ->with(['payments', 'items', 'debitNoteInvoices.debitNote', 'creditNoteInvoices.creditNote']);
         }]);
 
-        if ($search) {
-            $likeOperator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
-            $query->where(function ($q) use ($search, $likeOperator) {
-                $q->where('name', $likeOperator, "%{$search}%")
-                  ->orWhere('code', $likeOperator, "%{$search}%");
-            });
+        if ($selectedSupplier) {
+            $query->where('id', $selectedSupplier->id);
         }
 
         $suppliers = $query->orderBy('name')->get()->map(function ($supplier) {
-            $openInvoices = $supplier->purchaseInvoices->filter(fn($inv) => $inv->outstanding_amount > 0.01);
+            $openInvoices = $supplier->purchaseInvoices->filter(fn ($inv) => $inv->outstanding_amount > 0.01);
             $supplier->open_invoices_count = $openInvoices->count();
-            $supplier->total_payable = (float) $openInvoices->sum('outstanding_amount');
+            $supplier->total_payable       = (float) $openInvoices->sum('outstanding_amount');
 
             $oldestInv = $openInvoices->sortBy('due_date')->first();
             if ($oldestInv) {
                 $dueDate = Carbon::parse($oldestInv->due_date);
                 $supplier->oldest_invoice_number = $oldestInv->invoice_number;
-                $supplier->oldest_invoice_date = $oldestInv->invoice_date;
-                $supplier->oldest_due_date = $dueDate;
+                $supplier->oldest_invoice_date   = $oldestInv->invoice_date;
+                $supplier->oldest_due_date       = $dueDate;
                 $diff = Carbon::today()->diffInDays($dueDate, false);
                 $supplier->max_overdue_days = $diff < 0 ? abs($diff) : 0;
             } else {
                 $supplier->oldest_invoice_number = null;
-                $supplier->oldest_invoice_date = null;
-                $supplier->oldest_due_date = null;
-                $supplier->max_overdue_days = 0;
+                $supplier->oldest_invoice_date   = null;
+                $supplier->oldest_due_date       = null;
+                $supplier->max_overdue_days      = 0;
             }
 
             return $supplier;
         });
 
-        if ($onlyOutstanding) {
-            $suppliers = $suppliers->filter(fn($s) => $s->total_payable > 0)->values();
+        if ($scope === 'outstanding') {
+            $suppliers = $suppliers->filter(fn ($s) => $s->total_payable > 0)->values();
         }
 
-        $totalVendors = $suppliers->count();
-        $totalAllPayable = $suppliers->sum('total_payable');
-        $totalOpenInvoices = $suppliers->sum('open_invoices_count');
-
-        return view('accounting.reports.payables-by-vendor', compact(
-            'suppliers', 'totalVendors', 'totalAllPayable', 'totalOpenInvoices', 'search', 'onlyOutstanding'
-        ));
+        return [
+            'hasViewed'         => true,
+            'allSuppliers'      => $allSuppliers,
+            'supplierId'        => $supplierId,
+            'selectedSupplier'  => $selectedSupplier,
+            'scope'             => $scope,
+            'scopeLabel'        => $scopeLabel,
+            'suppliers'         => $suppliers,
+            'totalVendors'      => $suppliers->count(),
+            'totalAllPayable'   => (float) $suppliers->sum('total_payable'),
+            'totalOpenInvoices' => (int) $suppliers->sum('open_invoices_count'),
+        ];
     }
 
     /**
@@ -1894,20 +1995,96 @@ class ReportController extends Controller
      */
     public function payablesUpcoming(Request $request): View
     {
-        $days = (int) $request->input('days', 7);
-        $search = $request->input('q');
+        return view('accounting.reports.payables-upcoming', $this->payablesUpcomingData($request));
+    }
+
+    public function payablesUpcomingPdf(Request $request)
+    {
+        $daysRaw = strtolower((string) $request->input('days', ''));
+        if ($daysRaw !== 'all' && (int) $daysRaw <= 0) {
+            return redirect()->route('accounting.reports.payables-upcoming')
+                ->with('error', 'Silakan pilih Rentang Jatuh Tempo terlebih dahulu.');
+        }
+
+        $data = $this->payablesUpcomingData($request, true);
+        $slug = $data['days'] === 'all' ? 'Semua' : "{$data['days']}-Hari";
+        $filename = "Laporan-Hutang-Jatuh-Tempo-{$slug}-" . date('Y-m-d');
+
+        return $this->streamPdf('pdf.accounting-payables-upcoming', $data, $filename, 'a4', 'landscape');
+    }
+
+    public function payablesUpcomingExcel(Request $request)
+    {
+        $daysRaw = strtolower((string) $request->input('days', ''));
+        if ($daysRaw !== 'all' && (int) $daysRaw <= 0) {
+            return redirect()->route('accounting.reports.payables-upcoming')
+                ->with('error', 'Silakan pilih Rentang Jatuh Tempo terlebih dahulu.');
+        }
+
+        $data = $this->payablesUpcomingData($request, true);
+        $slug = $data['days'] === 'all' ? 'Semua' : "{$data['days']}-Hari";
+        $filename = "Laporan-Hutang-Jatuh-Tempo-{$slug}-" . date('Y-m-d') . ".xls";
+
+        $html = view('accounting.l_reports.payables-upcoming-excel', $data)->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Expires'             => '0',
+        ]);
+    }
+
+    private function payablesUpcomingData(Request $request, bool $forceLoad = false): array
+    {
+        $suppliers  = Supplier::orderBy('name')->get(['id', 'code', 'name']);
+        $daysRaw    = strtolower(trim((string) $request->input('days', '')));
+        $isAll      = $daysRaw === 'all';
+        $daysNum    = (!$isAll && $daysRaw !== '') ? (int) $daysRaw : 0;
+        $supplierId = (string) $request->input('supplier_id', '');
+        $search     = trim((string) $request->input('q', ''));
+
+        $hasViewed = ($forceLoad || $request->boolean('view')) && ($isAll || $daysNum > 0);
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'           => false,
+                'suppliers'           => $suppliers,
+                'supplierId'          => $supplierId,
+                'days'                => $daysRaw,
+                'daysLabel'           => '',
+                'search'              => $search,
+                'invoices'            => collect(),
+                'selectedSupplier'    => null,
+                'totalInvoiceAmount'  => 0.0,
+                'totalReversedAmount' => 0.0,
+                'totalPaidAmount'     => 0.0,
+                'totalUpcomingAmount' => 0.0,
+                'totalUpcomingCount'  => 0,
+            ];
+        }
+
         $today = Carbon::today();
-        $targetDate = $today->copy()->addDays($days);
+        $selectedSupplier = $supplierId !== '' ? $suppliers->firstWhere('id', (int) $supplierId) : null;
 
         $query = PurchaseInvoice::with(['purchaseOrder.supplier', 'payments', 'items'])
             ->whereNotIn('status', ['paid', 'draft'])
-            ->whereDate('due_date', '>=', $today)
-            ->whereDate('due_date', '<=', $targetDate);
+            ->whereDate('due_date', '>=', $today);
 
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('invoice_number', 'like', "%{$search}%")
-                  ->orWhereHas('purchaseOrder.supplier', fn($s) => $s->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"));
+        if (!$isAll) {
+            $query->whereDate('due_date', '<=', $today->copy()->addDays($daysNum));
+        }
+
+        if ($selectedSupplier) {
+            $query->whereHas('purchaseOrder', fn ($po) => $po->where('supplier_id', $selectedSupplier->id));
+        }
+
+        if ($search !== '') {
+            $kw = '%' . strtolower($search) . '%';
+            $query->where(function ($q) use ($kw) {
+                $q->whereRaw('LOWER(invoice_number) LIKE ?', [$kw])
+                  ->orWhereHas('purchaseOrder', fn ($po) => $po->whereRaw('LOWER(po_number) LIKE ?', [$kw]))
+                  ->orWhereHas('purchaseOrder.supplier', fn ($s) => $s->whereRaw('LOWER(name) LIKE ?', [$kw])->orWhereRaw('LOWER(code) LIKE ?', [$kw]));
             });
         }
 
@@ -1919,16 +2096,24 @@ class ReportController extends Controller
                 $inv->days_remaining = max(0, $diff);
                 return $inv;
             })
-            // Filter hanya tagihan yang masih ada sisa outstanding setelah memperhitungkan retur & pembayaran
-            ->filter(fn($inv) => $inv->outstanding_amount > 0.01)
+            ->filter(fn ($inv) => $inv->outstanding_amount > 0.01)
             ->values();
 
-        $totalUpcomingAmount = (float) $invoices->sum('outstanding_amount');
-        $totalUpcomingCount = $invoices->count();
-
-        return view('accounting.reports.payables-upcoming', compact(
-            'invoices', 'days', 'search', 'totalUpcomingAmount', 'totalUpcomingCount'
-        ));
+        return [
+            'hasViewed'           => true,
+            'suppliers'           => $suppliers,
+            'supplierId'          => $supplierId,
+            'days'                => $isAll ? 'all' : $daysNum,
+            'daysLabel'           => $isAll ? 'Semua Periode Mendatang' : ($daysNum . ' Hari ke Depan'),
+            'search'              => $search,
+            'invoices'            => $invoices,
+            'selectedSupplier'    => $selectedSupplier,
+            'totalInvoiceAmount'  => (float) $invoices->sum('total_amount'),
+            'totalReversedAmount' => (float) $invoices->sum('total_reversed_amount'),
+            'totalPaidAmount'     => (float) $invoices->sum('total_paid'),
+            'totalUpcomingAmount' => (float) $invoices->sum('outstanding_amount'),
+            'totalUpcomingCount'  => $invoices->count(),
+        ];
     }
 
     /**
