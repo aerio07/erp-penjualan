@@ -12,19 +12,6 @@
         </x-slot:actions>
     </x-page-header>
 
-    @if(session('success'))
-    <div class="alert alert-success" style="margin-bottom:20px; display:flex; align-items:center; gap:10px;">
-        <i class="fa-solid fa-circle-check" style="font-size:18px;"></i>
-        <div>{{ session('success') }}</div>
-    </div>
-    @endif
-    @if(session('error'))
-    <div class="alert alert-danger" style="margin-bottom:20px; display:flex; align-items:center; gap:10px;">
-        <i class="fa-solid fa-triangle-exclamation" style="font-size:18px;"></i>
-        <div>{{ session('error') }}</div>
-    </div>
-    @endif
-
     <x-list-filter-bar 
         :action="route('accounting.cash-bank-expenses.index')" 
         placeholder="Cari No. Pengeluaran, No. Bukti, Catatan..." 
@@ -59,7 +46,6 @@
                 <x-sortable-header column="expense_number" title="No. Pengeluaran" />
                 <th>No. Bukti</th>
                 <th style="text-align:center;">Tipe</th>
-                <th>Kategori</th>
                 <x-sortable-header column="transaction_date" title="Tanggal" :isDefault="true" />
                 <th>Akun</th>
                 <x-sortable-header column="amount" title="Jumlah" align="right" />
@@ -80,11 +66,6 @@
             <td style="text-align:center;">
                 <span class="badge badge-{{ $expense->type === 'KAS' ? 'confirmed' : 'primary' }}">
                     {{ $expense->type }}
-                </span>
-            </td>
-            <td>
-                <span class="badge badge-secondary" style="font-size:11px;">
-                    {{ $expense->group_label }}
                 </span>
             </td>
             <td>{{ $expense->transaction_date ? $expense->transaction_date->format('d/m/Y') : '-' }}</td>
@@ -111,7 +92,7 @@
         </tr>
         @empty
         <tr>
-            <td colspan="10" style="text-align:center; padding:48px; color:var(--text-secondary);">
+            <td colspan="9" style="text-align:center; padding:48px; color:var(--text-secondary);">
                 <i class="fa-solid fa-money-bill-wave" style="font-size:32px; margin-bottom:12px; display:block; opacity:0.4;"></i>
                 Belum ada data Cash Bank Expense
             </td>

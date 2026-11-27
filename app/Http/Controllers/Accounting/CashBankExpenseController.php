@@ -325,13 +325,7 @@ class CashBankExpenseController extends Controller
             return back()->with('error', 'Dokumen pengeluaran harus memiliki minimal 1 rincian item dengan nominal > 0.');
         }
 
-        try {
-            app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cashBankExpense->transaction_date));
-        } catch (\Exception $e) {
-            if (str_contains($e->getMessage(), 'Terkunci')) {
-                return back()->with('error', $e->getMessage());
-            }
-        }
+        app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cashBankExpense->transaction_date));
 
         return DB::transaction(function () use ($cashBankExpense) {
             $userId = Auth::id() ?? $cashBankExpense->created_by ?? 1;

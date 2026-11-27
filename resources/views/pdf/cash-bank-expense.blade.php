@@ -1,8 +1,8 @@
 @extends('layouts.pdf')
 
-@section('title', ($cashBankExpense->type === 'KAS' ? 'Bukti Kas Keluar' : 'Bukti Bank Keluar') . ' - ' . $cashBankExpense->expense_number)
+@section('title', ($cashBankExpense->type === 'KAS' ? 'Bukti Kas Keluar' : 'Bukti Bank Keluar') . ' - ' . ($cashBankExpense->voucher_number ?: $cashBankExpense->expense_number))
 @section('doc-title', $cashBankExpense->type === 'KAS' ? 'BUKTI KAS KELUAR' : 'BUKTI BANK KELUAR')
-@section('doc-subtitle', 'No. Dokumen: ' . $cashBankExpense->expense_number)
+@section('doc-subtitle', 'No. Voucher: ' . ($cashBankExpense->voucher_number ?: $cashBankExpense->expense_number))
 
 @section('content')
     {{-- SUMBER DANA & DETAIL TRANSAKSI (Side by Side) --}}
@@ -29,6 +29,11 @@
                 <div class="section-heading">RINCIAN PENGELUARAN</div>
                 <table class="details-table">
                     <tr>
+                        <td class="detail-label">No. Voucher</td>
+                        <td class="detail-colon">:</td>
+                        <td class="detail-value">{{ $cashBankExpense->voucher_number ?? '-' }}</td>
+                    </tr>
+                    <tr>
                         <td class="detail-label">No. Pengeluaran</td>
                         <td class="detail-colon">:</td>
                         <td class="detail-value">{{ $cashBankExpense->expense_number }}</td>
@@ -37,11 +42,6 @@
                         <td class="detail-label">Tanggal Transaksi</td>
                         <td class="detail-colon">:</td>
                         <td class="detail-value">{{ $cashBankExpense->transaction_date ? $cashBankExpense->transaction_date->format('d/m/Y') : '-' }}</td>
-                    </tr>
-                    <tr>
-                        <td class="detail-label">Status Dokumen</td>
-                        <td class="detail-colon">:</td>
-                        <td class="detail-value" style="font-weight: 700;">{{ $cashBankExpense->status_label }}</td>
                     </tr>
                     <tr>
                         <td class="detail-label">Total Pengeluaran</td>

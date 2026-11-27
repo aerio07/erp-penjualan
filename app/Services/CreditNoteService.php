@@ -127,13 +127,7 @@ class CreditNoteService
 
         return DB::transaction(function () use ($cn, $userId) {
             // Check Accounting Period lock
-            try {
-                app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cn->cn_date));
-            } catch (\Exception $e) {
-                if (str_contains($e->getMessage(), 'Terkunci')) {
-                    throw $e;
-                }
-            }
+            app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cn->cn_date));
 
             // Create Journal Entry
             $journalService = app(JournalService::class);

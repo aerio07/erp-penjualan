@@ -121,14 +121,7 @@ class DebitNoteService
 
         return DB::transaction(function () use ($dn, $userId) {
             // Check Accounting Period lock
-            try {
-                app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($dn->dn_date));
-            } catch (\Exception $e) {
-                // If period service not configured or fails, continue or throw
-                if (str_contains($e->getMessage(), 'Terkunci')) {
-                    throw $e;
-                }
-            }
+            app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($dn->dn_date));
 
             // Create Journal Entry
             $journalService = app(JournalService::class);
