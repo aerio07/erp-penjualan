@@ -14,6 +14,7 @@ class FixedAsset extends Model
         'category_id',
         'asset_code',
         'name',
+        'photo_path',
         'acquisition_type',
         'purchase_date',
         'purchase_cost',
@@ -55,6 +56,7 @@ class FixedAsset extends Model
     {
         return match ($this->status) {
             'active' => 'Aktif',
+            'inactive' => 'Nonaktif',
             'maintenance' => 'Pemeliharaan',
             'disposed' => 'Dihapus/Afkir',
             'sold' => 'Terjual',
@@ -66,6 +68,7 @@ class FixedAsset extends Model
     {
         return match ($this->status) {
             'active' => 'badge-confirmed',
+            'inactive' => 'badge-cancelled',
             'maintenance' => 'badge-pending',
             'disposed' => 'badge-cancelled',
             'sold' => 'badge-neutral',

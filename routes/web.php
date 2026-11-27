@@ -37,6 +37,7 @@ use App\Http\Controllers\Sales\SalesReportController;
 use App\Http\Controllers\Accounting\JournalEntryController;
 use App\Http\Controllers\Accounting\ReportController;
 use App\Http\Controllers\Accounting\FixedAssetController;
+use App\Http\Controllers\Accounting\FixedAssetTypeController;
 use App\Http\Controllers\Accounting\OpeningBalanceController;
 use App\Http\Controllers\Accounting\PeriodController;
 use App\Http\Controllers\Accounting\CashBankReceiptController;
@@ -208,7 +209,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('journals', JournalEntryController::class);
         Route::patch('journals/{journal}/post', [JournalEntryController::class, 'post'])->name('journals.post');
 
-        // Fixed Assets & Inventaris
+        // Fixed Assets & Inventaris (Master Tipe Asset & Master Asset)
+        Route::resource('fixed-asset-types', FixedAssetTypeController::class);
         Route::resource('fixed-assets', FixedAssetController::class);
 
         // Saldo Awal Neraca

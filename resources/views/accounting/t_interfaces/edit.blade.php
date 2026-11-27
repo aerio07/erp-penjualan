@@ -64,14 +64,19 @@
                     <!-- Left: Variable -->
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Variable <span class="text-rose-500">*</span></label>
-                        <select name="variable_id" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono">
-                            <option value="">-- Pilih Variable --</option>
-                            @foreach($variables as $var)
-                                <option value="{{ $var->id }}" {{ old('variable_id', $interface->variable_id) === $var->id ? 'selected' : '' }}>
-                                    {{ $var->value1 ?: $var->code }}
-                                </option>
-                            @endforeach
-                        </select>
+                        @php
+                            $variableOptions = $variables->map(fn ($var) => [
+                                'value' => (string) $var->id,
+                                'label' => $var->value1 ?: $var->code,
+                            ])->values()->all();
+                        @endphp
+                        <x-searchable-select
+                            name="variable_id"
+                            :options="$variableOptions"
+                            :value="old('variable_id', (string) $interface->variable_id)"
+                            placeholder="-- Pilih Variable --"
+                            search-placeholder="Cari nama variable..."
+                        />
                     </div>
 
                     <!-- Right: Status -->

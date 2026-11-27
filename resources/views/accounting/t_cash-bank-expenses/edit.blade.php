@@ -25,10 +25,16 @@
             </div>
             <div class="card-body">
                 <div class="form-row form-row-2" style="gap:16px 24px; margin-bottom:0;">
-                    {{-- Baris 1 Kiri: No. Expense --}}
-                    <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">No. Expense <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Terkunci)</span></label>
-                        <input type="text" class="form-control" value="{{ $cashBankExpense->expense_number }}" readonly disabled style="background:#f1f5f9; font-weight:700; color:var(--primary); cursor:not-allowed; height:42px;">
+                    {{-- Baris 1 Kiri: No. Expense & No. Bukti --}}
+                    <div class="form-group" style="margin-bottom:0; display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:12px;">
+                        <div>
+                            <label class="form-label">No. Expense <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Terkunci)</span></label>
+                            <input type="text" class="form-control" value="{{ $cashBankExpense->expense_number }}" readonly disabled style="background:#f1f5f9; font-weight:700; color:var(--primary); cursor:not-allowed; height:42px;">
+                        </div>
+                        <div>
+                            <label class="form-label">No. Bukti <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(By Type)</span></label>
+                            <input type="text" class="form-control" value="{{ $cashBankExpense->voucher_number ?? '[Auto Generated]' }}" readonly disabled style="background:#f1f5f9; font-weight:600; color:#475569; cursor:not-allowed; height:42px;">
+                        </div>
                     </div>
 
                     {{-- Baris 1 Kanan: Tanggal Transaksi --}}

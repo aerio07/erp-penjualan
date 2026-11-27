@@ -76,7 +76,13 @@
                         @enderror
                     </div>
 
-                    {{-- Baris 3 Kiri: No. Reference --}}
+                    {{-- Baris 3 Kiri: Voucher No. (Otomatis by Type) --}}
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">Voucher No. <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Otomatis sesuai Tipe)</span></label>
+                        <input type="text" class="form-control" :value="type === 'KAS' ? '[Auto Generated - BKM]' : (type === 'BANK' ? '[Auto Generated - BBM]' : '[Pilih Tipe terlebih dahulu]')" readonly disabled style="background:#f1f5f9; color:#64748b; font-weight:600; cursor:not-allowed; height:42px;">
+                    </div>
+
+                    {{-- Baris 3 Kanan: No. Reference --}}
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label">No. Reference</label>
                         <input type="text" name="reference_number" class="form-control" value="{{ old('reference_number') }}" placeholder="Contoh: No. Faktur / Referensi Dokumen" style="height:42px;">

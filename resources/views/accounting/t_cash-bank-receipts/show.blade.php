@@ -60,10 +60,16 @@
         </div>
         <div class="card-body">
             <div class="form-row form-row-2" style="gap:16px 24px; margin-bottom:0;">
-                {{-- Baris 1 Kiri: No. Receipt --}}
-                <div>
-                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Receipt</div>
-                    <div style="font-weight:700; font-family:monospace; font-size:15px; color:var(--primary);">{{ $cashBankReceipt->receipt_number }}</div>
+                {{-- Baris 1 Kiri: No. Receipt & Voucher No. --}}
+                <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:12px;">
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">No. Receipt</div>
+                        <div style="font-weight:700; font-family:monospace; font-size:15px; color:var(--primary);">{{ $cashBankReceipt->receipt_number }}</div>
+                    </div>
+                    <div>
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Voucher No.</div>
+                        <div style="font-weight:700; font-family:monospace; font-size:14px; color:var(--text-primary);">{{ $cashBankReceipt->voucher_number ?? '-' }}</div>
+                    </div>
                 </div>
 
                 {{-- Baris 1 Kanan: Tanggal Transaksi --}}

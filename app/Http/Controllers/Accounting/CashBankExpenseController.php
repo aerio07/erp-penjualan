@@ -148,11 +148,12 @@ class CashBankExpenseController extends Controller
             }
 
             $totalAmount = collect($request->items ?? [])->sum(fn($i) => (float)($i['amount'] ?? 0));
+            $voucherPrefix = $request->type === 'KAS' ? 'BKK' : 'BBK';
 
             $expense = CashBankExpense::create([
                 'company_name'        => $request->company_name ?? '',
                 'expense_number'      => $this->generateDocumentNumber(CashBankExpense::class, 'expense_number', 'CBK'),
-                'voucher_number'      => $request->voucher_number ?? null,
+                'voucher_number'      => $this->generateDocumentNumber(CashBankExpense::class, 'voucher_number', $voucherPrefix),
                 'type'                => $request->type,
                 'transaction_date'    => $request->transaction_date,
                 'group'               => $request->group ?? 'GENERAL',
@@ -263,10 +264,14 @@ class CashBankExpenseController extends Controller
             }
 
             $totalAmount = collect($request->items ?? [])->sum(fn($i) => (float)($i['amount'] ?? 0));
+            $voucherPrefix = $request->type === 'KAS' ? 'BKK' : 'BBK';
+            $voucherNumber = ($cashBankExpense->type !== $request->type || !$cashBankExpense->voucher_number)
+                ? $this->generateDocumentNumber(CashBankExpense::class, 'voucher_number', $voucherPrefix)
+                : $cashBankExpense->voucher_number;
 
             $cashBankExpense->update([
                 'company_name'        => $request->company_name ?? ($cashBankExpense->company_name ?? ''),
-                'voucher_number'      => $request->voucher_number ?? null,
+                'voucher_number'      => $voucherNumber,
                 'type'                => $request->type,
                 'transaction_date'    => $request->transaction_date,
                 'group'               => $request->group ?? $cashBankExpense->group ?? 'GENERAL',
