@@ -141,6 +141,8 @@ class CashBankReceiptController extends Controller
             'items.*.notes.required'       => 'Catatan detail pada rincian item wajib diisi.',
         ]);
 
+        app(AccountingPeriodService::class)->assertDateNotLocked($request->transaction_date);
+
         $validItems = collect($request->items ?? [])->filter(fn($i) => !empty($i['chart_of_account_id']) && (float)($i['amount'] ?? 0) > 0);
         if ($validItems->isEmpty()) {
             return back()->withInput()->with('error', 'Minimal harus menambahkan 1 rincian item penerimaan dengan nominal lebih dari 0.');
@@ -260,6 +262,8 @@ class CashBankReceiptController extends Controller
             'items.*.amount.min'           => 'Jumlah nominal minimal Rp 1.',
             'items.*.notes.required'       => 'Catatan detail pada rincian item wajib diisi.',
         ]);
+
+        app(AccountingPeriodService::class)->assertDateNotLocked($request->transaction_date);
 
         $validItems = collect($request->items ?? [])->filter(fn($i) => !empty($i['chart_of_account_id']) && (float)($i['amount'] ?? 0) > 0);
         if ($validItems->isEmpty()) {

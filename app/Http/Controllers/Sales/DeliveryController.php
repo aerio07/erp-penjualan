@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Sales;
 
 use App\Enums\DeliveryStatus;
 use App\Enums\SalesOrderStatus;
+use App\Exceptions\PeriodClosedException;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
 use App\Models\DeliveryItem;
@@ -11,6 +12,7 @@ use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\Warehouse;
+use App\Services\AccountingPeriodService;
 use App\Services\StockService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -88,6 +90,12 @@ class DeliveryController extends Controller
             'items.*.sales_order_item_id'   => 'required|exists:sales_order_items,id',
             'items.*.qty_delivered'          => 'required|integer|min:0',
         ]);
+
+        try {
+            app(AccountingPeriodService::class)->assertDateNotLocked($request->delivery_date);
+        } catch (PeriodClosedException $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
 
         return DB::transaction(function () use ($request) {
             $so = SalesOrder::with(['items.product', 'items.deliveryItems', 'items.reservations', 'customer'])->lockForUpdate()->findOrFail($request->sales_order_id);

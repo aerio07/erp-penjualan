@@ -109,6 +109,8 @@ class AssetConfirmationController extends Controller
             'depreciation_method.required' => 'Metode penyusutan wajib dipilih.',
         ]);
 
+        app(AccountingPeriodService::class)->assertDateNotLocked($validated['confirmation_date']);
+
         return DB::transaction(function () use ($validated) {
             $invoiceId = null;
             $invoiceItemId = $validated['purchase_invoice_item_id'] ?? null;

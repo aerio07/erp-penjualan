@@ -141,6 +141,8 @@ class CashBankExpenseController extends Controller
             'items.*.notes.required'       => 'Catatan detail pada rincian item wajib diisi.',
         ]);
 
+        app(AccountingPeriodService::class)->assertDateNotLocked($request->transaction_date);
+
         return DB::transaction(function () use ($request) {
             $docFile = null;
             if ($request->hasFile('document_file')) {
@@ -255,6 +257,8 @@ class CashBankExpenseController extends Controller
             'items.*.amount.min'           => 'Jumlah nominal minimal Rp 1.',
             'items.*.notes.required'       => 'Catatan detail pada rincian item wajib diisi.',
         ]);
+
+        app(AccountingPeriodService::class)->assertDateNotLocked($request->transaction_date);
 
         return DB::transaction(function () use ($request, $cashBankExpense) {
             $docFile = $cashBankExpense->document_file;

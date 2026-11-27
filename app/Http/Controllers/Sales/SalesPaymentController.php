@@ -143,6 +143,8 @@ class SalesPaymentController extends Controller
             'method.required'              => 'Metode pembayaran wajib dipilih.',
         ]);
 
+        app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($request->payment_date);
+
         $varName = ($request->payment_type === 'kas') ? 'var_kas' : 'var_bank';
         $typeName = strtoupper($request->payment_type);
         $validAccounts = ($request->payment_type === 'kas') ? $this->getKasAccounts() : $this->getBankAccounts();
@@ -238,6 +240,8 @@ class SalesPaymentController extends Controller
             'payment_date.required'        => 'Tanggal penerimaan wajib diisi.',
             'method.required'              => 'Metode pembayaran wajib dipilih.',
         ]);
+
+        app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($request->payment_date);
 
         $varName = ($request->payment_type === 'kas') ? 'var_kas' : 'var_bank';
         $typeName = strtoupper($request->payment_type);

@@ -168,6 +168,8 @@ class CreditNoteController extends Controller
             'invoices.*.cn_amount.min' => 'Nilai Kredit Note (CN) harus lebih besar dari 0.',
         ]);
 
+        app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($request->cn_date);
+
         return DB::transaction(function () use ($request) {
             $cnNumber = $this->cnService->generateCnNumber();
             $draftNumber = $this->cnService->generateDraftNumber();
@@ -313,6 +315,8 @@ class CreditNoteController extends Controller
             'invoices.min'          => 'Minimal 1 detail faktur harus ditambahkan.',
             'invoices.*.cn_amount.min' => 'Nilai Kredit Note (CN) harus lebih besar dari 0.',
         ]);
+
+        app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($request->cn_date);
 
         return DB::transaction(function () use ($request, $creditNote) {
             $totalAmt = collect($request->invoices)->sum(fn($i) => (float)($i['cn_amount'] ?? 0));

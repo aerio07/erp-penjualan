@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Purchase;
 use App\Enums\GoodsReceiptStatus;
 use App\Enums\PurchaseOrderStatus;
 use App\Enums\PurchaseReturnStatus;
+use App\Exceptions\PeriodClosedException;
 use App\Http\Controllers\Controller;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
@@ -13,6 +14,7 @@ use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseReturn;
 use App\Models\PurchaseReturnItem;
 use App\Models\Warehouse;
+use App\Services\AccountingPeriodService;
 use App\Services\ApprovalService;
 use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
@@ -99,6 +101,12 @@ class GoodsReceiptController extends Controller
             'received_date.required'     => 'Tanggal diterima wajib diisi.',
             'due_date.after_or_equal'    => 'Tanggal jatuh tempo harus sama atau setelah tanggal faktur.',
         ]);
+
+        try {
+            app(AccountingPeriodService::class)->assertDateNotLocked($request->received_date);
+        } catch (PeriodClosedException $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
 
         return DB::transaction(function () use ($request) {
             $po = PurchaseOrder::with(['items.product', 'items.fixedAsset', 'items.goodsReceiptItems'])->lockForUpdate()->findOrFail($request->purchase_order_id);
@@ -249,6 +257,12 @@ class GoodsReceiptController extends Controller
             'due_date.after_or_equal' => 'Tanggal jatuh tempo harus sama atau setelah tanggal faktur.',
         ]);
 
+        try {
+            app(AccountingPeriodService::class)->assertDateNotLocked($request->received_date);
+        } catch (PeriodClosedException $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+
         return DB::transaction(function () use ($request, $goodsReceipt) {
             $po = PurchaseOrder::with(['items.product', 'items.fixedAsset', 'items.goodsReceiptItems'])->findOrFail($goodsReceipt->purchase_order_id);
 
@@ -398,6 +412,10 @@ class GoodsReceiptController extends Controller
      */
     public function processApproval(GoodsReceipt $goodsReceipt, int $approverId): void
     {
+        if ($goodsReceipt->received_date) {
+            app(AccountingPeriodService::class)->assertDateNotLocked($goodsReceipt->received_date);
+        }
+
         $goodsReceipt->load([
             'items.purchaseOrderItem.product',
             'items.purchaseOrderItem.fixedAsset',

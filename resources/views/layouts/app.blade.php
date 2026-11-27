@@ -1599,9 +1599,9 @@
             <div class="sidebar-section-title">Finance & Akuntansi</div>
 
             @php 
-                $isAccMasterRoute = request()->routeIs('accounting.opening-balance.*') || request()->routeIs('accounting.periods.*') || request()->routeIs('accounting.interfaces.*');
+                $isAccMasterRoute = request()->routeIs('accounting.opening-balance.*') || request()->routeIs('accounting.interfaces.*');
                 $isAccReportRoute = request()->is('accounting/reports/*') || request()->routeIs('accounting.reports.*');
-                $isAccTransRoute = request()->routeIs('accounting.journals.*') || request()->routeIs('sales.payments.*') || request()->routeIs('purchase.payments.*') || request()->routeIs('accounting.cash-bank-receipts.*') || request()->routeIs('accounting.cash-bank-expenses.*') || request()->routeIs('accounting.debit-notes.*') || request()->routeIs('accounting.credit-notes.*');
+                $isAccTransRoute = request()->routeIs('accounting.journals.*') || request()->routeIs('sales.payments.*') || request()->routeIs('purchase.payments.*') || request()->routeIs('accounting.cash-bank-receipts.*') || request()->routeIs('accounting.cash-bank-expenses.*') || request()->routeIs('accounting.debit-notes.*') || request()->routeIs('accounting.credit-notes.*') || request()->routeIs('accounting.periods.*');
                 $isAccountingRoute = $isAccMasterRoute || $isAccReportRoute || $isAccTransRoute;
             @endphp
             <div x-data="{ open: {{ $isAccountingRoute ? 'true' : 'false' }} }" class="group">
@@ -1621,7 +1621,6 @@
                         </button>
                         <div x-show="subOpen" @if(!$isAccMasterRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
                             <a href="{{ route('accounting.opening-balance.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.opening-balance.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Saldo Awal Neraca</a>
-                            <a href="{{ route('accounting.periods.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.periods.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Periode & Closing</a>
                             <a href="{{ route('accounting.interfaces.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.interfaces.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Interface Akun (COA)</a>
                         </div>
                     </div>
@@ -1640,6 +1639,7 @@
                             <a href="{{ route('accounting.credit-notes.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.credit-notes.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Kredit Note</a>
                             <a href="{{ route('accounting.cash-bank-receipts.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.cash-bank-receipts.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Cash Bank Receipt</a>
                             <a href="{{ route('accounting.cash-bank-expenses.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.cash-bank-expenses.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Cash Bank Expense</a>
+                            <a href="{{ route('accounting.periods.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.periods.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Periode & Closing</a>
                         </div>
                     </div>
 
@@ -1839,10 +1839,18 @@
                                 if (typeof Swal !== 'undefined') {
                                     Swal.fire({
                                         icon: 'warning',
-                                        title: 'Periode Terkunci',
-                                        text: @json(session('error')),
-                                        confirmButtonText: 'Mengerti',
-                                        confirmButtonColor: '#d97706'
+                                        title: 'Periode Akuntansi Ditutup',
+                                        html: '<div style="font-size:14px; color:#334155;">' + @json(session('error')) + '</div><div style="font-size:12.5px; color:#64748b; margin-top:8px;">Silakan buka kembali (Reopen) bulan tersebut terlebih dahulu di menu <strong>Periode Akuntansi &amp; Closing</strong>.</div>',
+                                        showCancelButton: {{ auth()->user()->hasRole(['admin', 'finance']) ? 'true' : 'false' }},
+                                        confirmButtonText: {{ auth()->user()->hasRole(['admin', 'finance']) ? "'Buka Periode Akuntansi'" : "'Mengerti'" }},
+                                        confirmButtonColor: '#d97706',
+                                        cancelButtonText: 'Tutup'
+                                    }).then(function(result) {
+                                        @if(auth()->user()->hasRole(['admin', 'finance']))
+                                        if (result.isConfirmed) {
+                                            window.location.href = @json(route('accounting.periods.index'));
+                                        }
+                                        @endif
                                     });
                                 }
                             });

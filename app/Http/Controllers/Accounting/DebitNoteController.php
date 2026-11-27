@@ -172,6 +172,8 @@ class DebitNoteController extends Controller
             'invoices.*.dn_amount.min' => 'Nilai Debet Note (DN) harus lebih besar dari 0.',
         ]);
 
+        app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($request->dn_date);
+
         return DB::transaction(function () use ($request) {
             $dnNumber = $this->dnService->generateDnNumber();
             $draftNumber = $this->dnService->generateDraftNumber();
@@ -323,6 +325,8 @@ class DebitNoteController extends Controller
             'invoices.min'            => 'Minimal 1 detail faktur harus ditambahkan.',
             'invoices.*.dn_amount.min' => 'Nilai Debet Note (DN) harus lebih besar dari 0.',
         ]);
+
+        app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($request->dn_date);
 
         return DB::transaction(function () use ($request, $debitNote) {
             $totalAmt = collect($request->invoices)->sum(fn($i) => (float)($i['dn_amount'] ?? 0));

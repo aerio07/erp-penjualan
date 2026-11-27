@@ -165,43 +165,12 @@
                 <div class="flex items-center justify-between mb-4">
                     <div>
                         <h2 class="text-base font-extrabold text-slate-900">Checklist Pra-Closing</h2>
-                        <p class="text-xs text-slate-500">4 syarat yang harus dipenuhi sebelum pembukuan bulan ini dapat dikunci secara resmi.</p>
+                        <p class="text-xs text-slate-500">3 syarat yang harus dipenuhi sebelum pembukuan bulan ini dapat dikunci secara resmi.</p>
                     </div>
                 </div>
 
                 <div class="space-y-4 mt-6">
-                    {{-- Syarat 1: Draft Journals --}}
-                    <div class="p-4 rounded-xl border {{ $checklist['drafts_valid'] ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40' }} flex items-start gap-4">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 {{ $checklist['drafts_valid'] ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600' }}">
-                            @if($checklist['drafts_valid'])
-                            <i class="fa-solid fa-check text-base"></i>
-                            @else
-                            <i class="fa-solid fa-xmark text-base"></i>
-                            @endif
-                        </div>
-                        <div class="flex-1">
-                            <div class="flex items-center justify-between">
-                                <h3 class="text-sm font-bold text-slate-900">1. Tidak Ada Jurnal Berstatus Draft</h3>
-                                <span class="text-xs font-bold {{ $checklist['drafts_valid'] ? 'text-emerald-700' : 'text-rose-700' }}">
-                                    {{ $checklist['draft_count'] }} Draft
-                                </span>
-                            </div>
-                            <p class="text-xs text-slate-500 mt-1">
-                                Seluruh entri jurnal dalam rentang {{ $period->start_date->format('d/m/Y') }} s/d {{ $period->end_date->format('d/m/Y') }} harus sudah diposting atau dihapus.
-                            </p>
-                            @if(!$checklist['drafts_valid'])
-                            <div class="mt-2.5">
-                                <a href="{{ route('accounting.journals.index', ['date_from' => $period->start_date->toDateString(), 'date_to' => $period->end_date->toDateString(), 'status' => 'draft']) }}" 
-                                   class="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1">
-                                    <span>Tinjau jurnal draft yang belum diposting</span>
-                                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-                                </a>
-                            </div>
-                            @endif
-                        </div>
-                    </div>
-
-                    {{-- Syarat 2: Trial Balance Balance --}}
+                    {{-- Syarat 1: Trial Balance Balance --}}
                     <div class="p-4 rounded-xl border {{ $checklist['is_balanced'] ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40' }} flex items-start gap-4">
                         <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 {{ $checklist['is_balanced'] ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600' }}">
                             @if($checklist['is_balanced'])
@@ -212,7 +181,7 @@
                         </div>
                         <div class="flex-1">
                             <div class="flex items-center justify-between">
-                                <h3 class="text-sm font-bold text-slate-900">2. Keseimbangan Neraca Saldo (Trial Balance)</h3>
+                                <h3 class="text-sm font-bold text-slate-900">1. Keseimbangan Neraca Saldo (Trial Balance)</h3>
                                 <span class="text-xs font-bold {{ $checklist['is_balanced'] ? 'text-emerald-700' : 'text-rose-700' }}">
                                     {{ $checklist['is_balanced'] ? 'Seimbang (Balanced)' : 'Tidak Seimbang' }}
                                 </span>
@@ -244,13 +213,13 @@
                         </div>
                         <div class="flex-1">
                             <div class="flex items-center justify-between">
-                                <h3 class="text-sm font-bold text-slate-900">3. Outstanding Transaction (Draft / Pending di Modul Lain)</h3>
+                                <h3 class="text-sm font-bold text-slate-900">2. Outstanding Transaction (Draft / Pending)</h3>
                                 <span class="text-xs font-bold {{ $checklist['outstanding_valid'] ? 'text-emerald-700' : 'text-rose-700' }}">
                                     {{ $checklist['outstanding_count'] }} Outstanding
                                 </span>
                             </div>
                             <p class="text-xs text-slate-500 mt-1">
-                                Seluruh faktur, penerimaan/pengiriman, kas/bank, nota, konfirmasi asset, dan jadwal penyusutan bulan ini harus sudah diposting/diselesaikan.
+                                Seluruh memorial jurnal, faktur, penerimaan/pengiriman, kas/bank, nota, stock opname, konfirmasi asset, dan jadwal penyusutan bulan ini harus sudah diposting/diselesaikan.
                             </p>
 
                             <div class="mt-3 bg-white rounded-lg border border-slate-200 overflow-hidden">
@@ -299,7 +268,7 @@
                         </div>
                         <div class="flex-1">
                             <div class="flex items-center justify-between">
-                                <h3 class="text-sm font-bold text-slate-900">4. Urutan Periode (Bulan Sebelumnya Sudah Ditutup)</h3>
+                                <h3 class="text-sm font-bold text-slate-900">3. Urutan Periode (Bulan Sebelumnya Sudah Ditutup)</h3>
                                 <span class="text-xs font-bold {{ $checklist['sequence_valid'] ? 'text-emerald-700' : 'text-rose-700' }}">
                                     {{ $checklist['sequence_valid'] ? 'Sesuai Urutan' : 'Belum Urut' }}
                                 </span>
@@ -376,11 +345,12 @@
     </div>
 
     {{-- Modal Reopen Periode --}}
-    <div x-show="showReopenModal" 
-         x-cloak 
-         style="position: fixed !important; inset: 0 !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; background: rgba(15, 23, 42, 0.65) !important; backdrop-filter: blur(4px); z-index: 99999 !important; display: flex !important; align-items: center !important; justify-content: center !important; padding: 20px !important; box-sizing: border-box !important;">
-        <div @click.outside="showReopenModal = false" 
-             style="background: #ffffff !important; border-radius: 16px !important; max-width: 480px !important; width: 100% !important; margin: auto !important; padding: 24px !important; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35) !important; border: 1px solid #e2e8f0 !important; position: relative !important;">
+    <template x-teleport="body">
+        <div x-show="showReopenModal" 
+             x-cloak 
+             style="position: fixed; inset: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
+            <div @click.outside="showReopenModal = false" 
+                 style="background: #ffffff; border-radius: 16px; max-width: 480px; width: 100%; margin: auto; padding: 24px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); border: 1px solid #e2e8f0; position: relative;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <div style="width: 36px; height: 36px; border-radius: 10px; background: #fef3c7; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 15px;">
@@ -413,7 +383,8 @@
                     </button>
                 </div>
             </form>
+            </div>
         </div>
-    </div>
+    </template>
 </div>
 @endsection

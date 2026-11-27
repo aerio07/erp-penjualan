@@ -171,11 +171,12 @@
     @endif
 
     {{-- Modal Generate Periode Baru --}}
-    <div x-show="showGenerateModal" 
-         x-cloak 
-         style="position: fixed !important; inset: 0 !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; background: rgba(15, 23, 42, 0.65) !important; backdrop-filter: blur(4px); z-index: 99999 !important; display: flex !important; align-items: center !important; justify-content: center !important; padding: 20px !important; box-sizing: border-box !important;">
-        <div @click.outside="showGenerateModal = false" 
-             style="background: #ffffff !important; border-radius: 16px !important; max-width: 440px !important; width: 100% !important; margin: auto !important; padding: 24px !important; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35) !important; border: 1px solid #e2e8f0 !important; position: relative !important;">
+    <template x-teleport="body">
+        <div x-show="showGenerateModal" 
+             x-cloak 
+             style="position: fixed; inset: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
+            <div @click.outside="showGenerateModal = false" 
+                 style="background: #ffffff; border-radius: 16px; max-width: 440px; width: 100%; margin: auto; padding: 24px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); border: 1px solid #e2e8f0; position: relative;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <div style="width: 36px; height: 36px; border-radius: 10px; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 15px;">
@@ -209,7 +210,8 @@
                     </button>
                 </div>
             </form>
+            </div>
         </div>
-    </div>
+    </template>
 </div>
 @endsection

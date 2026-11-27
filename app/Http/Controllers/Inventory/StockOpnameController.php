@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Inventory;
 
+use App\Exceptions\PeriodClosedException;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\StockOpname;
 use App\Models\StockOpnameItem;
 use App\Models\Warehouse;
+use App\Services\AccountingPeriodService;
 use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -92,6 +94,12 @@ class StockOpnameController extends Controller
 
         $validator->validate();
 
+        try {
+            app(AccountingPeriodService::class)->assertDateNotLocked($request->opname_date);
+        } catch (PeriodClosedException $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+
         DB::transaction(function () use ($request) {
             $opnameNumber = $this->generateNumber();
 
@@ -135,6 +143,12 @@ class StockOpnameController extends Controller
 
     public function complete(StockOpname $opname): RedirectResponse
     {
+        try {
+            app(AccountingPeriodService::class)->assertDateNotLocked($opname->opname_date);
+        } catch (PeriodClosedException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
         return DB::transaction(function () use ($opname) {
             $opname = StockOpname::with(['items.product'])->lockForUpdate()->findOrFail($opname->id);
             abort_if($opname->status === 'completed', 403, 'Stock Opname sudah diselesaikan.');

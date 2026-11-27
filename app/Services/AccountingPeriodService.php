@@ -97,8 +97,14 @@ class AccountingPeriodService
         $totalCredit = (float) ($totals?->total_credit ?? 0);
         $isBalanced  = abs($totalDebit - $totalCredit) < 0.01;
 
-        // Syarat 3: Outstanding Transactions across modules
+        // Syarat 3: Outstanding Transactions across modules (termasuk Memorial Jurnal Draft)
         $outstandingItems = [
+            [
+                'key'   => 'journal_entries',
+                'label' => 'Memorial Jurnal (Draft)',
+                'count' => $draftCount,
+                'url'   => route('accounting.journals.index', ['date_from' => $startDate, 'date_to' => $endDate, 'status' => 'draft']),
+            ],
             [
                 'key'   => 'purchase_invoices',
                 'label' => 'Faktur Pembelian (Draft)',
