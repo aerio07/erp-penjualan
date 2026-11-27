@@ -101,25 +101,6 @@
     </div>
     @endif
 
-    {{-- Banner Status: Draft --}}
-    @if($goodsReceipt->isDraft())
-    <div class="card" style="margin-bottom:20px; border-left: 4px solid #64748b; background: #f8fafc;">
-        <div class="card-body" style="padding:14px 20px; display:flex; gap:14px; align-items:center;">
-            <div style="width:36px; height:36px; border-radius:8px; background:#e2e8f0; color:#475569; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0;">
-                <i class="fa-solid fa-file-lines"></i>
-            </div>
-            <div style="flex:1;">
-                <div style="font-weight:700; color:#334155; font-size:14px;">
-                    Status Dokumen: Draft
-                </div>
-                <div style="color:#64748b; font-size:12.5px; margin-top:2px;">
-                    Dokumen ini masih berupa draft. Stok gudang belum diperbarui. Klik <strong>"Ajukan Approval"</strong> jika data fisik sudah benar dan siap disetujui.
-                </div>
-            </div>
-        </div>
-    </div>
-    @endif
-
     <div class="grid grid-3" style="margin-bottom:20px;">
         <div class="card" style="grid-column:span 2;">
             <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
@@ -133,12 +114,14 @@
                         <div style="font-weight:600;">{{ $goodsReceipt->purchaseOrder->supplier->name ?? '-' }}</div>
                         <div style="font-size:13px; color:var(--text-secondary);">{{ $goodsReceipt->purchaseOrder->supplier->phone ?? '' }}</div>
                     </div>
+                    @if(!($goodsReceipt->purchaseOrder?->isAsset()))
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Gudang Penerimaan</div>
                         <div style="font-weight:600; color:var(--primary);">
                             <i class="fa-solid fa-warehouse"></i> {{ $goodsReceipt->warehouse->name ?? $goodsReceipt->warehouse_names }}
                         </div>
                     </div>
+                    @endif
                     <div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Tanggal Diterima</div>
                         <div style="font-weight:600;">{{ $goodsReceipt->received_date ? $goodsReceipt->received_date->format('d/m/Y') : '-' }}</div>
@@ -262,11 +245,11 @@
                     <tr>
                         <td style="text-align:center;">{{ $idx + 1 }}</td>
                         <td>
-                            <div style="font-weight:600;">{{ $item->purchaseOrderItem->product->name ?? '-' }}</div>
-                            <div style="font-size:12px; color:var(--text-secondary);">{{ $item->purchaseOrderItem->product->sku ?? '-' }}</div>
+                            <div style="font-weight:600;">{{ $item->purchaseOrderItem->product->name ?? $item->purchaseOrderItem->fixedAsset->name ?? '-' }}</div>
+                            <div style="font-size:12px; color:var(--text-secondary);">{{ $item->purchaseOrderItem->product->sku ?? $item->purchaseOrderItem->fixedAsset->asset_code ?? '-' }}</div>
                         </td>
                         <td style="text-align:center; font-weight:600; color:var(--success);">
-                            {{ $item->qty_received }} {{ $item->purchaseOrderItem->product->unit ?? 'pcs' }}
+                            {{ $item->qty_received }} {{ $item->purchaseOrderItem->product->unit ?? 'unit' }}
                         </td>
                         <td style="text-align:center; {{ $item->qty_rejected > 0 ? 'color:var(--danger); font-weight:600;' : 'color:var(--text-secondary);' }}">
                             {{ $item->qty_rejected }}

@@ -30,6 +30,7 @@
                             <input type="text" class="form-control" value="{{ $goodsReceipt->purchaseOrder->supplier->name ?? '-' }} ({{ $goodsReceipt->purchaseOrder->supplier->code ?? '-' }})" readonly style="background:#f1f5f9; cursor:not-allowed; font-weight:600;">
                         </div>
 
+                        @if(!($goodsReceipt->purchaseOrder?->isAsset()))
                         <div class="form-group">
                             <label class="form-label">Gudang Penerimaan <span style="color:#ef4444; font-weight:700;">*</span></label>
                             <x-searchable-select 
@@ -48,6 +49,7 @@
                                 </div>
                             </template>
                         </div>
+                        @endif
 
                         <div class="form-group">
                             <label class="form-label">Tanggal Diterima <span style="color:#ef4444; font-weight:700;">*</span></label>
@@ -78,12 +80,14 @@
                             <div style="font-size:12px; color:var(--text-secondary);">Supplier</div>
                             <div style="font-weight:600;">{{ $goodsReceipt->purchaseOrder->supplier->name ?? '-' }}</div>
                         </div>
+                        @if(!($goodsReceipt->purchaseOrder?->isAsset()))
                         <div>
                             <div style="font-size:12px; color:var(--text-secondary);">Gudang Penerimaan</div>
                             <div style="font-weight:600; color:var(--primary);">
                                 <i class="fa-solid fa-warehouse"></i> <span x-text="selectedWarehouseName"></span>
                             </div>
                         </div>
+                        @endif
                         @if($goodsReceipt->purchaseOrder->ship_to)
                         <div style="font-size:12px; color:var(--text-secondary); background:#f8fafc; padding:8px 10px; border-radius:6px;">
                             <i class="fa-solid fa-truck-ramp-box text-primary"></i> <strong>Ship To:</strong> {{ $goodsReceipt->purchaseOrder->ship_to }}
@@ -331,9 +335,9 @@
         $initialRows[] = [
             'uid'                    => $poItem->id,
             'purchase_order_item_id' => $poItem->id,
-            'product_name'           => $poItem->product ? $poItem->product->name : 'Item #' . $poItem->id,
-            'product_sku'            => $poItem->product ? $poItem->product->sku : '',
-            'unit'                   => $poItem->product ? $poItem->product->unit : 'pcs',
+            'product_name'           => $poItem->product ? $poItem->product->name : ($poItem->fixedAsset ? $poItem->fixedAsset->name : 'Item #' . $poItem->id),
+            'product_sku'            => $poItem->product ? $poItem->product->sku : ($poItem->fixedAsset ? $poItem->fixedAsset->asset_code : ''),
+            'unit'                   => $poItem->product ? $poItem->product->unit : 'unit',
             'qty_ordered'            => $poItem->qty_ordered,
             'other_arrived'          => $otherArrived,
             'max_available'          => $maxAvailable,
@@ -349,6 +353,7 @@
 <script>
 function grnEditForm() {
     return {
+        isAssetPo: @json($goodsReceipt->purchaseOrder?->isAsset() ?? false),
         headerWarehouseId: @json((string)(old('warehouse_id', $goodsReceipt->warehouse_id))),
         warehouses: @json($warehouses->keyBy('id')),
         rows: @json($initialRows),
@@ -472,7 +477,7 @@ function grnEditForm() {
             const form = this.$refs.grnForm;
             const receivedDate = form?.querySelector("[name='received_date']")?.value?.trim() || '';
 
-            if (!this.headerWarehouseId) {
+            if (!this.isAssetPo && !this.headerWarehouseId) {
                 errors.warehouse_id = 'Gudang penerimaan wajib dipilih.';
             }
             if (!receivedDate) {

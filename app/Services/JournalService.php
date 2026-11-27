@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AppInterface;
+use App\Models\AssetDepreciationSchedule;
 use App\Models\ChartOfAccount;
 use App\Models\FixedAsset;
 use App\Models\FixedAssetCategory;
@@ -42,9 +43,40 @@ class JournalService
             return $existing;
         }
 
-        $persediaan = $this->findAccount('1-1400'); // Persediaan Barang
+        $invoice->loadMissing(['purchaseOrder', 'items.fixedAsset.category.account']);
+
         $ppnMasukan = $this->findAccount('1-1500'); // PPN Masukan
         $hutang     = $this->findAccount('2-1100'); // Hutang Usaha
+
+        if ($invoice->purchaseOrder?->isAsset()) {
+            $lines = [];
+            foreach ($invoice->items as $invItem) {
+                $assetAcc = $invItem->fixedAsset?->category?->account;
+                if (!$assetAcc) {
+                    throw new \RuntimeException('Akun Aset (CoA) pada Tipe Asset belum diatur untuk asset: ' . ($invItem->fixedAsset?->name ?? 'Unknown'));
+                }
+                $lines[] = [
+                    'account_id'  => $assetAcc->id,
+                    'debit'       => (float) $invItem->subtotal,
+                    'credit'      => 0,
+                    'description' => 'Pembelian Asset: ' . ($invItem->fixedAsset?->name ?? ''),
+                ];
+            }
+            if ((float) $invoice->tax_amount > 0) {
+                $lines[] = ['account_id' => $ppnMasukan->id, 'debit' => $invoice->tax_amount, 'credit' => 0, 'description' => 'PPN Masukan'];
+            }
+            $lines[] = ['account_id' => $hutang->id, 'debit' => 0, 'credit' => $invoice->total_amount, 'description' => 'Hutang ke Supplier'];
+
+            return $this->createEntry(
+                date: $invoice->invoice_date->toDateString(),
+                description: "Invoice Pembelian Asset #{$invoice->invoice_number}",
+                referenceType: PurchaseInvoice::class,
+                referenceId: $invoice->id,
+                lines: $lines
+            );
+        }
+
+        $persediaan = $this->findAccount('1-1400'); // Persediaan Barang
 
         return $this->createEntry(
             date: $invoice->invoice_date->toDateString(),
@@ -1002,6 +1034,64 @@ class JournalService
                 'debit'               => 0,
                 'credit'              => $totalCost,
                 'description'         => "Pembelian Tunai Aset - {$category->name}",
+            ]);
+
+            return $entry;
+        });
+    }
+
+    public function createFromAssetDepreciation(AssetDepreciationSchedule $schedule): JournalEntry
+    {
+        $existing = JournalEntry::where('reference_type', AssetDepreciationSchedule::class)
+            ->where('reference_id', $schedule->id)
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $schedule->loadMissing(['fixedAsset.category', 'assetConfirmation']);
+        $asset = $schedule->fixedAsset;
+        $category = $asset?->category;
+
+        if (!$category || !$category->depreciation_expense_account_id || !$category->accumulated_depreciation_account_id) {
+            throw new \RuntimeException(
+                "CoA Beban Penyusutan atau Akumulasi Penyusutan belum dikonfigurasi pada Tipe Asset '" . ($category->name ?? '-') . "'."
+            );
+        }
+
+        $amount = (float) $schedule->depreciation_expense;
+        if ($amount <= 0) {
+            throw new \RuntimeException("Nominal penyusutan pada periode ke-{$schedule->period_number} harus lebih dari 0.");
+        }
+
+        return DB::transaction(function () use ($schedule, $asset, $category, $amount) {
+            $entry = JournalEntry::create([
+                'entry_number'   => $this->generateEntryNumber(),
+                'entry_date'     => $schedule->depreciation_date,
+                'reference_type' => AssetDepreciationSchedule::class,
+                'reference_id'   => $schedule->id,
+                'description'    => "Penyusutan Asset {$asset->asset_code} - {$asset->name} (Bulan ke-{$schedule->period_number})",
+                'status'         => 'posted',
+                'created_by'     => Auth::id() ?? 1,
+                'posted_by'      => Auth::id() ?? 1,
+                'posted_at'      => now(),
+            ]);
+
+            JournalLine::create([
+                'journal_entry_id'    => $entry->id,
+                'chart_of_account_id' => $category->depreciation_expense_account_id,
+                'debit'               => $amount,
+                'credit'              => 0,
+                'description'         => "Beban Penyusutan {$asset->asset_code} - {$asset->name} (Periode {$schedule->period_number})",
+            ]);
+
+            JournalLine::create([
+                'journal_entry_id'    => $entry->id,
+                'chart_of_account_id' => $category->accumulated_depreciation_account_id,
+                'debit'               => 0,
+                'credit'              => $amount,
+                'description'         => "Akumulasi Penyusutan {$asset->asset_code} - {$asset->name} (Periode {$schedule->period_number})",
             ]);
 
             return $entry;

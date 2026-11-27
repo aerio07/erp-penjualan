@@ -37,6 +37,7 @@ use App\Http\Controllers\Sales\SalesReportController;
 use App\Http\Controllers\Accounting\JournalEntryController;
 use App\Http\Controllers\Accounting\ReportController;
 use App\Http\Controllers\Accounting\FixedAssetController;
+use App\Http\Controllers\Accounting\AssetConfirmationController;
 use App\Http\Controllers\Accounting\FixedAssetTypeController;
 use App\Http\Controllers\Accounting\OpeningBalanceController;
 use App\Http\Controllers\Accounting\PeriodController;
@@ -209,9 +210,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('journals', JournalEntryController::class);
         Route::patch('journals/{journal}/post', [JournalEntryController::class, 'post'])->name('journals.post');
 
-        // Fixed Assets & Inventaris (Master Tipe Asset & Master Asset)
+        // Fixed Assets & Inventaris (Master Tipe Asset, Master Asset & Transaksi)
         Route::resource('fixed-asset-types', FixedAssetTypeController::class);
         Route::resource('fixed-assets', FixedAssetController::class);
+        Route::resource('asset-confirmations', AssetConfirmationController::class);
+        Route::patch('asset-confirmations/{assetConfirmation}/confirm', [AssetConfirmationController::class, 'confirm'])->name('asset-confirmations.confirm');
+        Route::patch('asset-depreciations/{schedule}/post', [AssetConfirmationController::class, 'postDepreciation'])->name('asset-depreciations.post');
 
         // Saldo Awal Neraca
         Route::get('opening-balance', [OpeningBalanceController::class, 'index'])->name('opening-balance.index');

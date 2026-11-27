@@ -71,7 +71,7 @@
                 @endif
             </td>
             <td>{{ $receipt->purchaseOrder->supplier->name ?? '-' }}</td>
-            <td>{{ $receipt->warehouse->name ?? $receipt->warehouse_names }}</td>
+            <td>{{ $receipt->purchaseOrder?->isAsset() ? '-' : ($receipt->warehouse->name ?? $receipt->warehouse_names) }}</td>
             <td>{{ $receipt->received_date ? $receipt->received_date->format('d/m/Y') : '-' }}</td>
             <td>
                 <span class="badge {{ $receipt->status_badge }}">

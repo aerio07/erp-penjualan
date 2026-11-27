@@ -165,9 +165,9 @@
                     @endphp
                     <tr>
                         <td>
-                            <div style="font-weight:600;">{{ $item->product->name ?? '-' }}</div>
+                            <div style="font-weight:600;">{{ $item->product->name ?? $item->fixedAsset->name ?? '-' }}</div>
                             <div style="font-size:12px; color:var(--text-secondary);">
-                                {{ $item->product->sku ?? '-' }}
+                                {{ $item->product->sku ?? $item->fixedAsset->asset_code ?? '-' }}
                                 @if($item->goodsReceiptItem && $item->goodsReceiptItem->goodsReceipt)
                                     · <span class="badge badge-pending" style="font-size:10px; padding:2px 6px;">Ref: {{ $item->goodsReceiptItem->goodsReceipt->receipt_number }}</span>
                                 @endif
@@ -175,7 +175,7 @@
                         </td>
                         <td style="text-align:center;">
                             <span class="badge badge-done" style="font-weight:700;">
-                                {{ number_format($qty) }} {{ $item->product->unit ?? 'pcs' }}
+                                {{ number_format($qty) }} {{ $item->product->unit ?? 'unit' }}
                             </span>
                         </td>
                         <td style="text-align:right;">

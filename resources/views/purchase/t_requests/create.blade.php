@@ -61,6 +61,15 @@
 
                 <div class="form-row form-row-2" style="margin-top:14px;">
                     <div class="form-group">
+                        <label class="form-label">Tipe Pengadaan <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <select name="type" x-model="prType" @change="onTypeChange()" class="form-control {{ $errors->has('type') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.type }">
+                            <option value="non_asset">Non-Asset (Produk)</option>
+                            <option value="asset">Asset (Fixed Asset)</option>
+                        </select>
+                        @error('type')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="form-group">
                         <label class="form-label">
                             Divisi Peminta 
                             @if(auth()->user()->role === 'admin')
@@ -161,7 +170,8 @@
                                          @click.outside="openProd = false"
                                          @keydown.escape.window="openProd = false"
                                          @resize.window="openProd = false">
-                                        <input type="hidden" :name="'items[' + index + '][product_id]'" :value="item.product_id">
+                                        <input type="hidden" :name="'items[' + index + '][product_id]'" :value="prType === 'non_asset' ? item.product_id : ''">
+                                        <input type="hidden" :name="'items[' + index + '][fixed_asset_id]'" :value="prType === 'asset' ? item.fixed_asset_id : ''">
                                         
                                         <div 
                                             x-ref="triggerBtn"
@@ -170,8 +180,8 @@
                                             :style="clientErrors['item_product_' + index] ? 'border-color: #ef4444 !important;' : ''"
                                             style="display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: space-between !important; cursor: pointer; min-height: 38px !important; height: 38px !important; max-height: 38px !important; background: #fff; padding: 0 0.75rem !important; border-radius: 0.5rem; box-sizing: border-box !important;"
                                         >
-                                            <span x-text="item.name ? (item.name + ' (' + item.sku + ')') : '-- Cari / Pilih Produk --'"
-                                                  :class="!item.product_id ? 'text-slate-400' : 'text-slate-900 font-semibold'"
+                                            <span x-text="item.name ? (item.name + ' (' + item.sku + ')') : (prType === 'asset' ? '-- Cari / Pilih Asset --' : '-- Cari / Pilih Produk --')"
+                                                  :class="!(prType === 'asset' ? item.fixed_asset_id : item.product_id) ? 'text-slate-400' : 'text-slate-900 font-semibold'"
                                                   style="white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; padding-right: 6px; flex: 1 1 auto; min-width: 0;"
                                             ></span>
                                             <i class="fa-solid fa-chevron-down text-slate-400" :style="openProd ? 'transform: rotate(180deg);' : ''" style="font-size: 11px; transition: transform 0.2s; flex-shrink: 0; margin-left: auto;"></i>
@@ -220,20 +230,43 @@
                                                 </div>
                                             </div>
                                             <div style="overflow-y: auto; max-height: 200px;">
-                                                <template x-for="p in availableProducts.filter(item => !prodSearch || item.name.toLowerCase().includes(prodSearch.toLowerCase()) || item.sku.toLowerCase().includes(prodSearch.toLowerCase()))" :key="p.id">
-                                                    <div 
-                                                        @click="selectProduct(index, p); openProd = false; prodSearch = '';"
-                                                        :class="{ 'bg-blue-50 font-semibold text-blue-700': String(item.product_id) === String(p.id) }"
-                                                        style="padding: 8px 10px; cursor: pointer; font-size: 13px; border-bottom: 1px solid #f8fafc;"
-                                                        onmouseover="this.style.backgroundColor='#f1f5f9'"
-                                                        onmouseout="if(String(item.product_id) !== String(p.id)) this.style.backgroundColor='transparent'"
-                                                    >
-                                                        <span x-text="p.name + ' (' + p.sku + ')'"></span>
+                                                <template x-if="prType === 'non_asset'">
+                                                    <div>
+                                                        <template x-for="p in availableProducts.filter(item => !prodSearch || item.name.toLowerCase().includes(prodSearch.toLowerCase()) || item.sku.toLowerCase().includes(prodSearch.toLowerCase()))" :key="p.id">
+                                                            <div 
+                                                                @click="selectProduct(index, p); openProd = false; prodSearch = '';"
+                                                                :class="{ 'bg-blue-50 font-semibold text-blue-700': String(item.product_id) === String(p.id) }"
+                                                                style="padding: 8px 10px; cursor: pointer; font-size: 13px; border-bottom: 1px solid #f8fafc;"
+                                                                onmouseover="this.style.backgroundColor='#f1f5f9'"
+                                                                onmouseout="if(String(item.product_id) !== String(p.id)) this.style.backgroundColor='transparent'"
+                                                            >
+                                                                <span x-text="p.name + ' (' + p.sku + ')'"></span>
+                                                            </div>
+                                                        </template>
+                                                        <div x-show="availableProducts.filter(item => !prodSearch || item.name.toLowerCase().includes(prodSearch.toLowerCase()) || item.sku.toLowerCase().includes(prodSearch.toLowerCase())).length === 0" style="padding: 12px; font-size: 13px; color: #94a3b8; text-align: center;">
+                                                            Tidak ada produk yang cocok
+                                                        </div>
                                                     </div>
                                                 </template>
-                                                <div x-show="availableProducts.filter(item => !prodSearch || item.name.toLowerCase().includes(prodSearch.toLowerCase()) || item.sku.toLowerCase().includes(prodSearch.toLowerCase())).length === 0" style="padding: 12px; font-size: 13px; color: #94a3b8; text-align: center;">
-                                                    Tidak ada produk yang cocok
-                                                </div>
+                                                <template x-if="prType === 'asset'">
+                                                    <div>
+                                                        <template x-for="a in availableAssets.filter(item => !prodSearch || item.name.toLowerCase().includes(prodSearch.toLowerCase()) || item.asset_code.toLowerCase().includes(prodSearch.toLowerCase()))" :key="a.id">
+                                                            <div 
+                                                                @click="selectAsset(index, a); openProd = false; prodSearch = '';"
+                                                                :class="{ 'bg-blue-50 font-semibold text-blue-700': String(item.fixed_asset_id) === String(a.id) }"
+                                                                style="padding: 8px 10px; cursor: pointer; font-size: 13px; border-bottom: 1px solid #f8fafc;"
+                                                                onmouseover="this.style.backgroundColor='#f1f5f9'"
+                                                                onmouseout="if(String(item.fixed_asset_id) !== String(a.id)) this.style.backgroundColor='transparent'"
+                                                            >
+                                                                <div x-text="a.name + ' (' + a.asset_code + ')'"></div>
+                                                                <div style="font-size:11px; color:#64748b;" x-text="'Tipe: ' + a.category_name"></div>
+                                                            </div>
+                                                        </template>
+                                                        <div x-show="availableAssets.filter(item => !prodSearch || item.name.toLowerCase().includes(prodSearch.toLowerCase()) || item.asset_code.toLowerCase().includes(prodSearch.toLowerCase())).length === 0" style="padding: 12px; font-size: 13px; color: #94a3b8; text-align: center;">
+                                                            Tidak ada asset yang cocok
+                                                        </div>
+                                                    </div>
+                                                </template>
                                             </div>
                                         </div>
                                     </div>
@@ -305,11 +338,14 @@
 <script>
 function purchaseRequestForm() {
     return {
+        prType: '{{ old('type', 'non_asset') }}',
         availableProducts: @json($products),
+        availableAssets: @json($fixedAssets),
         clientErrors: {},
         items: [
             {
                 product_id: '',
+                fixed_asset_id: '',
                 sku: '',
                 name: '',
                 unit: '',
@@ -319,6 +355,20 @@ function purchaseRequestForm() {
                 notes: ''
             }
         ],
+        onTypeChange() {
+            this.items = [{
+                product_id: '',
+                fixed_asset_id: '',
+                sku: '',
+                name: '',
+                unit: '',
+                on_hand: null,
+                min_stock: null,
+                qty: 1,
+                notes: ''
+            }];
+            this.clientErrors = {};
+        },
         clearError(key) {
             if (this.clientErrors[key]) {
                 const copy = { ...this.clientErrors };
@@ -329,6 +379,7 @@ function purchaseRequestForm() {
         addItem() {
             this.items.push({
                 product_id: '',
+                fixed_asset_id: '',
                 sku: '',
                 name: '',
                 unit: '',
@@ -352,11 +403,22 @@ function purchaseRequestForm() {
         },
         selectProduct(index, p) {
             this.items[index].product_id = p.id;
+            this.items[index].fixed_asset_id = '';
             this.items[index].sku = p.sku;
             this.items[index].name = p.name;
             this.items[index].unit = p.unit;
             this.items[index].on_hand = p.on_hand;
             this.items[index].min_stock = p.min_stock;
+            this.clearError('item_product_' + index);
+        },
+        selectAsset(index, a) {
+            this.items[index].fixed_asset_id = a.id;
+            this.items[index].product_id = '';
+            this.items[index].sku = a.asset_code;
+            this.items[index].name = a.name;
+            this.items[index].unit = 'unit';
+            this.items[index].on_hand = null;
+            this.items[index].min_stock = null;
             this.clearError('item_product_' + index);
         },
         onProductChange(index) {
@@ -400,7 +462,9 @@ function purchaseRequestForm() {
             }
 
             this.items.forEach((item, index) => {
-                if (!item.product_id) {
+                if (this.prType === 'asset' && !item.fixed_asset_id) {
+                    errors['item_product_' + index] = 'Asset wajib dipilih.';
+                } else if (this.prType !== 'asset' && !item.product_id) {
                     errors['item_product_' + index] = 'Produk wajib dipilih.';
                 }
                 if (!item.qty || Number(item.qty) < 1) {

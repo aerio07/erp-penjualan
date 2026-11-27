@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 class PurchaseOrder extends Model
 {
     protected $fillable = [
-        'po_number', 'supplier_id', 'purchase_request_id', 'warehouse_id', 'user_id', 'status',
+        'po_number', 'type', 'supplier_id', 'purchase_request_id', 'warehouse_id', 'user_id', 'status',
         'order_date', 'expected_date', 'discount_amount',
         'tax_rate', 'tax_amount', 'total_amount', 'notes', 'ship_to',
         'cancel_reason',
@@ -31,6 +31,11 @@ class PurchaseOrder extends Model
     public function purchaseRequest(): BelongsTo
     {
         return $this->belongsTo(PurchaseRequest::class);
+    }
+
+    public function isAsset(): bool
+    {
+        return ($this->type ?? 'non_asset') === 'asset';
     }
 
     public function supplier(): BelongsTo

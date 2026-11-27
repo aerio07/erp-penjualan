@@ -78,6 +78,7 @@ class PurchaseInvoiceService
                 'purchase_order_item_id' => $poItem->id,
                 'goods_receipt_item_id'  => $grnItem->id,
                 'product_id'             => $poItem->product_id,
+                'fixed_asset_id'         => $poItem->fixed_asset_id,
                 'qty_invoiced'           => $qty,
                 'unit_price'             => $poItem->unit_price,
                 'discount_percent'       => $poItem->discount_percent,

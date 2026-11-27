@@ -56,7 +56,7 @@ class GoodsReceiptController extends Controller
     public function create(Request $request): View
     {
         $selectedPoId = $request->query('po_id');
-        $confirmedPos = PurchaseOrder::with(['supplier', 'warehouse', 'items.product', 'items.goodsReceiptItems'])
+        $confirmedPos = PurchaseOrder::with(['supplier', 'warehouse', 'items.product', 'items.fixedAsset', 'items.goodsReceiptItems'])
             ->whereIn('status', [PurchaseOrderStatus::Confirmed, PurchaseOrderStatus::PartiallyReceived])
             ->orderByDesc('id')
             ->get()
@@ -79,7 +79,7 @@ class GoodsReceiptController extends Controller
     {
         $request->validate([
             'purchase_order_id'                  => 'required|exists:purchase_orders,id',
-            'warehouse_id'                       => 'required|exists:warehouses,id',
+            'warehouse_id'                       => 'nullable|exists:warehouses,id',
             'received_date'                      => 'required|date',
             'notes'                              => 'nullable|string',
             'auto_generate_invoice'              => 'nullable|boolean',
@@ -101,8 +101,14 @@ class GoodsReceiptController extends Controller
         ]);
 
         return DB::transaction(function () use ($request) {
-            $po = PurchaseOrder::with(['items.product', 'items.goodsReceiptItems'])->lockForUpdate()->findOrFail($request->purchase_order_id);
+            $po = PurchaseOrder::with(['items.product', 'items.fixedAsset', 'items.goodsReceiptItems'])->lockForUpdate()->findOrFail($request->purchase_order_id);
             abort_if(!$po->status->canReceiveGoods(), 403, 'PO tidak dapat diterima.');
+
+            if (!$po->isAsset() && !$request->filled('warehouse_id')) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'warehouse_id' => 'Gudang penerimaan wajib dipilih.',
+                ]);
+            }
 
             $physicalByItem = [];
             $receivedByItem = [];
@@ -134,8 +140,9 @@ class GoodsReceiptController extends Controller
                 }
 
                 if ($totalPhysical > $poItem->qty_remaining) {
+                    $itemName = $poItem->product?->name ?? $poItem->fixedAsset?->name ?? 'Item';
                     return back()
-                        ->with('error', "Total datang fisik untuk '{$poItem->product->name}' melebihi sisa PO. Sisa: {$poItem->qty_remaining}, total diinput: {$totalPhysical}.")
+                        ->with('error', "Total datang fisik untuk '{$itemName}' melebihi sisa PO. Sisa: {$poItem->qty_remaining}, total diinput: {$totalPhysical}.")
                         ->withInput();
                 }
             }
@@ -145,7 +152,7 @@ class GoodsReceiptController extends Controller
             }
 
             $grnNumber = $this->generateNumber();
-            $headerWarehouseId = (int) $request->warehouse_id;
+            $headerWarehouseId = $po->isAsset() ? null : (int) $request->warehouse_id;
 
             $grn = GoodsReceipt::create([
                 'receipt_number'          => $grnNumber,
@@ -203,8 +210,10 @@ class GoodsReceiptController extends Controller
             'purchaseOrder.supplier',
             'purchaseOrder.warehouse',
             'purchaseOrder.items.product',
+            'purchaseOrder.items.fixedAsset',
             'purchaseOrder.items.goodsReceiptItems',
-            'items.purchaseOrderItem.product'
+            'items.purchaseOrderItem.product',
+            'items.purchaseOrderItem.fixedAsset'
         ]);
 
         $warehouses = Warehouse::where('is_active', true)->orderBy('name')->get();
@@ -220,7 +229,7 @@ class GoodsReceiptController extends Controller
         }
 
         $request->validate([
-            'warehouse_id'                   => 'required|exists:warehouses,id',
+            'warehouse_id'                   => 'nullable|exists:warehouses,id',
             'received_date'                  => 'required|date',
             'notes'                          => 'nullable|string',
             'auto_generate_invoice'          => 'nullable|boolean',
@@ -241,7 +250,13 @@ class GoodsReceiptController extends Controller
         ]);
 
         return DB::transaction(function () use ($request, $goodsReceipt) {
-            $po = PurchaseOrder::with(['items.product', 'items.goodsReceiptItems'])->findOrFail($goodsReceipt->purchase_order_id);
+            $po = PurchaseOrder::with(['items.product', 'items.fixedAsset', 'items.goodsReceiptItems'])->findOrFail($goodsReceipt->purchase_order_id);
+
+            if (!$po->isAsset() && !$request->filled('warehouse_id')) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'warehouse_id' => 'Gudang penerimaan wajib dipilih.',
+                ]);
+            }
 
             $physicalByItem = [];
             $receivedByItem = [];
@@ -279,8 +294,9 @@ class GoodsReceiptController extends Controller
                 $availableRemaining = max(0, $poItem->qty_ordered - $otherReceived);
 
                 if ($totalPhysical > $availableRemaining) {
+                    $itemName = $poItem->product?->name ?? $poItem->fixedAsset?->name ?? 'Item';
                     return back()
-                        ->with('error', "Total datang fisik untuk '{$poItem->product->name}' melebihi sisa PO ({$availableRemaining}).")
+                        ->with('error', "Total datang fisik untuk '{$itemName}' melebihi sisa PO ({$availableRemaining}).")
                         ->withInput();
                 }
             }
@@ -289,7 +305,7 @@ class GoodsReceiptController extends Controller
                 return back()->with('error', 'Isi minimal satu qty fisik barang yang datang.')->withInput();
             }
 
-            $headerWarehouseId = (int) $request->warehouse_id;
+            $headerWarehouseId = $po->isAsset() ? null : (int) $request->warehouse_id;
 
             $goodsReceipt->update([
                 'warehouse_id'            => $headerWarehouseId,
@@ -384,6 +400,7 @@ class GoodsReceiptController extends Controller
     {
         $goodsReceipt->load([
             'items.purchaseOrderItem.product',
+            'items.purchaseOrderItem.fixedAsset',
             'purchaseOrder.supplier',
             'purchaseOrder.items.goodsReceiptItems'
         ]);
@@ -394,31 +411,35 @@ class GoodsReceiptController extends Controller
             'approved_at' => now(),
         ]);
 
-        // 1. Record stock movements untuk item yang baik
-        foreach ($goodsReceipt->items as $item) {
-            if ($item->qty_received > 0) {
-                $this->stockService->recordMovement([
-                    'product_id'     => $item->purchaseOrderItem->product_id,
-                    'warehouse_id'   => $item->warehouse_id,
-                    'type'           => 'in',
-                    'quantity'       => $item->qty_received,
-                    'unit_cost'      => $item->unit_cost,
-                    'reference_type' => GoodsReceipt::class,
-                    'reference_id'   => $goodsReceipt->id,
-                    'movement_date'  => $goodsReceipt->received_date,
-                    'notes'          => "Penerimaan Barang #{$goodsReceipt->receipt_number} (PO #{$goodsReceipt->purchaseOrder->po_number})",
-                    'user_id'        => $goodsReceipt->user_id ?? $approverId,
-                ]);
+        $isAssetPo = $goodsReceipt->purchaseOrder?->isAsset() ?? false;
 
-                $this->stockService->allocateStockToPendingDemands(
-                    $item->purchaseOrderItem->product_id,
-                    $item->warehouse_id
-                );
+        // 1. Record stock movements hanya untuk pembelian Non-Asset (Produk)
+        if (!$isAssetPo) {
+            foreach ($goodsReceipt->items as $item) {
+                if ($item->qty_received > 0 && $item->purchaseOrderItem->product_id) {
+                    $this->stockService->recordMovement([
+                        'product_id'     => $item->purchaseOrderItem->product_id,
+                        'warehouse_id'   => $item->warehouse_id,
+                        'type'           => 'in',
+                        'quantity'       => $item->qty_received,
+                        'unit_cost'      => $item->unit_cost,
+                        'reference_type' => GoodsReceipt::class,
+                        'reference_id'   => $goodsReceipt->id,
+                        'movement_date'  => $goodsReceipt->received_date,
+                        'notes'          => "Penerimaan Barang #{$goodsReceipt->receipt_number} (PO #{$goodsReceipt->purchaseOrder->po_number})",
+                        'user_id'        => $goodsReceipt->user_id ?? $approverId,
+                    ]);
+
+                    $this->stockService->allocateStockToPendingDemands(
+                        $item->purchaseOrderItem->product_id,
+                        $item->warehouse_id
+                    );
+                }
             }
         }
 
-        // 2. Auto-generate Draft Retur jika ada barang rusak/reject
-        $rejectedItems = $goodsReceipt->items->where('qty_rejected', '>', 0);
+        // 2. Auto-generate Draft Retur jika ada barang rusak/reject (khusus Non-Asset)
+        $rejectedItems = !$isAssetPo ? $goodsReceipt->items->where('qty_rejected', '>', 0) : collect();
         if ($rejectedItems->isNotEmpty()) {
             $returnNumber = $this->generateReturnNumber();
             $autoReturn = PurchaseReturn::create([
@@ -484,6 +505,7 @@ class GoodsReceiptController extends Controller
             'approvedBy',
             'approvalRequests.approver',
             'items.purchaseOrderItem.product',
+            'items.purchaseOrderItem.fixedAsset',
             'purchaseReturns',
             'purchaseInvoice',
         ]);

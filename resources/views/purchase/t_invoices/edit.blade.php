@@ -172,14 +172,14 @@
                         @foreach($invoice->items as $item)
                         <tr>
                             <td>
-                                <div style="font-weight:600;">{{ $item->product->name ?? '-' }}</div>
+                                <div style="font-weight:600;">{{ $item->product->name ?? $item->fixedAsset->name ?? '-' }}</div>
                                 <div style="font-size:12px; color:var(--text-secondary);">
-                                    {{ $item->product->sku ?? '-' }}
+                                    {{ $item->product->sku ?? $item->fixedAsset->asset_code ?? '-' }}
                                 </div>
                             </td>
                             <td style="text-align:center;">
                                 <span class="badge badge-done" style="font-weight:700;">
-                                    {{ number_format($item->qty_invoiced) }} {{ $item->product->unit ?? 'pcs' }}
+                                    {{ number_format($item->qty_invoiced) }} {{ $item->product->unit ?? 'unit' }}
                                 </span>
                             </td>
                             <td style="text-align:right;">

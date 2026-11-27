@@ -49,24 +49,26 @@
                             >
                         </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Gudang Penerimaan <span style="color:#ef4444; font-weight:700;">*</span></label>
-                            <x-searchable-select 
-                                name="warehouse_id" 
-                                :options="$warehouses->map(fn($wh) => ['id' => $wh->id, 'name' => $wh->name . ' (' . $wh->code . ')'])" 
-                                :value="old('warehouse_id', '')" 
-                                placeholder="-- Pilih Gudang Penerimaan --" 
-                                search-placeholder="Cari nama atau kode gudang..." 
-                                on-select="whId => onWarehouseHeaderChange(whId)" 
-                            />
-                            @error('warehouse_id')<div class="invalid-feedback" style="display:block;">{{ $message }}</div>@enderror
-                            <template x-if="clientErrors.warehouse_id">
-                                <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
-                                    <i class="fa-solid fa-circle-exclamation"></i>
-                                    <span x-text="clientErrors.warehouse_id"></span>
-                                </div>
-                            </template>
-                        </div>
+                        <template x-if="!isAssetPo">
+                            <div class="form-group">
+                                <label class="form-label">Gudang Penerimaan <span style="color:#ef4444; font-weight:700;">*</span></label>
+                                <x-searchable-select 
+                                    name="warehouse_id" 
+                                    :options="$warehouses->map(fn($wh) => ['id' => $wh->id, 'name' => $wh->name . ' (' . $wh->code . ')'])" 
+                                    :value="old('warehouse_id', '')" 
+                                    placeholder="-- Pilih Gudang Penerimaan --" 
+                                    search-placeholder="Cari nama atau kode gudang..." 
+                                    on-select="whId => onWarehouseHeaderChange(whId)" 
+                                />
+                                @error('warehouse_id')<div class="invalid-feedback" style="display:block;">{{ $message }}</div>@enderror
+                                <template x-if="clientErrors.warehouse_id">
+                                    <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
+                                        <i class="fa-solid fa-circle-exclamation"></i>
+                                        <span x-text="clientErrors.warehouse_id"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
 
                         <div class="form-group">
                             <label class="form-label">Tanggal Diterima <span style="color:#ef4444; font-weight:700;">*</span></label>
@@ -98,7 +100,7 @@
                                 <div style="font-size:12px; color:var(--text-secondary);">Supplier</div>
                                 <div style="font-weight:600;" x-text="selectedPo.supplier ? selectedPo.supplier.name : '-'"></div>
                             </div>
-                            <div>
+                            <div x-show="!isAssetPo" :style="isAssetPo ? 'display: none !important;' : ''">
                                 <div style="font-size:12px; color:var(--text-secondary);">Gudang Penerimaan</div>
                                 <div style="font-weight:600; color:var(--primary);">
                                     <i class="fa-solid fa-warehouse"></i> <span x-text="selectedWarehouseName"></span>
@@ -376,6 +378,12 @@ function grnForm() {
             }
         },
 
+        get isAssetPo() {
+            if (!this.selectedPo) return false;
+            if (this.selectedPo.type === 'asset') return true;
+            return Array.isArray(this.selectedPo.items) && this.selectedPo.items.some(it => Boolean(it.fixed_asset_id));
+        },
+
         get selectedWarehouseName() {
             if (this.headerWarehouseId && this.warehouses[this.headerWarehouseId]) {
                 const wh = this.warehouses[this.headerWarehouseId];
@@ -403,6 +411,10 @@ function grnForm() {
             }
 
             this.selectedPo = confirmedPos[this.selectedPoId];
+            if (this.isAssetPo) {
+                this.headerWarehouseId = '';
+                this.clearError('warehouse_id');
+            }
             this.taxRate = parseFloat(this.selectedPo.tax_rate) || 0;
             const supp = this.selectedPo.supplier;
             this.paymentTerm = supp ? (supp.payment_term_days ?? parseTermDays(supp.payment_term)) : 30;
@@ -419,9 +431,9 @@ function grnForm() {
                 this.rows.push({
                     uid: this.nextUid++,
                     purchase_order_item_id: item.id,
-                    product_name: item.product ? item.product.name : 'Item #' + item.id,
-                    product_sku: item.product ? item.product.sku : '',
-                    unit: item.product ? item.product.unit : 'pcs',
+                    product_name: item.product ? item.product.name : (item.fixed_asset ? item.fixed_asset.name : 'Item #' + item.id),
+                    product_sku: item.product ? item.product.sku : (item.fixed_asset ? (item.fixed_asset.asset_code || '') : ''),
+                    unit: item.product ? item.product.unit : 'unit',
                     qty_ordered: item.qty_ordered,
                     qty_already_received: item.qty_received || 0,
                     qty_already_rejected: item.qty_rejected || 0,
@@ -506,7 +518,7 @@ function grnForm() {
 
                 return {
                     id: item.id,
-                    name: item.product ? item.product.name : 'Item #' + item.id,
+                    name: item.product ? item.product.name : (item.fixed_asset ? item.fixed_asset.name : 'Item #' + item.id),
                     remaining: remaining,
                     physical: physical,
                     good: good,
@@ -532,7 +544,7 @@ function grnForm() {
             if (!this.selectedPo) {
                 errors.purchase_order_id = 'Purchase Order (PO) wajib dipilih.';
             }
-            if (!this.headerWarehouseId) {
+            if (!this.isAssetPo && !this.headerWarehouseId) {
                 errors.warehouse_id = 'Gudang penerimaan wajib dipilih.';
             }
             if (!receivedDate) {

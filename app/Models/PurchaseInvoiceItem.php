@@ -12,6 +12,7 @@ class PurchaseInvoiceItem extends Model
         'purchase_order_item_id',
         'goods_receipt_item_id',
         'product_id',
+        'fixed_asset_id',
         'qty_invoiced',
         'reversed_qty',
         'unit_price',
@@ -47,5 +48,10 @@ class PurchaseInvoiceItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function fixedAsset(): BelongsTo
+    {
+        return $this->belongsTo(FixedAsset::class);
     }
 }

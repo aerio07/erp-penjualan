@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Purchase;
 use App\Enums\PurchaseOrderStatus;
 use App\Enums\PurchaseRequestStatus;
 use App\Http\Controllers\Controller;
+use App\Models\FixedAsset;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
@@ -47,15 +48,16 @@ class PurchaseOrderController extends Controller
 
     public function create(Request $request): View
     {
-        $suppliers  = Supplier::where('is_active', true)->orderBy('name')->get();
-        $products   = Product::where('is_active', true)->orderBy('name')->get();
+        $suppliers   = Supplier::where('is_active', true)->orderBy('name')->get();
+        $products    = Product::where('is_active', true)->orderBy('name')->get();
+        $fixedAssets = FixedAsset::where('status', 'active')->with('category')->orderBy('name')->get();
 
         $prefilledProductId = $request->get('product_id');
         $prefilledQty       = $request->get('qty');
         $demandIds          = $request->get('demand_ids');
         $prefilledPrId      = $request->get('purchase_request_id');
 
-        $purchaseRequests = \App\Models\PurchaseRequest::with(['items.product'])
+        $purchaseRequests = \App\Models\PurchaseRequest::with(['items.product', 'items.fixedAsset'])
             ->where(function($q) use ($prefilledPrId) {
                 $q->whereIn('status', ['confirmed', 'approved']);
                 if ($prefilledPrId) {
@@ -65,7 +67,7 @@ class PurchaseOrderController extends Controller
             ->orderBy('pr_number', 'desc')
             ->get();
 
-        return view('purchase.orders.create', compact('suppliers', 'products', 'prefilledProductId', 'prefilledQty', 'demandIds', 'purchaseRequests', 'prefilledPrId'));
+        return view('purchase.orders.create', compact('suppliers', 'products', 'fixedAssets', 'prefilledProductId', 'prefilledQty', 'demandIds', 'purchaseRequests', 'prefilledPrId'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -81,9 +83,10 @@ class PurchaseOrderController extends Controller
             'discount_amount'       => 'nullable|numeric|min:0',
             'notes'                 => 'nullable|string',
             'ship_to'               => 'nullable|string',
-            'items'                 => 'required|array|min:1',
-            'items.*.product_id'    => 'required|exists:products,id',
-            'items.*.qty_ordered'   => 'required|integer|min:1',
+            'items'                    => 'required|array|min:1',
+            'items.*.product_id'       => 'nullable|exists:products,id',
+            'items.*.fixed_asset_id'   => 'nullable|exists:fixed_assets,id',
+            'items.*.qty_ordered'      => 'required|integer|min:1',
             'items.*.unit_price'    => 'required|numeric|min:0',
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
             'demand_ids'            => 'nullable|array',
@@ -107,10 +110,14 @@ class PurchaseOrderController extends Controller
                 ->withInput();
         }
 
+        $isAsset = $pr->isAsset();
+
         // Qty item otomatis dikunci mengikuti kuantitas PR
         $items = $request->items;
         foreach ($items as &$item) {
-            $prItem = $pr->items->firstWhere('product_id', $item['product_id']);
+            $prItem = $isAsset
+                ? $pr->items->firstWhere('fixed_asset_id', $item['fixed_asset_id'] ?? null)
+                : $pr->items->firstWhere('product_id', $item['product_id'] ?? null);
             if ($prItem) {
                 $item['qty_ordered'] = (int) $prItem->qty;
             }
@@ -134,7 +141,7 @@ class PurchaseOrderController extends Controller
                 ->withInput();
         }
 
-        DB::transaction(function () use ($request, $items, $subtotal, $discountHeader) {
+        DB::transaction(function () use ($request, $items, $subtotal, $discountHeader, $pr, $isAsset) {
             // Konsisten dengan PurchaseInvoiceService: gunakan 0 desimal bila
             // subtotal item & diskon header bulat, selain itu 2 desimal.
             $dec             = (round($subtotal) == $subtotal && round($discountHeader) == $discountHeader) ? 0 : 2;
@@ -144,6 +151,7 @@ class PurchaseOrderController extends Controller
 
             $po = PurchaseOrder::create([
                 'po_number'           => $this->generateNumber(),
+                'type'                => $pr->type ?? 'non_asset',
                 'supplier_id'         => $request->supplier_id,
                 'purchase_request_id' => $request->purchase_request_id,
                 'user_id'             => Auth::id(),
@@ -165,7 +173,8 @@ class PurchaseOrderController extends Controller
 
                 PurchaseOrderItem::create([
                     'purchase_order_id' => $po->id,
-                    'product_id'        => $item['product_id'],
+                    'product_id'        => $isAsset ? null : ($item['product_id'] ?? null),
+                    'fixed_asset_id'    => $isAsset ? ($item['fixed_asset_id'] ?? null) : null,
                     'qty_ordered'       => $item['qty_ordered'],
                     'unit_price'        => $item['unit_price'],
                     'discount_percent'  => $discPercent,
@@ -179,7 +188,9 @@ class PurchaseOrderController extends Controller
                 $pr = \App\Models\PurchaseRequest::with('items')->find($request->purchase_request_id);
                 if ($pr) {
                     foreach ($items as $item) {
-                        $prItem = $pr->items->firstWhere('product_id', $item['product_id']);
+                        $prItem = $isAsset
+                            ? $pr->items->firstWhere('fixed_asset_id', $item['fixed_asset_id'] ?? null)
+                            : $pr->items->firstWhere('product_id', $item['product_id'] ?? null);
                         if ($prItem) {
                             $prItem->increment('qty_ordered', $item['qty_ordered']);
                         }
@@ -206,7 +217,7 @@ class PurchaseOrderController extends Controller
     public function show(PurchaseOrder $purchaseOrder): View
     {
         $order = $purchaseOrder;
-        $order->load(['supplier', 'purchaseRequest', 'user', 'items.product', 'goodsReceipts', 'invoices', 'approvalRequests.approver']);
+        $order->load(['supplier', 'purchaseRequest', 'user', 'items.product', 'items.fixedAsset', 'goodsReceipts', 'invoices', 'approvalRequests.approver']);
 
         return view('purchase.orders.show', compact('order'));
     }
@@ -217,11 +228,12 @@ class PurchaseOrderController extends Controller
         $order = $purchaseOrder;
         abort_if($order->status !== PurchaseOrderStatus::Draft, 403, 'PO yang sudah dikonfirmasi tidak dapat diedit.');
 
-        $order->load(['items.product', 'purchaseRequest', 'approvalRequests.approver']);
-        $suppliers  = Supplier::where('is_active', true)->orderBy('name')->get();
-        $products   = Product::where('is_active', true)->orderBy('name')->get();
+        $order->load(['items.product', 'items.fixedAsset', 'purchaseRequest', 'approvalRequests.approver']);
+        $suppliers   = Supplier::where('is_active', true)->orderBy('name')->get();
+        $products    = Product::where('is_active', true)->orderBy('name')->get();
+        $fixedAssets = FixedAsset::where('status', 'active')->with('category')->orderBy('name')->get();
 
-        return view('purchase.orders.edit', compact('order', 'suppliers', 'products'));
+        return view('purchase.orders.edit', compact('order', 'suppliers', 'products', 'fixedAssets'));
     }
 
     public function update(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
@@ -240,9 +252,10 @@ class PurchaseOrderController extends Controller
             'discount_amount'=> 'nullable|numeric|min:0',
             'notes'          => 'nullable|string',
             'ship_to'        => 'nullable|string',
-            'items'          => 'required|array|min:1',
-            'items.*.product_id'   => 'required|exists:products,id',
-            'items.*.qty_ordered'  => 'required|integer|min:1',
+            'items'                    => 'required|array|min:1',
+            'items.*.product_id'       => 'nullable|exists:products,id',
+            'items.*.fixed_asset_id'   => 'nullable|exists:fixed_assets,id',
+            'items.*.qty_ordered'      => 'required|integer|min:1',
             'items.*.unit_price'   => 'required|numeric|min:0',
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
         ], [
@@ -252,13 +265,17 @@ class PurchaseOrderController extends Controller
             'expected_date.after_or_equal' => 'Tanggal expected delivery harus sama dengan atau setelah tanggal PO.',
         ]);
 
+        $isAsset = $order->isAsset();
+
         // Jika PO terkait dengan PR, pastikan qty item terkunci mengikuti kuantitas PR
         $items = $request->items;
         if (!empty($order->purchase_request_id)) {
             $pr = \App\Models\PurchaseRequest::with('items')->find($order->purchase_request_id);
             if ($pr) {
                 foreach ($items as &$item) {
-                    $prItem = $pr->items->firstWhere('product_id', $item['product_id']);
+                    $prItem = $isAsset
+                        ? $pr->items->firstWhere('fixed_asset_id', $item['fixed_asset_id'] ?? null)
+                        : $pr->items->firstWhere('product_id', $item['product_id'] ?? null);
                     if ($prItem) {
                         $item['qty_ordered'] = (int) $prItem->qty;
                     }
@@ -284,7 +301,7 @@ class PurchaseOrderController extends Controller
                 ->withInput();
         }
 
-        DB::transaction(function () use ($request, $order, $items, $subtotal, $discountHeader) {
+        DB::transaction(function () use ($request, $order, $items, $subtotal, $discountHeader, $isAsset) {
             $order->items()->delete();
 
             // Konsisten dengan PurchaseInvoiceService: gunakan 0 desimal bila
@@ -313,7 +330,8 @@ class PurchaseOrderController extends Controller
 
                 PurchaseOrderItem::create([
                     'purchase_order_id' => $order->id,
-                    'product_id'        => $item['product_id'],
+                    'product_id'        => $isAsset ? null : ($item['product_id'] ?? null),
+                    'fixed_asset_id'    => $isAsset ? ($item['fixed_asset_id'] ?? null) : null,
                     'qty_ordered'       => $item['qty_ordered'],
                     'unit_price'        => $item['unit_price'],
                     'discount_percent'  => $discPercent,

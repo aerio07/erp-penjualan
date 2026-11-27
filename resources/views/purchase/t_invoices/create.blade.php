@@ -329,6 +329,7 @@ function invForm() {
             this.grnItems = (this.selectedGrn.items || []).map(grnItem => {
                 const poItem = grnItem.purchase_order_item || {};
                 const product = poItem.product || {};
+                const fixedAsset = poItem.fixed_asset || {};
                 const qtyReceived = Number(grnItem.qty_received) || 0;
                 const qtyReturned = Number(grnItem.qty_returned_completed_accepted) || 0;
                 const qtyInvoiced = Math.max(0, qtyReceived - qtyReturned);
@@ -339,9 +340,9 @@ function invForm() {
 
                 return {
                     grn_item_id: grnItem.id,
-                    product_name: product.name || 'Item #' + grnItem.id,
-                    product_sku: product.sku || '',
-                    product_unit: product.unit || 'pcs',
+                    product_name: product.name || fixedAsset.name || 'Item #' + grnItem.id,
+                    product_sku: product.sku || fixedAsset.asset_code || '',
+                    product_unit: product.unit || 'unit',
                     qty_ordered: poItem.qty_ordered || 0,
                     qty_received: qtyReceived,
                     qty_returned: qtyReturned,

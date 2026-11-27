@@ -99,6 +99,9 @@
                     <div style="font-size:12px; color:var(--text-secondary);">No. Dokumen PR</div>
                     <div style="font-size:15px; font-weight:700; color:var(--primary); margin-top:2px;">
                         {{ $purchase_request->pr_number }}
+                        <span class="badge {{ $purchase_request->isAsset() ? 'badge-confirmed' : 'badge-secondary' }}" style="font-size:11px; margin-left:6px;">
+                            {{ $purchase_request->isAsset() ? 'Asset' : 'Non-Asset' }}
+                        </span>
                     </div>
                 </div>
                 <div>
@@ -184,8 +187,8 @@
                 <thead>
                     <tr>
                         <th style="width:50px; text-align:center;">No</th>
-                        <th style="width:140px;">Kode (SKU)</th>
-                        <th>Nama Produk</th>
+                        <th style="width:140px;">Kode</th>
+                        <th>{{ $purchase_request->isAsset() ? 'Nama Asset' : 'Nama Produk' }}</th>
                         <th style="text-align:center; width:130px;">Qty Diminta</th>
                         <th style="text-align:center; width:130px;">Qty Diproses PO</th>
                         <th style="text-align:center; width:130px;">Sisa Kebutuhan</th>
@@ -197,11 +200,15 @@
                     @foreach($purchase_request->items as $idx => $item)
                     <tr>
                         <td style="text-align:center; color:var(--text-secondary);">{{ $idx + 1 }}</td>
-                        <td style="font-family:monospace; font-weight:600;">{{ $item->product->sku ?? '-' }}</td>
+                        <td style="font-family:monospace; font-weight:600;">{{ $item->item_code }}</td>
                         <td>
-                            <div style="font-weight:600; color:var(--text-primary);">{{ $item->product->name ?? '-' }}</div>
+                            <div style="font-weight:600; color:var(--text-primary);">{{ $item->item_name }}</div>
                             <div style="font-size:12px; color:var(--text-secondary);">
-                                Kategori: {{ $item->product->productCategory->name ?? $item->product->category ?? '-' }}
+                                @if($purchase_request->isAsset())
+                                    Tipe Asset: {{ $item->fixedAsset?->category?->name ?? '-' }}
+                                @else
+                                    Kategori: {{ $item->product?->productCategory?->name ?? $item->product?->category ?? '-' }}
+                                @endif
                             </div>
                         </td>
                         <td style="text-align:center; font-weight:700; font-size:15px; color:var(--primary);">
@@ -213,7 +220,7 @@
                         <td style="text-align:center; font-weight:700; {{ $item->qty_remaining > 0 ? 'color:#dc2626;' : 'color:#16a34a;' }}">
                             {{ number_format($item->qty_remaining) }}
                         </td>
-                        <td style="text-align:center; color:var(--text-secondary);">{{ $item->product->unit ?? 'pcs' }}</td>
+                        <td style="text-align:center; color:var(--text-secondary);">{{ $purchase_request->isAsset() ? 'unit' : ($item->product?->unit ?? 'pcs') }}</td>
                         <td style="color:var(--text-secondary);">{{ $item->notes ?: '-' }}</td>
                     </tr>
                     @endforeach

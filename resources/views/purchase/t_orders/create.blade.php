@@ -165,7 +165,7 @@
                 <table class="erp-table" style="min-width: 850px;">
                     <thead>
                         <tr>
-                            <th style="min-width: 260px;">Produk <span style="color:#ef4444; font-weight:700;">*</span></th>
+                            <th style="min-width: 260px;">Produk / Asset <span style="color:#ef4444; font-weight:700;">*</span></th>
                             <th style="width:100px;">Qty <span style="color:#ef4444; font-weight:700;">*</span></th>
                             <th style="width:160px;">Harga Satuan <span style="color:#ef4444; font-weight:700;">*</span></th>
                             <th style="width:100px;">Diskon (%)</th>
@@ -209,7 +209,8 @@
                                          @click.outside="openProd = false"
                                          @keydown.escape.window="openProd = false"
                                          @resize.window="openProd = false">
-                                        <input type="hidden" :name="`items[${idx}][product_id]`" :value="row.product_id">
+                                        <input type="hidden" :name="`items[${idx}][product_id]`" :value="row.product_id || ''">
+                                        <input type="hidden" :name="`items[${idx}][fixed_asset_id]`" :value="row.fixed_asset_id || ''">
                                         
                                         <div 
                                             x-ref="triggerBtn"
@@ -218,8 +219,8 @@
                                             :style="clientErrors['row_product_' + idx] ? 'border-color: #ef4444 !important;' : ''"
                                             style="display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: space-between !important; cursor: pointer; min-height: 38px !important; height: 38px !important; max-height: 38px !important; background: #fff; padding: 0 0.75rem !important; border-radius: 0.5rem; box-sizing: border-box !important;"
                                         >
-                                            <span x-text="products[row.product_id] ? (products[row.product_id].name + ' (' + products[row.product_id].sku + ')') : '-- Pilih Produk --'"
-                                                  :class="!row.product_id ? 'text-slate-400' : 'text-slate-900 font-semibold'"
+                                            <span x-text="isAssetPo ? (fixedAssets[row.fixed_asset_id] ? (fixedAssets[row.fixed_asset_id].name + ' (' + (fixedAssets[row.fixed_asset_id].asset_code || '') + ')') : '-- Pilih Asset --') : (products[row.product_id] ? (products[row.product_id].name + ' (' + products[row.product_id].sku + ')') : '-- Pilih Produk --')"
+                                                  :class="!(row.product_id || row.fixed_asset_id) ? 'text-slate-400' : 'text-slate-900 font-semibold'"
                                                   style="white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; padding-right: 6px; flex: 1 1 auto; min-width: 0;"
                                             ></span>
                                             <i class="fa-solid fa-chevron-down text-slate-400" :style="openProd ? 'transform: rotate(180deg);' : ''" style="font-size: 11px; transition: transform 0.2s; flex-shrink: 0; margin-left: auto;"></i>
@@ -268,15 +269,15 @@
                                                 </div>
                                             </div>
                                             <div style="overflow-y: auto; max-height: 200px;">
-                                                <template x-for="p in availableProductsForPo.filter(item => !prodSearch || item.name.toLowerCase().includes(prodSearch.toLowerCase()) || item.sku.toLowerCase().includes(prodSearch.toLowerCase()))" :key="p.id">
+                                                <template x-for="p in availableItemsForPo.filter(item => !prodSearch || item.name.toLowerCase().includes(prodSearch.toLowerCase()) || (item.asset_code || item.sku || '').toLowerCase().includes(prodSearch.toLowerCase()))" :key="p.id">
                                                     <div 
-                                                        @click="row.product_id = p.id; onProductChange(idx, { target: { value: p.id } }); openProd = false; prodSearch = '';"
-                                                        :class="{ 'bg-blue-50 font-semibold text-blue-700': String(row.product_id) === String(p.id) }"
+                                                        @click="if (isAssetPo) { row.fixed_asset_id = p.id; row.product_id = ''; } else { row.product_id = p.id; row.fixed_asset_id = ''; } onItemChange(idx, p.id); openProd = false; prodSearch = '';"
+                                                        :class="{ 'bg-blue-50 font-semibold text-blue-700': String(isAssetPo ? row.fixed_asset_id : row.product_id) === String(p.id) }"
                                                         style="padding: 8px 10px; cursor: pointer; font-size: 13px; border-bottom: 1px solid #f8fafc; display: flex; justify-content: space-between; align-items: center;"
-                                                        onmouseover="this.style.backgroundColor='#f1f5f9'"
-                                                        onmouseout="if(String(row.product_id) !== String(p.id)) this.style.backgroundColor='transparent'"
+                                                        @mouseenter="$el.style.backgroundColor='#f1f5f9'"
+                                                        @mouseleave="$el.style.backgroundColor = (String(isAssetPo ? row.fixed_asset_id : row.product_id) === String(p.id)) ? '' : 'transparent'"
                                                     >
-                                                        <span x-text="p.name + ' (' + p.sku + ')'"></span>
+                                                        <span x-text="p.name + ' (' + (p.asset_code || p.sku || '') + ')'"></span>
                                                         <template x-if="selectedPrId && purchaseRequests[selectedPrId]">
                                                             <span class="badge" style="font-size: 10px; background: #e0e7ff; color: #3730a3;">Item PR</span>
                                                         </template>
@@ -364,6 +365,7 @@
 @push('scripts')
 <script>
 const products = @json($products->keyBy('id'));
+const fixedAssets = @json($fixedAssets->keyBy('id'));
 const purchaseRequests = @json($purchaseRequests->keyBy('id'));
 
 window.onPrChange = function(prId) {
@@ -377,11 +379,25 @@ function poForm() {
     let initialRows = [];
 
     if (prefilledPr && purchaseRequests[prefilledPr] && purchaseRequests[prefilledPr].items && purchaseRequests[prefilledPr].items.length > 0) {
+        const isAsset = purchaseRequests[prefilledPr].type === 'asset';
         initialRows = purchaseRequests[prefilledPr].items.map(it => {
+            if (isAsset) {
+                const ast = fixedAssets[it.fixed_asset_id] || (it.fixed_asset || {});
+                const pp = Math.round(parseFloat(ast.purchase_cost || 0));
+                return {
+                    product_id: '',
+                    fixed_asset_id: it.fixed_asset_id,
+                    qty: it.qty,
+                    price: pp,
+                    discount: 0,
+                    refPrice: pp
+                };
+            }
             const prod = products[it.product_id] || (it.product || {});
             const pp = Math.round(parseFloat(prod.purchase_price || 0));
             return {
                 product_id: it.product_id,
+                fixed_asset_id: '',
                 qty: it.qty,
                 price: pp,
                 discount: 0,
@@ -405,12 +421,24 @@ function poForm() {
             }
         },
 
-        get availableProductsForPo() {
+        get isAssetPo() {
+            return Boolean(this.selectedPrId && purchaseRequests[this.selectedPrId] && purchaseRequests[this.selectedPrId].type === 'asset');
+        },
+
+        get availableItemsForPo() {
             if (this.selectedPrId && purchaseRequests[this.selectedPrId] && purchaseRequests[this.selectedPrId].items && purchaseRequests[this.selectedPrId].items.length > 0) {
+                if (this.isAssetPo) {
+                    const prAssetIds = purchaseRequests[this.selectedPrId].items.map(it => String(it.fixed_asset_id));
+                    return Object.values(fixedAssets).filter(a => prAssetIds.includes(String(a.id)));
+                }
                 const prProdIds = purchaseRequests[this.selectedPrId].items.map(it => String(it.product_id));
                 return Object.values(products).filter(p => prProdIds.includes(String(p.id)));
             }
             return [];
+        },
+
+        get availableProductsForPo() {
+            return this.availableItemsForPo;
         },
 
         init() {
@@ -429,11 +457,25 @@ function poForm() {
             }
             const pr = purchaseRequests[this.selectedPrId];
             if (pr && pr.items && pr.items.length > 0) {
+                const isAsset = pr.type === 'asset';
                 this.rows = pr.items.map(it => {
+                    if (isAsset) {
+                        const ast = fixedAssets[it.fixed_asset_id] || (it.fixed_asset || {});
+                        const pp = Math.round(parseFloat(ast.purchase_cost || 0));
+                        return {
+                            product_id: '',
+                            fixed_asset_id: it.fixed_asset_id,
+                            qty: it.qty,
+                            price: pp,
+                            discount: 0,
+                            refPrice: pp
+                        };
+                    }
                     const prod = products[it.product_id] || (it.product || {});
                     const pp = Math.round(parseFloat(prod.purchase_price || 0));
                     return {
                         product_id: it.product_id,
+                        fixed_asset_id: '',
                         qty: it.qty,
                         price: pp,
                         discount: 0,
@@ -461,18 +503,30 @@ function poForm() {
             }
         },
 
-        onProductChange(idx, event) {
-            const id = (event && event.target) ? event.target.value : this.rows[idx].product_id;
-            this.rows[idx].product_id = id;
+        onItemChange(idx, id) {
+            if (this.isAssetPo) {
+                this.rows[idx].fixed_asset_id = id;
+                this.rows[idx].product_id = '';
+            } else {
+                this.rows[idx].product_id = id;
+                this.rows[idx].fixed_asset_id = '';
+            }
             this.clearError('row_product_' + idx);
             this.clearError('row_price_' + idx);
             if (this.selectedPrId && purchaseRequests[this.selectedPrId] && purchaseRequests[this.selectedPrId].items) {
-                const prItem = purchaseRequests[this.selectedPrId].items.find(it => String(it.product_id) === String(id));
+                const prItem = purchaseRequests[this.selectedPrId].items.find(it =>
+                    this.isAssetPo ? String(it.fixed_asset_id) === String(id) : String(it.product_id) === String(id)
+                );
                 if (prItem) {
                     this.rows[idx].qty = prItem.qty;
                 }
             }
-            if (id && products[id]) {
+            if (this.isAssetPo) {
+                const ast = id && fixedAssets[id] ? fixedAssets[id] : null;
+                const ref = ast ? (Math.round(parseFloat(ast.purchase_cost)) || 0) : 0;
+                this.rows[idx].price    = ref;
+                this.rows[idx].refPrice = ref;
+            } else if (id && products[id]) {
                 const ref = Math.round(parseFloat(products[id].purchase_price)) || 0;
                 this.rows[idx].price    = ref;
                 this.rows[idx].refPrice = ref;
@@ -481,6 +535,11 @@ function poForm() {
                 this.rows[idx].refPrice = 0;
             }
             this.recalc();
+        },
+
+        onProductChange(idx, event) {
+            const id = (event && event.target) ? event.target.value : this.rows[idx].product_id;
+            this.onItemChange(idx, id);
         },
 
         rowGross(row) {
@@ -540,8 +599,8 @@ function poForm() {
 
             if (this.rows && this.rows.length > 0) {
                 this.rows.forEach((r, idx) => {
-                    if (!r.product_id) {
-                        errors['row_product_' + idx] = 'Produk wajib dipilih.';
+                    if (!r.product_id && !r.fixed_asset_id) {
+                        errors['row_product_' + idx] = this.isAssetPo ? 'Asset wajib dipilih.' : 'Produk wajib dipilih.';
                     }
                     if (!r.price || Number(r.price) <= 0) {
                         errors['row_price_' + idx] = 'Harga satuan wajib > Rp 0.';

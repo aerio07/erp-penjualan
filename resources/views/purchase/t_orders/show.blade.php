@@ -236,10 +236,10 @@
                     @foreach($order->items as $item)
                     <tr>
                         <td>
-                            <div style="font-weight:600;">{{ $item->product->name }}</div>
-                            <div style="font-size:12px; color:var(--text-secondary);">{{ $item->product->sku }}</div>
+                            <div style="font-weight:600;">{{ $item->product?->name ?? $item->fixedAsset?->name ?? '-' }}</div>
+                            <div style="font-size:12px; color:var(--text-secondary);">{{ $item->product?->sku ?? $item->fixedAsset?->asset_code ?? '-' }}</div>
                         </td>
-                        <td style="text-align:center; font-weight:600;">{{ $item->qty_ordered }} {{ $item->product->unit }}</td>
+                        <td style="text-align:center; font-weight:600;">{{ $item->qty_ordered }} {{ $item->product?->unit ?? 'unit' }}</td>
                         <td style="text-align:center;">
                             <span style="font-weight:600;">{{ $item->qty_arrived }}</span>
                             <div style="font-size:11px; color:var(--text-secondary);">

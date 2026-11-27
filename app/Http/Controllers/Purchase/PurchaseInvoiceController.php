@@ -71,6 +71,7 @@ class PurchaseInvoiceController extends Controller
             ->where('is_invoiced', false)
             ->with([
                 'items.purchaseOrderItem.product',
+                'items.purchaseOrderItem.fixedAsset',
                 'items.purchaseReturnItems.purchaseReturn',
                 'warehouse'
             ])
@@ -81,7 +82,7 @@ class PurchaseInvoiceController extends Controller
         $selectedGrnId = $request->query('grn_id');
 
         // Data PO lengkap untuk kalkulasi diskon header & PPN di frontend
-        $ordersData = PurchaseOrder::with(['supplier', 'items.product', 'items.goodsReceiptItems', 'invoices.items'])
+        $ordersData = PurchaseOrder::with(['supplier', 'items.product', 'items.fixedAsset', 'items.goodsReceiptItems', 'invoices.items'])
             ->whereIn('id', $orders->pluck('id'))
             ->get()
             ->map(function ($po) {
@@ -169,7 +170,7 @@ class PurchaseInvoiceController extends Controller
 
     public function show(PurchaseInvoice $invoice): View
     {
-        $invoice->load(['purchaseOrder.supplier', 'goodsReceipt', 'items.product', 'items.goodsReceiptItem.goodsReceipt', 'payments']);
+        $invoice->load(['purchaseOrder.supplier', 'goodsReceipt', 'items.product', 'items.fixedAsset', 'items.goodsReceiptItem.goodsReceipt', 'payments']);
 
         return view('purchase.invoices.show', compact('invoice'));
     }
@@ -181,7 +182,7 @@ class PurchaseInvoiceController extends Controller
                 ->with('error', 'Hanya invoice berstatus Draft yang dapat diedit.');
         }
 
-        $invoice->load(['purchaseOrder.supplier', 'goodsReceipt', 'items.product', 'items.goodsReceiptItem']);
+        $invoice->load(['purchaseOrder.supplier', 'goodsReceipt', 'items.product', 'items.fixedAsset', 'items.goodsReceiptItem']);
 
         return view('purchase.invoices.edit', compact('invoice'));
     }
@@ -310,7 +311,7 @@ class PurchaseInvoiceController extends Controller
     {
         abort_if(!$invoice->isPosted(), 403, 'PDF hanya dapat diunduh setelah Faktur Pembelian diposting.');
 
-        $invoice->load(['purchaseOrder.supplier', 'goodsReceipt', 'items.product', 'items.goodsReceiptItem.goodsReceipt', 'payments']);
+        $invoice->load(['purchaseOrder.supplier', 'goodsReceipt', 'items.product', 'items.fixedAsset', 'items.goodsReceiptItem.goodsReceipt', 'payments']);
         $safeNumber = str_replace(['/', '\\'], '-', $invoice->invoice_number);
         $filename = str_starts_with($safeNumber, 'PINV-') ? $safeNumber : "PINV-{$safeNumber}";
 

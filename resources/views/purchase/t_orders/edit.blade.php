@@ -8,11 +8,12 @@
     if (!$initialRows) {
         $initialRows = $order->items->map(function($item) {
             return [
-                'product_id' => $item->product_id,
-                'qty'        => $item->qty_ordered,
-                'price'      => (float)$item->unit_price,
-                'discount'   => (float)$item->discount_percent,
-                'refPrice'   => (float)($item->product->purchase_price ?? 0),
+                'product_id'     => $item->product_id ?? '',
+                'fixed_asset_id' => $item->fixed_asset_id ?? '',
+                'qty'            => $item->qty_ordered,
+                'price'          => (float)$item->unit_price,
+                'discount'       => (float)$item->discount_percent,
+                'refPrice'       => (float)($item->product->purchase_price ?? $item->fixedAsset->purchase_cost ?? 0),
             ];
         })->values()->toArray();
     }
@@ -190,13 +191,14 @@
                             <tr>
                                 <td style="vertical-align: top !important;">
                                     @if($order->purchase_request_id)
-                                    {{-- Produk dari PR: tampilkan sebagai teks statis, tidak bisa diganti --}}
-                                    <input type="hidden" :name="`items[${idx}][product_id]`" :value="row.product_id">
+                                    {{-- Produk/Asset dari PR: tampilkan sebagai teks statis, tidak bisa diganti --}}
+                                    <input type="hidden" :name="`items[${idx}][product_id]`" :value="row.product_id || ''">
+                                    <input type="hidden" :name="`items[${idx}][fixed_asset_id]`" :value="row.fixed_asset_id || ''">
                                     <div 
                                         class="form-control"
                                         style="display: flex !important; align-items: center !important; min-height: 38px !important; height: 38px !important; background: #f8fafc; cursor: default; padding: 0 0.75rem !important; border-radius: 0.5rem; color: #334155; font-weight: 600;"
                                     >
-                                        <span x-text="products[row.product_id] ? (products[row.product_id].name + ' (' + products[row.product_id].sku + ')') : '-'"
+                                        <span x-text="isAssetPo ? (fixedAssets[row.fixed_asset_id] ? (fixedAssets[row.fixed_asset_id].name + ' (' + (fixedAssets[row.fixed_asset_id].asset_code || '') + ')') : '-') : (products[row.product_id] ? (products[row.product_id].name + ' (' + products[row.product_id].sku + ')') : '-')"
                                               style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
                                         ></span>
                                     </div>
@@ -379,9 +381,12 @@
 @push('scripts')
 <script>
 const products = @json($products->keyBy('id'));
+const fixedAssets = @json(($fixedAssets ?? collect())->keyBy('id'));
+const isAssetPoMode = @json($order->isAsset());
 
 function poForm() {
     return {
+        isAssetPo: isAssetPoMode,
         rows: @json($initialRows),
         taxRate: {{ old('tax_rate', $order->tax_rate ?? 11) }},
         discountHeader: {{ old('discount_amount', $order->discount_amount ?? 0) }},
@@ -395,7 +400,7 @@ function poForm() {
             }
         },
 
-        addRow() { this.rows.push({ product_id: '', qty: 1, price: 0, discount: 0, refPrice: 0 }); },
+        addRow() { this.rows.push({ product_id: '', fixed_asset_id: '', qty: 1, price: 0, discount: 0, refPrice: 0 }); },
         removeRow(idx) {
             this.rows.splice(idx, 1);
             const copy = { ...this.clientErrors };
@@ -474,8 +479,8 @@ function poForm() {
 
             if (this.rows && this.rows.length > 0) {
                 this.rows.forEach((r, idx) => {
-                    if (!r.product_id) {
-                        errors['row_product_' + idx] = 'Produk wajib dipilih.';
+                    if (!r.product_id && !r.fixed_asset_id) {
+                        errors['row_product_' + idx] = this.isAssetPo ? 'Asset wajib dipilih.' : 'Produk wajib dipilih.';
                     }
                     if (!r.qty || Number(r.qty) < 1) {
                         errors['row_qty_' + idx] = 'Qty minimal 1.';

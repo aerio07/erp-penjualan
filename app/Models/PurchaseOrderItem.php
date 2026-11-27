@@ -18,7 +18,7 @@ class PurchaseOrderItem extends Model
     ];
 
     protected $fillable = [
-        'purchase_order_id', 'product_id', 'qty_ordered',
+        'purchase_order_id', 'product_id', 'fixed_asset_id', 'qty_ordered',
         'unit_price', 'discount_percent', 'discount_amount', 'subtotal',
     ];
 
@@ -37,6 +37,21 @@ class PurchaseOrderItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function fixedAsset(): BelongsTo
+    {
+        return $this->belongsTo(FixedAsset::class);
+    }
+
+    public function getItemNameAttribute(): string
+    {
+        return $this->product?->name ?? $this->fixedAsset?->name ?? '-';
+    }
+
+    public function getItemCodeAttribute(): string
+    {
+        return $this->product?->sku ?? $this->fixedAsset?->asset_code ?? '-';
     }
 
     public function goodsReceiptItems(): HasMany

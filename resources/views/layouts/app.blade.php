@@ -1671,16 +1671,18 @@
             <!-- Modul Terpisah: Fixed Asset -->
             @php
                 $isFixedAssetMasterRoute = request()->routeIs('accounting.fixed-asset-types.*') || request()->routeIs('accounting.fixed-assets.*');
+                $isFixedAssetTransRoute = request()->routeIs('accounting.asset-confirmations.*');
+                $isFixedAssetRoute = $isFixedAssetMasterRoute || $isFixedAssetTransRoute;
             @endphp
-            <div x-data="{ open: {{ $isFixedAssetMasterRoute ? 'true' : 'false' }} }" class="group">
+            <div x-data="{ open: {{ $isFixedAssetRoute ? 'true' : 'false' }} }" class="group">
                 <button @click="open = !open" type="button" class="w-full flex items-center justify-between px-4 py-2 rounded text-white/70 hover:bg-[#1b2e52] hover:text-white">
                     <div class="flex items-center">
                         <span class="material-symbols-outlined mr-3">precision_manufacturing</span>
                         <span class="text-sm font-medium">Fixed Asset</span>
                     </div>
-                    <span class="material-symbols-outlined text-sm" :style="open ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isFixedAssetMasterRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
+                    <span class="material-symbols-outlined text-sm" :style="open ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isFixedAssetRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                 </button>
-                <div x-show="open" @if(!$isFixedAssetMasterRoute) x-cloak style="display: none;" @endif class="pl-6 pr-2 py-1 flex flex-col gap-1">
+                <div x-show="open" @if(!$isFixedAssetRoute) x-cloak style="display: none;" @endif class="pl-6 pr-2 py-1 flex flex-col gap-1">
                     <div x-data="{ subOpen: {{ $isFixedAssetMasterRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Master</span>
@@ -1689,6 +1691,15 @@
                         <div x-show="subOpen" @if(!$isFixedAssetMasterRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
                             <a href="{{ route('accounting.fixed-asset-types.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.fixed-asset-types.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Tipe Asset</a>
                             <a href="{{ route('accounting.fixed-assets.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.fixed-assets.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Asset</a>
+                        </div>
+                    </div>
+                    <div x-data="{ subOpen: {{ $isFixedAssetTransRoute ? 'true' : 'false' }} }">
+                        <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
+                            <span>Transaksi</span>
+                            <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isFixedAssetTransRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
+                        </button>
+                        <div x-show="subOpen" @if(!$isFixedAssetTransRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            <a href="{{ route('accounting.asset-confirmations.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.asset-confirmations.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Asset Confirmation</a>
                         </div>
                     </div>
                 </div>

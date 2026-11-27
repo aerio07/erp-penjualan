@@ -15,6 +15,7 @@ class PurchaseRequest extends Model
 
     protected $fillable = [
         'pr_number',
+        'type',
         'user_id',
         'division',
         'category_id',
@@ -77,6 +78,11 @@ class PurchaseRequest extends Model
         return $query->whereIn('status', [
             PurchaseRequestStatus::Confirmed->value,
         ]);
+    }
+
+    public function isAsset(): bool
+    {
+        return ($this->type ?? 'non_asset') === 'asset';
     }
 
     public function scopeAvailableForPo($query)

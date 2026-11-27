@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Purchase;
 
 use App\Enums\PurchaseRequestStatus;
 use App\Http\Controllers\Controller;
+use App\Models\FixedAsset;
 use App\Models\Product;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
@@ -42,7 +43,11 @@ class PurchaseRequestController extends Controller
     {
         $status = $request->get('status', 'all');
 
-        $query = PurchaseRequest::with(['user', 'approver', 'items.product', 'approvalRequests']);
+        $query = PurchaseRequest::with(['user', 'approver', 'items.product', 'items.fixedAsset', 'approvalRequests']);
+
+        if ($request->filled('type')) {
+            $query->where('type', $request->get('type'));
+        }
 
         if ($status !== 'all') {
             if ($status === 'confirmed') {
@@ -82,9 +87,22 @@ class PurchaseRequestController extends Controller
                 ];
             });
 
+        $fixedAssets = FixedAsset::where('status', 'active')
+            ->with('category')
+            ->orderBy('name')
+            ->get(['id', 'asset_code', 'name', 'category_id'])
+            ->map(function ($a) {
+                return [
+                    'id'            => $a->id,
+                    'asset_code'    => $a->asset_code,
+                    'name'          => $a->name,
+                    'category_name' => $a->category?->name ?? '-',
+                ];
+            });
+
         $divisions = self::DIVISIONS;
 
-        return view('purchase.requests.create', compact('products', 'divisions'));
+        return view('purchase.requests.create', compact('products', 'fixedAssets', 'divisions'));
     }
 
     /**
@@ -93,21 +111,26 @@ class PurchaseRequestController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $request->validate([
-            'request_date'     => 'required|date',
-            'required_date'    => 'required|date|after_or_equal:request_date',
-            'expired_date'     => 'nullable|date|after_or_equal:required_date',
-            'division'         => 'nullable|string|max:100',
-            'notes'            => 'nullable|string|max:1000',
-            'items'            => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
-            'items.*.qty'        => 'required|integer|min:1',
-            'items.*.notes'      => 'nullable|string|max:255',
+            'type'                   => 'required|in:non_asset,asset',
+            'request_date'           => 'required|date',
+            'required_date'          => 'required|date|after_or_equal:request_date',
+            'expired_date'           => 'nullable|date|after_or_equal:required_date',
+            'division'               => 'nullable|string|max:100',
+            'notes'                  => 'nullable|string|max:1000',
+            'items'                  => 'required|array|min:1',
+            'items.*.product_id'     => 'required_if:type,non_asset|nullable|exists:products,id',
+            'items.*.fixed_asset_id' => 'required_if:type,asset|nullable|exists:fixed_assets,id',
+            'items.*.qty'            => 'required|integer|min:1',
+            'items.*.notes'          => 'nullable|string|max:255',
         ], [
-            'required_date.after_or_equal' => 'Tanggal dibutuhkan harus sama atau setelah tanggal PR.',
-            'expired_date.after_or_equal'  => 'Tanggal kedaluwarsa harus sama atau setelah tanggal dibutuhkan.',
-            'items.required'               => 'Tambahkan minimal 1 barang ke dalam daftar.',
-            'items.min'                    => 'Tambahkan minimal 1 barang ke dalam daftar.',
-            'items.*.qty.min'              => 'Kuantitas barang minimal 1.',
+            'type.required'                    => 'Tipe pengadaan (Asset / Non-Asset) wajib dipilih.',
+            'required_date.after_or_equal'     => 'Tanggal dibutuhkan harus sama atau setelah tanggal PR.',
+            'expired_date.after_or_equal'      => 'Tanggal kedaluwarsa harus sama atau setelah tanggal dibutuhkan.',
+            'items.required'                   => 'Tambahkan minimal 1 item ke dalam daftar.',
+            'items.min'                        => 'Tambahkan minimal 1 item ke dalam daftar.',
+            'items.*.product_id.required_if'   => 'Pilih produk pada setiap baris item.',
+            'items.*.fixed_asset_id.required_if' => 'Pilih asset pada setiap baris item.',
+            'items.*.qty.min'                  => 'Kuantitas minimal 1.',
         ]);
 
         $status = 'draft';
@@ -119,9 +142,11 @@ class PurchaseRequestController extends Controller
 
         $pr = DB::transaction(function () use ($request, $status, $division) {
             $prNumber = $this->generateDocumentNumber(PurchaseRequest::class, 'pr_number', 'PR');
+            $isAsset = $request->type === 'asset';
 
             $pr = PurchaseRequest::create([
                 'pr_number'     => $prNumber,
+                'type'          => $request->type,
                 'user_id'       => auth()->id(),
                 'division'      => $division,
                 'request_date'  => $request->request_date,
@@ -133,9 +158,10 @@ class PurchaseRequestController extends Controller
 
             foreach ($request->items as $item) {
                 $pr->items()->create([
-                    'product_id' => $item['product_id'],
-                    'qty'        => $item['qty'],
-                    'notes'      => $item['notes'] ?? null,
+                    'product_id'     => $isAsset ? null : ($item['product_id'] ?? null),
+                    'fixed_asset_id' => $isAsset ? ($item['fixed_asset_id'] ?? null) : null,
+                    'qty'            => $item['qty'],
+                    'notes'          => $item['notes'] ?? null,
                 ]);
             }
 
@@ -151,7 +177,7 @@ class PurchaseRequestController extends Controller
      */
     public function show(PurchaseRequest $purchase_request): View
     {
-        $purchase_request->load(['user', 'approver', 'items.product', 'approvalRequests.approver']);
+        $purchase_request->load(['user', 'approver', 'items.product', 'items.fixedAsset.category', 'approvalRequests.approver']);
 
         return view('purchase.requests.show', compact('purchase_request'));
     }
@@ -170,7 +196,7 @@ class PurchaseRequestController extends Controller
                 ->with('error', 'Purchase Request yang sudah diajukan atau disetujui tidak dapat diedit.');
         }
 
-        $purchase_request->load(['items.product', 'approvalRequests.approver']);
+        $purchase_request->load(['items.product', 'items.fixedAsset', 'approvalRequests.approver']);
 
         $products = Product::where('is_active', true)
             ->orderBy('name')
@@ -186,9 +212,22 @@ class PurchaseRequestController extends Controller
                 ];
             });
 
+        $fixedAssets = FixedAsset::where('status', 'active')
+            ->with('category')
+            ->orderBy('name')
+            ->get(['id', 'asset_code', 'name', 'category_id'])
+            ->map(function ($a) {
+                return [
+                    'id'            => $a->id,
+                    'asset_code'    => $a->asset_code,
+                    'name'          => $a->name,
+                    'category_name' => $a->category?->name ?? '-',
+                ];
+            });
+
         $divisions = self::DIVISIONS;
 
-        return view('purchase.requests.edit', compact('purchase_request', 'products', 'divisions'));
+        return view('purchase.requests.edit', compact('purchase_request', 'products', 'fixedAssets', 'divisions'));
     }
 
     /**
@@ -206,21 +245,26 @@ class PurchaseRequestController extends Controller
         }
 
         $request->validate([
-            'request_date'       => 'required|date',
-            'required_date'      => 'required|date|after_or_equal:request_date',
-            'expired_date'       => 'nullable|date|after_or_equal:required_date',
-            'division'           => 'nullable|string|max:100',
-            'notes'              => 'nullable|string|max:1000',
-            'items'              => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
-            'items.*.qty'        => 'required|integer|min:1',
-            'items.*.notes'      => 'nullable|string|max:255',
+            'type'                   => 'required|in:non_asset,asset',
+            'request_date'           => 'required|date',
+            'required_date'          => 'required|date|after_or_equal:request_date',
+            'expired_date'           => 'nullable|date|after_or_equal:required_date',
+            'division'               => 'nullable|string|max:100',
+            'notes'                  => 'nullable|string|max:1000',
+            'items'                  => 'required|array|min:1',
+            'items.*.product_id'     => 'required_if:type,non_asset|nullable|exists:products,id',
+            'items.*.fixed_asset_id' => 'required_if:type,asset|nullable|exists:fixed_assets,id',
+            'items.*.qty'            => 'required|integer|min:1',
+            'items.*.notes'          => 'nullable|string|max:255',
         ], [
-            'required_date.after_or_equal' => 'Tanggal dibutuhkan harus sama atau setelah tanggal PR.',
-            'expired_date.after_or_equal'  => 'Tanggal kedaluwarsa harus sama atau setelah tanggal dibutuhkan.',
-            'items.required'               => 'Tambahkan minimal 1 barang ke dalam daftar.',
-            'items.min'                    => 'Tambahkan minimal 1 barang ke dalam daftar.',
-            'items.*.qty.min'              => 'Kuantitas barang minimal 1.',
+            'type.required'                      => 'Tipe pengadaan (Asset / Non-Asset) wajib dipilih.',
+            'required_date.after_or_equal'       => 'Tanggal dibutuhkan harus sama atau setelah tanggal PR.',
+            'expired_date.after_or_equal'        => 'Tanggal kedaluwarsa harus sama atau setelah tanggal dibutuhkan.',
+            'items.required'                     => 'Tambahkan minimal 1 item ke dalam daftar.',
+            'items.min'                          => 'Tambahkan minimal 1 item ke dalam daftar.',
+            'items.*.product_id.required_if'     => 'Pilih produk pada setiap baris item.',
+            'items.*.fixed_asset_id.required_if' => 'Pilih asset pada setiap baris item.',
+            'items.*.qty.min'                    => 'Kuantitas minimal 1.',
         ]);
 
         // Jika admin, izinkan update divisi; selain admin, pertahankan divisi dokumen / role user
@@ -229,12 +273,15 @@ class PurchaseRequestController extends Controller
             : ($purchase_request->division ?? auth()->user()->division_name ?? 'Umum');
 
         DB::transaction(function () use ($request, $purchase_request, $division) {
+            $isAsset = $request->type === 'asset';
+
             $purchase_request->update([
-                'division'      => $division,
-                'request_date'  => $request->request_date,
-                'required_date' => $request->required_date,
-                'expired_date'  => $request->expired_date,
-                'notes'         => $request->notes,
+                'type'             => $request->type,
+                'division'         => $division,
+                'request_date'     => $request->request_date,
+                'required_date'    => $request->required_date,
+                'expired_date'     => $request->expired_date,
+                'notes'            => $request->notes,
                 'rejection_reason' => null,
             ]);
 
@@ -242,9 +289,10 @@ class PurchaseRequestController extends Controller
 
             foreach ($request->items as $item) {
                 $purchase_request->items()->create([
-                    'product_id' => $item['product_id'],
-                    'qty'        => $item['qty'],
-                    'notes'      => $item['notes'] ?? null,
+                    'product_id'     => $isAsset ? null : ($item['product_id'] ?? null),
+                    'fixed_asset_id' => $isAsset ? ($item['fixed_asset_id'] ?? null) : null,
+                    'qty'            => $item['qty'],
+                    'notes'          => $item['notes'] ?? null,
                 ]);
             }
         });

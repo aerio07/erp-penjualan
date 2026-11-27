@@ -13,6 +13,7 @@ class PurchaseRequestItem extends Model
     protected $fillable = [
         'purchase_request_id',
         'product_id',
+        'fixed_asset_id',
         'qty',
         'qty_ordered',
         'notes',
@@ -31,6 +32,21 @@ class PurchaseRequestItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function fixedAsset(): BelongsTo
+    {
+        return $this->belongsTo(FixedAsset::class);
+    }
+
+    public function getItemNameAttribute(): string
+    {
+        return $this->product?->name ?? $this->fixedAsset?->name ?? '-';
+    }
+
+    public function getItemCodeAttribute(): string
+    {
+        return $this->product?->sku ?? $this->fixedAsset?->asset_code ?? '-';
     }
 
     public function getQtyRemainingAttribute(): int
