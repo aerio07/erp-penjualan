@@ -1051,6 +1051,7 @@ class JournalService
         }
 
         $schedule->loadMissing(['fixedAsset.category', 'assetConfirmation']);
+        app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($schedule->depreciation_date));
         $asset = $schedule->fixedAsset;
         $category = $asset?->category;
 

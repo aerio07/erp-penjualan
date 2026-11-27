@@ -60,6 +60,45 @@
         </div>
     </div>
 
+    {{-- Ringkasan Last & Next Monthly Closing --}}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-4">
+            <div>
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Last Monthly Closing</div>
+                <div class="text-base font-extrabold text-slate-900 mt-0.5">
+                    {{ $lastClosedPeriod ? $lastClosedPeriod->period_name : '-' }}
+                </div>
+                @if($lastClosedPeriod?->closed_at)
+                <div class="text-[11px] text-slate-500 mt-0.5">
+                    Ditutup: {{ $lastClosedPeriod->closed_at->format('d/m/Y H:i') }}
+                </div>
+                @endif
+            </div>
+            @if($lastClosedPeriod)
+            <a href="{{ route('accounting.periods.show', $lastClosedPeriod) }}" class="btn btn-secondary btn-sm">
+                Lihat Detail
+            </a>
+            @endif
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-4">
+            <div>
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Next Monthly Closing</div>
+                <div class="text-base font-extrabold text-emerald-700 mt-0.5">
+                    {{ $nextOpenPeriod ? $nextOpenPeriod->period_name : '-' }}
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5">
+                    {{ $nextOpenPeriod ? 'Periode terbuka berikutnya yang siap diperiksa' : 'Semua periode terdaftar sudah ditutup' }}
+                </div>
+            </div>
+            @if($nextOpenPeriod)
+            <a href="{{ route('accounting.periods.show', $nextOpenPeriod) }}" class="btn btn-primary btn-sm">
+                Periksa & Tutup
+            </a>
+            @endif
+        </div>
+    </div>
+
     {{-- Period Cards Grid --}}
     @if($periods->isEmpty())
     <div class="bg-white p-12 rounded-2xl border border-slate-200 text-center flex flex-col items-center justify-center">

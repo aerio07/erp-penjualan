@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AccountingPeriod extends Model
 {
@@ -38,6 +39,11 @@ class AccountingPeriod extends Model
     public function reopenedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reopened_by');
+    }
+
+    public function balances(): HasMany
+    {
+        return $this->hasMany(AccountingPeriodBalance::class);
     }
 
     public function isClosed(): bool

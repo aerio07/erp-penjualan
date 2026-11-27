@@ -32,7 +32,22 @@ class PeriodController extends Controller
             ->orderBy('month')
             ->get();
 
-        return view('accounting.periods.index', compact('periods', 'years', 'selectedYear'));
+        $lastClosedPeriod = AccountingPeriod::where('status', 'closed')
+            ->orderByDesc('fiscal_year')
+            ->orderByDesc('month')
+            ->first();
+
+        $firstJournalDate = \App\Models\JournalEntry::min('entry_date');
+        $nextOpenQuery = AccountingPeriod::where('status', 'open');
+        if ($firstJournalDate) {
+            $nextOpenQuery->whereDate('end_date', '>=', \Carbon\Carbon::parse($firstJournalDate)->startOfMonth()->toDateString());
+        }
+        $nextOpenPeriod = $nextOpenQuery
+            ->orderBy('fiscal_year')
+            ->orderBy('month')
+            ->first();
+
+        return view('accounting.periods.index', compact('periods', 'years', 'selectedYear', 'lastClosedPeriod', 'nextOpenPeriod'));
     }
 
     /**
@@ -56,7 +71,7 @@ class PeriodController extends Controller
      */
     public function show(AccountingPeriod $period): View
     {
-        $period->load(['closedBy', 'reopenedBy']);
+        $period->load(['closedBy', 'reopenedBy', 'balances.chartOfAccount']);
         $checklist = $this->periodService->getClosingChecklist($period);
 
         return view('accounting.periods.show', compact('period', 'checklist'));

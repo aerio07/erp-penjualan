@@ -8,6 +8,7 @@ use App\Models\AssetConfirmation;
 use App\Models\AssetDepreciationSchedule;
 use App\Models\FixedAsset;
 use App\Models\PurchaseInvoiceItem;
+use App\Services\AccountingPeriodService;
 use App\Services\JournalService;
 use App\Traits\HasListFilters;
 use Illuminate\Http\RedirectResponse;
@@ -290,33 +291,39 @@ class AssetConfirmationController extends Controller
                 ->with('error', 'Hanya Asset Confirmation berstatus Draft yang dapat dikonfirmasi.');
         }
 
-        return DB::transaction(function () use ($assetConfirmation) {
-            $assetConfirmation->update([
-                'status'       => 'confirmed',
-                'confirmed_by' => Auth::id() ?? 1,
-                'confirmed_at' => now(),
-            ]);
+        try {
+            return DB::transaction(function () use ($assetConfirmation) {
+                app(AccountingPeriodService::class)->assertDateNotLocked($assetConfirmation->confirmation_date);
 
-            $fixedAsset = $assetConfirmation->fixedAsset;
-            if ($fixedAsset) {
-                $fixedAsset->update([
-                    'acquisition_type'    => 'purchase',
-                    'purchase_date'       => $assetConfirmation->confirmation_date,
-                    'purchase_cost'       => $assetConfirmation->acquisition_cost,
-                    'salvage_value'       => $assetConfirmation->salvage_value,
-                    'useful_life_months'  => $assetConfirmation->useful_life_months,
-                    'depreciation_method' => $assetConfirmation->depreciation_method,
-                    'location'            => $assetConfirmation->location ?: $fixedAsset->location,
-                    'serial_number'       => $assetConfirmation->serial_number ?: $fixedAsset->serial_number,
-                    'status'              => 'active',
+                $assetConfirmation->update([
+                    'status'       => 'confirmed',
+                    'confirmed_by' => Auth::id() ?? 1,
+                    'confirmed_at' => now(),
                 ]);
-            }
 
-            $this->generateDepreciationSchedule($assetConfirmation);
+                $fixedAsset = $assetConfirmation->fixedAsset;
+                if ($fixedAsset) {
+                    $fixedAsset->update([
+                        'acquisition_type'    => 'purchase',
+                        'purchase_date'       => $assetConfirmation->confirmation_date,
+                        'purchase_cost'       => $assetConfirmation->acquisition_cost,
+                        'salvage_value'       => $assetConfirmation->salvage_value,
+                        'useful_life_months'  => $assetConfirmation->useful_life_months,
+                        'depreciation_method' => $assetConfirmation->depreciation_method,
+                        'location'            => $assetConfirmation->location ?: $fixedAsset->location,
+                        'serial_number'       => $assetConfirmation->serial_number ?: $fixedAsset->serial_number,
+                        'status'              => 'active',
+                    ]);
+                }
 
-            return redirect()->route('accounting.asset-confirmations.index')
-                ->with('success', "Asset Confirmation {$assetConfirmation->confirmation_number} berhasil dikonfirmasi dan jadwal penyusutan telah dibuat.");
-        });
+                $this->generateDepreciationSchedule($assetConfirmation);
+
+                return redirect()->route('accounting.asset-confirmations.index')
+                    ->with('success', "Asset Confirmation {$assetConfirmation->confirmation_number} berhasil dikonfirmasi dan jadwal penyusutan telah dibuat.");
+            });
+        } catch (\App\Exceptions\PeriodClosedException $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 
     public function postDepreciation(AssetDepreciationSchedule $schedule, JournalService $journalService): RedirectResponse

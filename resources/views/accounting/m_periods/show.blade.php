@@ -119,10 +119,18 @@
 
                 @if($period->isOpen())
                     @if($checklist['can_close'])
-                    <form method="POST" action="{{ route('accounting.periods.close', $period) }}" 
-                          onsubmit="return confirm('Apakah Anda yakin ingin menutup periode {{ $period->period_name }}? Transaksi baru bertanggal periode ini tidak dapat dibuat lagi.')">
+                    <form id="form-close-period" method="POST" action="{{ route('accounting.periods.close', $period) }}">
                         @csrf
-                        <button type="submit" class="w-full btn btn-primary py-3 rounded-xl font-bold flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 border-rose-600 shadow-md shadow-rose-600/20">
+                        <button type="button" class="w-full btn btn-primary py-3 rounded-xl font-bold flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 border-rose-600 shadow-md shadow-rose-600/20"
+                            data-confirm-swal="form-close-period"
+                            data-swal-title="Tutup Periode {{ $period->period_name }}"
+                            data-swal-html="Yakin ingin menutup periode <strong>{{ $period->period_name }}</strong>?<br><span style='font-size:12.5px; color:#64748b;'>Transaksi baru atau posting jurnal bertanggal periode ini akan dikunci.</span>"
+                            data-swal-icon="warning"
+                            data-swal-icon-color="#e11d48"
+                            data-swal-btn-text="Ya, Tutup Periode"
+                            data-swal-btn-icon="fa-solid fa-lock"
+                            data-swal-btn-class="btn btn-danger"
+                        >
                             <i class="fa-solid fa-lock text-sm"></i>
                             <span>Tutup Periode Ini</span>
                         </button>
@@ -156,8 +164,8 @@
             <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
                 <div class="flex items-center justify-between mb-4">
                     <div>
-                        <h2 class="text-base font-extrabold text-slate-900">Checklist Pra-Closing Sederhana</h2>
-                        <p class="text-xs text-slate-500">2 syarat mutlak yang harus dipenuhi sebelum pembukuan bulan ini dapat dikunci secara resmi.</p>
+                        <h2 class="text-base font-extrabold text-slate-900">Checklist Pra-Closing</h2>
+                        <p class="text-xs text-slate-500">4 syarat yang harus dipenuhi sebelum pembukuan bulan ini dapat dikunci secara resmi.</p>
                     </div>
                 </div>
 
@@ -224,16 +232,143 @@
                             </div>
                         </div>
                     </div>
+
+                    {{-- Syarat 3: Outstanding Transactions --}}
+                    <div class="p-4 rounded-xl border {{ $checklist['outstanding_valid'] ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40' }} flex items-start gap-4">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 {{ $checklist['outstanding_valid'] ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600' }}">
+                            @if($checklist['outstanding_valid'])
+                            <i class="fa-solid fa-check text-base"></i>
+                            @else
+                            <i class="fa-solid fa-xmark text-base"></i>
+                            @endif
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-sm font-bold text-slate-900">3. Outstanding Transaction (Draft / Pending di Modul Lain)</h3>
+                                <span class="text-xs font-bold {{ $checklist['outstanding_valid'] ? 'text-emerald-700' : 'text-rose-700' }}">
+                                    {{ $checklist['outstanding_count'] }} Outstanding
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">
+                                Seluruh faktur, penerimaan/pengiriman, kas/bank, nota, konfirmasi asset, dan jadwal penyusutan bulan ini harus sudah diposting/diselesaikan.
+                            </p>
+
+                            <div class="mt-3 bg-white rounded-lg border border-slate-200 overflow-hidden">
+                                <table class="w-full text-xs">
+                                    <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                                        <tr>
+                                            <th class="px-3 py-2 text-left w-10">No</th>
+                                            <th class="px-3 py-2 text-left">Transaksi</th>
+                                            <th class="px-3 py-2 text-center w-24">Jumlah</th>
+                                            <th class="px-3 py-2 text-center w-24">Detail</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        @forelse($checklist['outstanding_transactions'] as $idx => $out)
+                                        <tr>
+                                            <td class="px-3 py-2 text-slate-500">{{ $idx + 1 }}</td>
+                                            <td class="px-3 py-2 font-semibold text-slate-800">{{ $out['label'] }}</td>
+                                            <td class="px-3 py-2 text-center font-bold text-rose-600">{{ $out['count'] }}</td>
+                                            <td class="px-3 py-2 text-center">
+                                                <a href="{{ $out['url'] }}" class="text-blue-600 font-bold hover:underline">
+                                                    Lihat <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        @empty
+                                        <tr>
+                                            <td colspan="4" class="px-3 py-4 text-center text-slate-400">
+                                                No outstanding transactions
+                                            </td>
+                                        </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Syarat 4: Sequential Closing --}}
+                    <div class="p-4 rounded-xl border {{ $checklist['sequence_valid'] ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40' }} flex items-start gap-4">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 {{ $checklist['sequence_valid'] ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600' }}">
+                            @if($checklist['sequence_valid'])
+                            <i class="fa-solid fa-check text-base"></i>
+                            @else
+                            <i class="fa-solid fa-xmark text-base"></i>
+                            @endif
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-sm font-bold text-slate-900">4. Urutan Periode (Bulan Sebelumnya Sudah Ditutup)</h3>
+                                <span class="text-xs font-bold {{ $checklist['sequence_valid'] ? 'text-emerald-700' : 'text-rose-700' }}">
+                                    {{ $checklist['sequence_valid'] ? 'Sesuai Urutan' : 'Belum Urut' }}
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">
+                                @if($checklist['sequence_valid'])
+                                    Urutan periode valid (tidak ada periode terbuka sejak bulan jurnal pertama yang belum ditutup).
+                                @else
+                                    Periode sebelumnya (<strong>{{ $checklist['previous_open_period']?->period_name }}</strong>) masih berstatus Open. Tutup periode tersebut terlebih dahulu.
+                                @endif
+                            </p>
+                            @if(!$checklist['sequence_valid'] && $checklist['previous_open_period'])
+                            <div class="mt-2">
+                                <a href="{{ route('accounting.periods.show', $checklist['previous_open_period']) }}" class="text-xs font-bold text-blue-600 hover:underline inline-flex items-center gap-1">
+                                    <span>Buka periode {{ $checklist['previous_open_period']->period_name }}</span>
+                                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                                </a>
+                            </div>
+                            @endif
+                        </div>
+                    </div>
                 </div>
 
-                {{-- Catatan Penjelas Desain Minimal --}}
+                {{-- Catatan Penjelas & Snapshot Saldo Akhir Carry-Forward --}}
+                @if($period->isClosed() && $period->balances->isNotEmpty())
+                <div class="mt-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-extrabold text-slate-800">Snapshot Saldo Akhir Periode (Carry-Forward)</div>
+                            <div class="text-[11px] text-slate-500">Saldo akhir periode ini otomatis menjadi saldo awal bulan berikutnya.</div>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs">
+                            <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                                <tr>
+                                    <th class="px-3 py-2 text-left">Akun (CoA)</th>
+                                    <th class="px-3 py-2 text-right">Saldo Awal</th>
+                                    <th class="px-3 py-2 text-right">Mutasi Debit</th>
+                                    <th class="px-3 py-2 text-right">Mutasi Kredit</th>
+                                    <th class="px-3 py-2 text-right">Saldo Akhir</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach($period->balances->sortBy(fn($b) => $b->chartOfAccount?->code) as $bal)
+                                <tr>
+                                    <td class="px-3 py-2">
+                                        <span class="font-mono font-bold text-slate-700">{{ $bal->chartOfAccount?->code }}</span>
+                                        <span class="text-slate-600 ml-1">{{ $bal->chartOfAccount?->name }}</span>
+                                    </td>
+                                    <td class="px-3 py-2 text-right font-mono">Rp {{ number_format((float) $bal->opening_balance, 0, ',', '.') }}</td>
+                                    <td class="px-3 py-2 text-right font-mono text-emerald-700">Rp {{ number_format((float) $bal->period_debit, 0, ',', '.') }}</td>
+                                    <td class="px-3 py-2 text-right font-mono text-rose-700">Rp {{ number_format((float) $bal->period_credit, 0, ',', '.') }}</td>
+                                    <td class="px-3 py-2 text-right font-mono font-bold text-slate-900">Rp {{ number_format((float) $bal->closing_balance, 0, ',', '.') }}</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                @endif
+
                 <div class="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
                     <div class="font-bold text-slate-800 mb-1 flex items-center gap-1.5">
                         <i class="fa-solid fa-circle-info text-blue-500"></i>
-                        <span>Prinsip Saldo Berjalan Dinamis</span>
+                        <span>Prinsip Saldo Berjalan & Carry-Forward</span>
                     </div>
                     <p class="text-slate-500 leading-relaxed">
-                        Penutupan periode ini berfungsi sebagai <strong>gembok keamanan tanggal</strong> agar tidak ada invoice, pembayaran, atau jurnal baru yang disusupkan ke bulan ini. Sistem tidak melakukan mutasi pemindahan saldo Laba/Rugi ke Laba Ditahan karena laporan keuangan dihitung dinamis secara real-time.
+                        Penutupan periode mengunci seluruh tanggal pada bulan ini dan menyimpan snapshot saldo akhir setiap akun untuk menjadi saldo awal bulan berikutnya.
                     </p>
                 </div>
             </div>
