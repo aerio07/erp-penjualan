@@ -92,6 +92,8 @@ class StockDispositionController extends Controller
             'notes'           => 'nullable|string|max:1000',
         ]);
 
+        app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($request->disposed_at);
+
         $disposition = DB::transaction(function () use ($request) {
             // 1. Lock product row to serialize disposition operations
             $product = Product::lockForUpdate()->findOrFail($request->product_id);

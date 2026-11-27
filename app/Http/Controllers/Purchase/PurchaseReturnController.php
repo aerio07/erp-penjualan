@@ -131,6 +131,8 @@ class PurchaseReturnController extends Controller
             'items.min'                 => 'Minimal harus ada 1 item retur.',
         ]);
 
+        app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($request->return_date);
+
         $grn = GoodsReceipt::with([
             'purchaseOrder.supplier',
             'warehouse',
@@ -275,6 +277,9 @@ class PurchaseReturnController extends Controller
         return DB::transaction(function () use ($return) {
             $return = PurchaseReturn::with(['goodsReceipt', 'items.product', 'items.goodsReceiptItem'])->lockForUpdate()->findOrFail($return->id);
             abort_if($return->status !== PurchaseReturnStatus::Draft, 403, 'Hanya retur draft yang dapat dikirim.');
+            if ($return->return_date) {
+                app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($return->return_date);
+            }
 
             $grn = $return->goodsReceipt;
             foreach ($return->items as $item) {
@@ -298,6 +303,9 @@ class PurchaseReturnController extends Controller
         return DB::transaction(function () use ($return) {
             $return = PurchaseReturn::with(['goodsReceipt', 'items.product', 'items.goodsReceiptItem'])->lockForUpdate()->findOrFail($return->id);
             abort_if($return->status === PurchaseReturnStatus::Completed, 403, 'Retur sudah selesai.');
+            if ($return->return_date) {
+                app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($return->return_date);
+            }
 
             $grn = $return->goodsReceipt;
 

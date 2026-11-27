@@ -118,6 +118,8 @@ class SalesReturnController extends Controller
             'items.*.qty'              => 'required|integer|min:0',
         ]);
 
+        app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($request->return_date);
+
         $delivery = Delivery::with([
             'salesOrder',
             'items.salesOrderItem.product',
@@ -245,6 +247,9 @@ class SalesReturnController extends Controller
         return DB::transaction(function () use ($return) {
             $return = SalesReturn::with(['delivery', 'items.product'])->lockForUpdate()->findOrFail($return->id);
             abort_if($return->status !== SalesReturnStatus::Draft, 403, 'Hanya retur berstatus draft yang dapat diterima fisiknya.');
+            if ($return->return_date) {
+                app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($return->return_date);
+            }
 
             $delivery = $return->delivery;
 
@@ -286,6 +291,9 @@ class SalesReturnController extends Controller
         return DB::transaction(function () use ($return) {
             $return = SalesReturn::with(['delivery', 'items.product'])->lockForUpdate()->findOrFail($return->id);
             abort_if($return->status !== SalesReturnStatus::Received, 403, 'Hanya retur yang sudah berstatus received yang dapat diselesaikan.');
+            if ($return->return_date) {
+                app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($return->return_date);
+            }
 
             // Auto-journaling: balik piutang/PPN keluaran, serta persediaan/HPP jika kondisi baik
             $entry = $this->journalService->createFromSalesReturn($return);

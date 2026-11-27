@@ -18,8 +18,10 @@ use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\PurchaseInvoice;
 use App\Models\PurchasePayment;
+use App\Models\PurchaseReturn;
 use App\Models\SalesInvoice;
 use App\Models\SalesPayment;
+use App\Models\SalesReturn;
 use App\Models\StockOpname;
 use App\Models\User;
 use Carbon\Carbon;
@@ -140,6 +142,24 @@ class AccountingPeriodService
                     ->whereDate('payment_date', '<=', $endDate)
                     ->count(),
                 'url'   => route('sales.payments.index', ['status' => 'draft']),
+            ],
+            [
+                'key'   => 'purchase_returns',
+                'label' => 'Retur Pembelian (Belum Selesai)',
+                'count' => PurchaseReturn::whereIn('status', ['draft', 'sent'])
+                    ->whereDate('return_date', '>=', $startDate)
+                    ->whereDate('return_date', '<=', $endDate)
+                    ->count(),
+                'url'   => route('purchase.returns.index'),
+            ],
+            [
+                'key'   => 'sales_returns',
+                'label' => 'Retur Penjualan (Belum Selesai)',
+                'count' => SalesReturn::whereIn('status', ['draft', 'received'])
+                    ->whereDate('return_date', '>=', $startDate)
+                    ->whereDate('return_date', '<=', $endDate)
+                    ->count(),
+                'url'   => route('sales.returns.index'),
             ],
             [
                 'key'   => 'stock_opnames',
