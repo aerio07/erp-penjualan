@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AssetConfirmation;
 use App\Models\AssetDepreciationSchedule;
 use App\Models\FixedAsset;
+use App\Models\JournalEntry;
+use App\Models\PurchaseInvoice;
 use App\Models\PurchaseInvoiceItem;
 use App\Services\AccountingPeriodService;
 use App\Services\JournalService;
@@ -168,12 +170,23 @@ class AssetConfirmationController extends Controller
             'fixedAsset.category.depreciationExpenseAccount',
             'purchaseInvoice.purchaseOrder.supplier',
             'purchaseInvoiceItem',
-            'depreciationSchedules.journalEntry',
+            'depreciationSchedules.journalEntry.lines.chartOfAccount',
             'creator',
             'confirmer',
         ]);
 
-        return view('fixed-asset.t_asset-confirmations.show', compact('assetConfirmation'));
+        $generalJournal = null;
+        if ($assetConfirmation->purchase_invoice_id) {
+            $generalJournal = JournalEntry::with('lines.chartOfAccount')
+                ->where('reference_type', PurchaseInvoice::class)
+                ->where('reference_id', $assetConfirmation->purchase_invoice_id)
+                ->first();
+        } elseif ($assetConfirmation->fixedAsset?->journal_entry_id) {
+            $generalJournal = JournalEntry::with('lines.chartOfAccount')
+                ->find($assetConfirmation->fixedAsset->journal_entry_id);
+        }
+
+        return view('fixed-asset.t_asset-confirmations.show', compact('assetConfirmation', 'generalJournal'));
     }
 
     public function edit(AssetConfirmation $assetConfirmation): View|RedirectResponse

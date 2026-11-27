@@ -7,6 +7,7 @@ use App\Models\AccountingPeriod;
 use App\Models\AccountingPeriodBalance;
 use App\Models\AssetConfirmation;
 use App\Models\AssetDepreciationSchedule;
+use App\Models\AssetDisposal;
 use App\Models\CashBankExpense;
 use App\Models\CashBankReceipt;
 use App\Models\ChartOfAccount;
@@ -232,6 +233,15 @@ class AccountingPeriodService
                     ->whereDate('confirmation_date', '<=', $endDate)
                     ->count(),
                 'url'   => route('accounting.asset-confirmations.index', ['status' => 'draft']),
+            ],
+            [
+                'key'   => 'asset_disposals',
+                'label' => 'Asset Disposal (Draft)',
+                'count' => AssetDisposal::where('status', 'draft')
+                    ->whereDate('disposal_date', '>=', $startDate)
+                    ->whereDate('disposal_date', '<=', $endDate)
+                    ->count(),
+                'url'   => route('accounting.asset-disposals.index', ['status' => 'draft']),
             ],
             [
                 'key'   => 'asset_depreciations',

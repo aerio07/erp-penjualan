@@ -3,7 +3,36 @@
 @section('page-title', 'Detail Asset Confirmation')
 
 @section('content')
-<div class="animate-in">
+@php
+    $formatJournalLines = function ($je) {
+        return $je->lines->map(function ($line) {
+            return [
+                'coa' => ($line->chartOfAccount?->code ?? '-') . ' - ' . strtoupper($line->chartOfAccount?->name ?? '-'),
+                'debit' => (float) $line->debit,
+                'credit' => (float) $line->credit,
+            ];
+        })->values();
+    };
+
+    $generalJournalPayload = ($assetConfirmation->isConfirmed() && $generalJournal) ? [
+        'subtitle' => 'No. Transaksi: ' . ($assetConfirmation->purchaseInvoice?->invoice_number ?? $assetConfirmation->confirmation_number) . ' | Date: ' . ($generalJournal->entry_date ? \Carbon\Carbon::parse($generalJournal->entry_date)->format('Y-m-d') : '-'),
+        'lines' => $formatJournalLines($generalJournal),
+    ] : null;
+
+    $scheduleJournalsPayload = $assetConfirmation->depreciationSchedules
+        ->filter(fn ($row) => $row->isPosted() && $row->journal_entry_id && $row->journalEntry)
+        ->mapWithKeys(function ($row) use ($formatJournalLines, $assetConfirmation) {
+            $je = $row->journalEntry;
+            return [
+                $row->id => [
+                    'subtitle' => 'No. Transaksi: ' . ($je->entry_number ?? $assetConfirmation->confirmation_number) . ' | Date: ' . ($je->entry_date ? \Carbon\Carbon::parse($je->entry_date)->format('Y-m-d') : '-'),
+                    'lines' => $formatJournalLines($je),
+                ],
+            ];
+        });
+@endphp
+
+<div class="animate-in" x-data="acJournalViewer()">
     <x-detail-header
         :title="$assetConfirmation->confirmation_number"
         :subtitle="'Asset Confirmation • ' . ($assetConfirmation->confirmation_date ? $assetConfirmation->confirmation_date->format('d/m/Y') : '-')"
@@ -29,6 +58,12 @@
                     <i class="fa-solid fa-check"></i> Konfirmasi Asset
                 </button>
             </form>
+        </x-slot:actions>
+        @elseif($assetConfirmation->isConfirmed() && $generalJournal)
+        <x-slot:actions>
+            <button type="button" @click="openGeneralJournal()" class="btn btn-secondary">
+                <i class="fa-solid fa-book"></i> Show Jurnal
+            </button>
         </x-slot:actions>
         @endif
     </x-detail-header>
@@ -208,9 +243,9 @@
                                             </button>
                                         </form>
                                     @elseif($row->isPosted() && $row->journal_entry_id)
-                                        <a href="{{ route('accounting.journals.show', $row->journal_entry_id) }}" class="btn btn-secondary btn-sm">
-                                            <i class="fa-solid fa-eye"></i> Lihat Jurnal
-                                        </a>
+                                        <button type="button" @click="openScheduleJournal({{ $row->id }})" class="btn btn-secondary btn-sm">
+                                            <i class="fa-solid fa-book"></i> Show Jurnal
+                                        </button>
                                     @else
                                         <span style="color:var(--text-secondary); font-size:12px;">-</span>
                                     @endif
@@ -224,5 +259,101 @@
         </div>
     </div>
     @endif
+
+    <template x-teleport="body">
+        <div x-show="showJournalModal"
+             x-cloak
+             @keydown.escape.window="showJournalModal = false"
+             style="position: fixed; inset: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px); z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
+            <div @click.outside="showJournalModal = false"
+                 style="background: #ffffff; border-radius: 14px; max-width: 820px; width: 100%; max-height: 90vh; overflow-y: auto; margin: auto; padding: 24px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3); border: 1px solid #e2e8f0; position: relative;">
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px;">
+                    <div>
+                        <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #0f172a;">Journal Entries</h3>
+                        <div style="font-size: 12.5px; color: #64748b; margin-top: 2px;" x-text="modalSubtitle"></div>
+                    </div>
+                    <button type="button" @click="showJournalModal = false"
+                            style="width: 34px; height: 34px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 15px;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div style="border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                        <thead>
+                            <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 11px; text-transform: uppercase;">
+                                <th style="padding: 12px 16px; text-align: left; font-weight: 700;">COA CODE</th>
+                                <th style="padding: 12px 16px; text-align: right; font-weight: 700; width: 170px;">DEBIT</th>
+                                <th style="padding: 12px 16px; text-align: right; font-weight: 700; width: 170px;">CREDIT</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="(line, idx) in modalLines" :key="idx">
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 12px 16px; font-family: monospace; color: #1e293b;" x-text="line.coa"></td>
+                                    <td style="padding: 12px 16px; text-align: right; font-weight: 600; color: #0f172a;" x-text="formatMoney(line.debit)"></td>
+                                    <td style="padding: 12px 16px; text-align: right; font-weight: 600; color: #0f172a;" x-text="formatMoney(line.credit)"></td>
+                                </tr>
+                            </template>
+                        </tbody>
+                        <tfoot>
+                            <tr style="background: #f8fafc; border-top: 1px solid #e2e8f0;">
+                                <td style="padding: 12px 16px; text-align: right; font-weight: 700; color: #0f172a;">TOTAL</td>
+                                <td style="padding: 12px 16px; text-align: right; font-weight: 700; color: #0f172a;" x-text="formatMoney(totalDebit)"></td>
+                                <td style="padding: 12px 16px; text-align: right; font-weight: 700; color: #0f172a;" x-text="formatMoney(totalCredit)"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div style="margin-top: 16px; padding: 14px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
+                    <span style="font-weight: 700; color: #0f172a;">Balance:</span>
+                    <span style="font-weight: 600;" :style="isBalanced ? 'color: #16a34a;' : 'color: #dc2626;'" x-text="isBalanced ? 'Balanced' : 'Unbalanced'"></span>
+                </div>
+            </div>
+        </div>
+    </template>
 </div>
+
+<script>
+function acJournalViewer() {
+    return {
+        showJournalModal: false,
+        modalSubtitle: '',
+        modalLines: [],
+        journals: {
+            general: @json($generalJournalPayload),
+            schedules: @json($scheduleJournalsPayload)
+        },
+        openGeneralJournal() {
+            if (!this.journals.general) return;
+            this.modalSubtitle = this.journals.general.subtitle;
+            this.modalLines = this.journals.general.lines;
+            this.showJournalModal = true;
+        },
+        openScheduleJournal(id) {
+            const item = this.journals.schedules[id];
+            if (!item) return;
+            this.modalSubtitle = item.subtitle;
+            this.modalLines = item.lines;
+            this.showJournalModal = true;
+        },
+        get totalDebit() {
+            return this.modalLines.reduce((sum, l) => sum + Number(l.debit || 0), 0);
+        },
+        get totalCredit() {
+            return this.modalLines.reduce((sum, l) => sum + Number(l.credit || 0), 0);
+        },
+        get isBalanced() {
+            return Math.abs(this.totalDebit - this.totalCredit) < 0.01;
+        },
+        formatMoney(val) {
+            return 'Rp ' + Number(val || 0).toLocaleString('id-ID', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+    };
+}
+</script>
 @endsection

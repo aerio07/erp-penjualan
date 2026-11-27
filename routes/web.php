@@ -38,6 +38,7 @@ use App\Http\Controllers\Accounting\JournalEntryController;
 use App\Http\Controllers\Accounting\ReportController;
 use App\Http\Controllers\Accounting\FixedAssetController;
 use App\Http\Controllers\Accounting\AssetConfirmationController;
+use App\Http\Controllers\Accounting\AssetDisposalController;
 use App\Http\Controllers\Accounting\FixedAssetTypeController;
 use App\Http\Controllers\Accounting\OpeningBalanceController;
 use App\Http\Controllers\Accounting\PeriodController;
@@ -216,6 +217,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('asset-confirmations', AssetConfirmationController::class);
         Route::patch('asset-confirmations/{assetConfirmation}/confirm', [AssetConfirmationController::class, 'confirm'])->name('asset-confirmations.confirm');
         Route::patch('asset-depreciations/{schedule}/post', [AssetConfirmationController::class, 'postDepreciation'])->name('asset-depreciations.post');
+        Route::resource('asset-disposals', AssetDisposalController::class);
+        Route::patch('asset-disposals/{assetDisposal}/post', [AssetDisposalController::class, 'post'])->name('asset-disposals.post');
 
         // Saldo Awal Neraca
         Route::get('opening-balance', [OpeningBalanceController::class, 'index'])->name('opening-balance.index');

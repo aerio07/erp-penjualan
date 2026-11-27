@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AppInterface;
 use App\Models\AssetDepreciationSchedule;
+use App\Models\AssetDisposal;
 use App\Models\ChartOfAccount;
 use App\Models\FixedAsset;
 use App\Models\FixedAssetCategory;
@@ -1094,6 +1095,128 @@ class JournalService
                 'credit'              => $amount,
                 'description'         => "Akumulasi Penyusutan {$asset->asset_code} - {$asset->name} (Periode {$schedule->period_number})",
             ]);
+
+            return $entry;
+        });
+    }
+
+    public function createFromAssetDisposal(AssetDisposal $disposal): JournalEntry
+    {
+        $existing = JournalEntry::where('reference_type', AssetDisposal::class)
+            ->where('reference_id', $disposal->id)
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $disposal->loadMissing(['fixedAsset.category']);
+        app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($disposal->disposal_date));
+
+        $asset = $disposal->fixedAsset;
+        $category = $asset?->category;
+
+        if (!$category || !$category->chart_of_account_id) {
+            throw new \RuntimeException(
+                "CoA Asset belum dikonfigurasi pada Tipe Asset '" . ($category->name ?? '-') . "'."
+            );
+        }
+
+        $cost = round((float) $disposal->acquisition_cost, 2);
+        $accumulated = round((float) $disposal->accumulated_depreciation, 2);
+        $disposalAmount = round((float) $disposal->disposal_amount, 2);
+        $taxAmount = round((float) ($disposal->tax_amount ?? 0), 2);
+        $totalReceived = round((float) ($disposal->total_amount ?: ($disposalAmount + $taxAmount)), 2);
+        $gainLoss = round((float) $disposal->gain_loss, 2);
+
+        if ($accumulated > 0 && !$category->accumulated_depreciation_account_id) {
+            throw new \RuntimeException(
+                "CoA Akumulasi Penyusutan belum dikonfigurasi pada Tipe Asset '{$category->name}'."
+            );
+        }
+
+        if ($totalReceived > 0 && !$disposal->payment_account_id) {
+            throw new \RuntimeException('Akun Kas/Bank penerima belum dipilih untuk penjualan asset.');
+        }
+
+        if (abs($gainLoss) > 0.01 && !$disposal->gain_loss_account_id) {
+            throw new \RuntimeException('Akun Laba/Rugi Pelepasan Asset belum dipilih.');
+        }
+
+        $ppnKeluaran = $taxAmount > 0 ? $this->findAccount('2-1400') : null;
+
+        return DB::transaction(function () use ($disposal, $asset, $category, $cost, $accumulated, $totalReceived, $taxAmount, $ppnKeluaran, $gainLoss) {
+            $entry = JournalEntry::create([
+                'entry_number'   => $this->generateEntryNumber(),
+                'entry_date'     => $disposal->disposal_date,
+                'reference_type' => AssetDisposal::class,
+                'reference_id'   => $disposal->id,
+                'description'    => "Asset Disposal {$disposal->disposal_number} - {$asset->asset_code} ({$asset->name})",
+                'status'         => 'posted',
+                'created_by'     => Auth::id() ?? 1,
+                'posted_by'      => Auth::id() ?? 1,
+                'posted_at'      => now(),
+            ]);
+
+            if ($totalReceived > 0) {
+                JournalLine::create([
+                    'journal_entry_id'    => $entry->id,
+                    'chart_of_account_id' => $disposal->payment_account_id,
+                    'debit'               => $totalReceived,
+                    'credit'              => 0,
+                    'description'         => "Penerimaan Penjualan Asset {$asset->asset_code}",
+                ]);
+            }
+
+            if ($accumulated > 0) {
+                JournalLine::create([
+                    'journal_entry_id'    => $entry->id,
+                    'chart_of_account_id' => $category->accumulated_depreciation_account_id,
+                    'debit'               => $accumulated,
+                    'credit'              => 0,
+                    'description'         => "Penghapusan Akumulasi Penyusutan {$asset->asset_code}",
+                ]);
+            }
+
+            if ($gainLoss < -0.01) {
+                JournalLine::create([
+                    'journal_entry_id'    => $entry->id,
+                    'chart_of_account_id' => $disposal->gain_loss_account_id,
+                    'debit'               => abs($gainLoss),
+                    'credit'              => 0,
+                    'description'         => "Rugi Pelepasan Asset {$asset->asset_code}",
+                ]);
+            }
+
+            if ($cost > 0) {
+                JournalLine::create([
+                    'journal_entry_id'    => $entry->id,
+                    'chart_of_account_id' => $category->chart_of_account_id,
+                    'debit'               => 0,
+                    'credit'              => $cost,
+                    'description'         => "Pengeluaran Nilai Perolehan Asset {$asset->asset_code}",
+                ]);
+            }
+
+            if ($taxAmount > 0 && $ppnKeluaran) {
+                JournalLine::create([
+                    'journal_entry_id'    => $entry->id,
+                    'chart_of_account_id' => $ppnKeluaran->id,
+                    'debit'               => 0,
+                    'credit'              => $taxAmount,
+                    'description'         => "PPN Keluaran Penjualan Asset {$asset->asset_code}",
+                ]);
+            }
+
+            if ($gainLoss > 0.01) {
+                JournalLine::create([
+                    'journal_entry_id'    => $entry->id,
+                    'chart_of_account_id' => $disposal->gain_loss_account_id,
+                    'debit'               => 0,
+                    'credit'              => $gainLoss,
+                    'description'         => "Laba Pelepasan Asset {$asset->asset_code}",
+                ]);
+            }
 
             return $entry;
         });

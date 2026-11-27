@@ -1671,7 +1671,7 @@
             <!-- Modul Terpisah: Fixed Asset -->
             @php
                 $isFixedAssetMasterRoute = request()->routeIs('accounting.fixed-asset-types.*') || request()->routeIs('accounting.fixed-assets.*');
-                $isFixedAssetTransRoute = request()->routeIs('accounting.asset-confirmations.*');
+                $isFixedAssetTransRoute = request()->routeIs('accounting.asset-confirmations.*') || request()->routeIs('accounting.asset-disposals.*');
                 $isFixedAssetRoute = $isFixedAssetMasterRoute || $isFixedAssetTransRoute;
             @endphp
             <div x-data="{ open: {{ $isFixedAssetRoute ? 'true' : 'false' }} }" class="group">
@@ -1700,6 +1700,7 @@
                         </button>
                         <div x-show="subOpen" @if(!$isFixedAssetTransRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
                             <a href="{{ route('accounting.asset-confirmations.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.asset-confirmations.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Asset Confirmation</a>
+                            <a href="{{ route('accounting.asset-disposals.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.asset-disposals.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Asset Disposal</a>
                         </div>
                     </div>
                 </div>
