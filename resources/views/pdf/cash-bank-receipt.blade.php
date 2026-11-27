@@ -1,8 +1,8 @@
 @extends('layouts.pdf')
 
-@section('title', ($cashBankReceipt->type === 'KAS' ? 'Bukti Kas Masuk' : 'Bukti Bank Masuk') . ' - ' . $cashBankReceipt->receipt_number)
+@section('title', ($cashBankReceipt->type === 'KAS' ? 'Bukti Kas Masuk' : 'Bukti Bank Masuk') . ' - ' . ($cashBankReceipt->voucher_number ?: $cashBankReceipt->receipt_number))
 @section('doc-title', $cashBankReceipt->type === 'KAS' ? 'BUKTI KAS MASUK' : 'BUKTI BANK MASUK')
-@section('doc-subtitle', 'No. Dokumen: ' . $cashBankReceipt->receipt_number)
+@section('doc-subtitle', 'No. Voucher: ' . ($cashBankReceipt->voucher_number ?: $cashBankReceipt->receipt_number))
 
 @section('content')
     {{-- REKENING TUJUAN & DETAIL TRANSAKSI (Side by Side) --}}
@@ -29,6 +29,11 @@
                 <div class="section-heading">RINCIAN PENERIMAAN</div>
                 <table class="details-table">
                     <tr>
+                        <td class="detail-label">No. Voucher</td>
+                        <td class="detail-colon">:</td>
+                        <td class="detail-value">{{ $cashBankReceipt->voucher_number ?? '-' }}</td>
+                    </tr>
+                    <tr>
                         <td class="detail-label">No. Penerimaan</td>
                         <td class="detail-colon">:</td>
                         <td class="detail-value">{{ $cashBankReceipt->receipt_number }}</td>
@@ -37,11 +42,6 @@
                         <td class="detail-label">Tanggal Transaksi</td>
                         <td class="detail-colon">:</td>
                         <td class="detail-value">{{ $cashBankReceipt->transaction_date ? $cashBankReceipt->transaction_date->format('d/m/Y') : '-' }}</td>
-                    </tr>
-                    <tr>
-                        <td class="detail-label">Status Dokumen</td>
-                        <td class="detail-colon">:</td>
-                        <td class="detail-value" style="font-weight: 700;">{{ $cashBankReceipt->status_label }}</td>
                     </tr>
                     <tr>
                         <td class="detail-label">Total Penerimaan</td>

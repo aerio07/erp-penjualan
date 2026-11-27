@@ -12,19 +12,6 @@
         </x-slot:actions>
     </x-page-header>
 
-    @if(session('success'))
-    <div class="alert alert-success" style="margin-bottom:20px; display:flex; align-items:center; gap:10px;">
-        <i class="fa-solid fa-circle-check" style="font-size:18px;"></i>
-        <div>{{ session('success') }}</div>
-    </div>
-    @endif
-    @if(session('error'))
-    <div class="alert alert-danger" style="margin-bottom:20px; display:flex; align-items:center; gap:10px;">
-        <i class="fa-solid fa-triangle-exclamation" style="font-size:18px;"></i>
-        <div>{{ session('error') }}</div>
-    </div>
-    @endif
-
     <x-list-filter-bar 
         :action="route('accounting.cash-bank-receipts.index')" 
         placeholder="Cari No. Receipt, Voucher, Catatan..." 
@@ -59,7 +46,6 @@
                 <x-sortable-header column="receipt_number" title="Receipt No." />
                 <th>Voucher No.</th>
                 <th style="text-align:center;">Type</th>
-                <th>Kategori</th>
                 <x-sortable-header column="transaction_date" title="Date" :isDefault="true" />
                 <th>Account</th>
                 <x-sortable-header column="amount" title="Jumlah" align="right" />
@@ -80,11 +66,6 @@
             <td style="text-align:center;">
                 <span class="badge badge-{{ $receipt->type === 'KAS' ? 'confirmed' : ($receipt->type === 'BANK' ? 'primary' : 'warning') }}">
                     {{ $receipt->type }}
-                </span>
-            </td>
-            <td>
-                <span class="badge badge-secondary" style="font-size:11px;">
-                    {{ $receipt->group_label }}
                 </span>
             </td>
             <td>{{ $receipt->transaction_date ? $receipt->transaction_date->format('d/m/Y') : '-' }}</td>
@@ -111,7 +92,7 @@
         </tr>
         @empty
         <tr>
-            <td colspan="10" style="text-align:center; padding:48px; color:var(--text-secondary);">
+            <td colspan="9" style="text-align:center; padding:48px; color:var(--text-secondary);">
                 <i class="fa-solid fa-money-bill-transfer" style="font-size:32px; margin-bottom:12px; display:block; opacity:0.4;"></i>
                 Belum ada data Cash Bank Receipt
             </td>

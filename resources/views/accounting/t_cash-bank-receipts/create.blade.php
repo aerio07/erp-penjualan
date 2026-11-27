@@ -25,10 +25,18 @@
             </div>
             <div class="card-body">
                 <div class="form-row form-row-2" style="gap:16px 24px; margin-bottom:0;">
-                    {{-- Baris 1 Kiri: No. Receipt --}}
+                    {{-- Baris 1 Kiri: No. Receipt & No. Bukti Kas/Bank --}}
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">No. Receipt <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Terkunci - Otomatis Sistem)</span></label>
-                        <input type="text" class="form-control" value="[Auto Generated]" readonly disabled style="background:#f1f5f9; color:#64748b; font-weight:600; cursor:not-allowed; height:42px;">
+                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                            <div>
+                                <label class="form-label">No. Receipt <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Otomatis)</span></label>
+                                <input type="text" class="form-control" value="[Auto Generated]" readonly disabled style="background:#f1f5f9; color:#64748b; font-weight:600; cursor:not-allowed; height:42px;">
+                            </div>
+                            <div>
+                                <label class="form-label">No. Bukti Kas/Bank <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Otomatis)</span></label>
+                                <input type="text" class="form-control" :value="type === 'KAS' ? '[Auto - BKM]' : (type === 'BANK' ? '[Auto - BBM]' : '[Auto System]')" readonly disabled style="background:#f1f5f9; color:#64748b; font-weight:600; cursor:not-allowed; height:42px;">
+                            </div>
+                        </div>
                     </div>
 
                     {{-- Baris 1 Kanan: Tanggal Transaksi --}}
@@ -76,13 +84,7 @@
                         @enderror
                     </div>
 
-                    {{-- Baris 3 Kiri: Voucher No. (Otomatis by Type) --}}
-                    <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Voucher No. <span style="font-size:11px; color:var(--text-secondary); font-weight:400;">(Otomatis sesuai Tipe)</span></label>
-                        <input type="text" class="form-control" :value="type === 'KAS' ? '[Auto Generated - BKM]' : (type === 'BANK' ? '[Auto Generated - BBM]' : '[Pilih Tipe terlebih dahulu]')" readonly disabled style="background:#f1f5f9; color:#64748b; font-weight:600; cursor:not-allowed; height:42px;">
-                    </div>
-
-                    {{-- Baris 3 Kanan: No. Reference --}}
+                    {{-- Baris 3 Kiri: No. Reference --}}
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label">No. Reference</label>
                         <input type="text" name="reference_number" class="form-control" value="{{ old('reference_number') }}" placeholder="Contoh: No. Faktur / Referensi Dokumen" style="height:42px;">
