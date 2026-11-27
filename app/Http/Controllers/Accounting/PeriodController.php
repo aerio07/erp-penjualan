@@ -74,7 +74,20 @@ class PeriodController extends Controller
         $period->load(['closedBy', 'reopenedBy', 'balances.chartOfAccount']);
         $checklist = $this->periodService->getClosingChecklist($period);
 
-        return view('accounting.periods.show', compact('period', 'checklist'));
+        $previousClosedPeriod = AccountingPeriod::where('status', 'closed')
+            ->where(function ($q) use ($period) {
+                $q->where('fiscal_year', '<', $period->fiscal_year)
+                    ->orWhere(function ($q2) use ($period) {
+                        $q2->where('fiscal_year', $period->fiscal_year)
+                            ->where('month', '<', $period->month);
+                    });
+            })
+            ->with('balances.chartOfAccount')
+            ->orderByDesc('fiscal_year')
+            ->orderByDesc('month')
+            ->first();
+
+        return view('accounting.periods.show', compact('period', 'checklist', 'previousClosedPeriod'));
     }
 
     /**

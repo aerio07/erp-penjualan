@@ -292,6 +292,39 @@
                     </div>
                 </div>
 
+                {{-- Saldo Awal Periode Ini (dari Saldo Akhir Bulan Sebelumnya) saat masih Open --}}
+                @if($period->isOpen() && isset($previousClosedPeriod) && $previousClosedPeriod && $previousClosedPeriod->balances->isNotEmpty())
+                <div class="mt-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                    <div class="px-4 py-3 bg-blue-50/70 border-b border-blue-100 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-extrabold text-blue-900">Saldo Awal Periode {{ $period->period_name }} (Carry-Forward dari {{ $previousClosedPeriod->period_name }})</div>
+                            <div class="text-[11px] text-blue-700">Nilai saldo akhir penutupan bulan {{ $previousClosedPeriod->period_name }} menjadi saldo awal bulan ini.</div>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs">
+                            <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                                <tr>
+                                    <th class="px-3 py-2 text-left">Akun (CoA)</th>
+                                    <th class="px-3 py-2 text-right">Saldo Awal Bulan Ini</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach($previousClosedPeriod->balances->sortBy(fn($b) => $b->chartOfAccount?->code) as $bal)
+                                <tr>
+                                    <td class="px-3 py-2">
+                                        <span class="font-mono font-bold text-slate-700">{{ $bal->chartOfAccount?->code }}</span>
+                                        <span class="text-slate-600 ml-1">{{ $bal->chartOfAccount?->name }}</span>
+                                    </td>
+                                    <td class="px-3 py-2 text-right font-mono font-bold text-slate-900">Rp {{ number_format((float) $bal->closing_balance, 0, ',', '.') }}</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                @endif
+
                 {{-- Catatan Penjelas & Snapshot Saldo Akhir Carry-Forward --}}
                 @if($period->isClosed() && $period->balances->isNotEmpty())
                 <div class="mt-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
