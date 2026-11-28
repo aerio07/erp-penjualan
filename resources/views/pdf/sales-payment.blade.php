@@ -2,62 +2,14 @@
 
 @section('title', ($payment->voucher_type ?? 'BBM') . ' - ' . $payment->voucher_number)
 @section('doc-title', $payment->voucher_title)
-@section('doc-subtitle', $payment->voucher_number)
-
-@section('extra_css')
-<style>
-    @page {
-        size: a5 portrait;
-        margin: 18mm 18mm 14mm 18mm;
-    }
-    body {
-        padding: 12px 10px 10px 10px !important;
-        font-size: 8pt;
-        line-height: 1.35;
-    }
-    .doc-header {
-        margin-bottom: 8px;
-    }
-    .doc-title {
-        font-size: 15pt;
-        margin-bottom: 2px;
-    }
-    .doc-subtitle {
-        font-size: 8.5pt;
-    }
-    .header-divider {
-        margin: 8px 0 12px 0;
-    }
-    .parties-table {
-        margin-bottom: 12px;
-    }
-    .section-heading {
-        font-size: 7.5pt;
-        margin-bottom: 4px;
-    }
-    .party-name {
-        font-size: 9pt;
-    }
-    .party-info, .details-table td {
-        font-size: 8pt;
-    }
-    .items-table thead th {
-        font-size: 7.5pt;
-        padding: 5px 6px;
-    }
-    .items-table tbody td {
-        font-size: 8pt;
-        padding: 6px 6px;
-    }
-</style>
-@endsection
+@section('doc-subtitle', 'No. Voucher: ' . $payment->voucher_number)
 
 @section('content')
     {{-- CUSTOMER & PAYMENT DETAILS SECTION (Side by Side) --}}
     <table class="parties-table">
         <tr>
             <td style="width: 52%; vertical-align: top; padding-right: 15px;">
-                <div class="section-heading">DITERIMA DARI (CUSTOMER):</div>
+                <div class="section-heading">DITERIMA DARI (CUSTOMER)</div>
                 <div class="party-name">{{ $payment->salesInvoice->salesOrder->customer->name ?? '-' }}</div>
                 <div class="party-info">
                     @if($payment->salesInvoice->salesOrder->customer?->address)
@@ -75,6 +27,11 @@
                 <div class="section-heading">RINCIAN PEMBAYARAN</div>
                 <table class="details-table">
                     <tr>
+                        <td class="detail-label">No. Voucher</td>
+                        <td class="detail-colon">:</td>
+                        <td class="detail-value">{{ $payment->voucher_number }}</td>
+                    </tr>
+                    <tr>
                         <td class="detail-label">Tanggal Pembayaran</td>
                         <td class="detail-colon">:</td>
                         <td class="detail-value">{{ $payment->payment_date ? $payment->payment_date->format('d/m/Y') : '-' }}</td>
@@ -91,91 +48,76 @@
                         <td class="detail-value">{{ $payment->reference_number }}</td>
                     </tr>
                     @endif
-                </table>
-            </td>
-        </tr>
-    </table>
-
-    {{-- PAYMENT ALLOCATION TABLE --}}
-    <div class="section-heading" style="margin-top: 12px; margin-bottom: 6px;">RINCIAN INVOICE:</div>
-    <table class="items-table">
-        <thead>
-            <tr>
-                <th style="width: 5%; text-align: center;">No.</th>
-                <th style="width: 22%;">No. Invoice Penjualan</th>
-                <th style="width: 13%; text-align: center;">Tanggal Invoice</th>
-                <th style="width: 13%; text-align: center;">Tgl Jatuh Tempo</th>
-                <th style="width: 16%; text-align: right;">Total Nilai Tagihan</th>
-                <th style="width: 16%; text-align: right;">Jumlah Bayar</th>
-                <th style="width: 15%; text-align: right;">Sisa Tagihan</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td style="text-align: center;">1</td>
-                <td>
-                    <span class="item-name">{{ $payment->salesInvoice->invoice_number ?? '-' }}</span>
-                </td>
-                <td style="text-align: center;">{{ $payment->salesInvoice->invoice_date ? $payment->salesInvoice->invoice_date->format('d/m/Y') : '-' }}</td>
-                <td style="text-align: center;">{{ $payment->salesInvoice->due_date ? $payment->salesInvoice->due_date->format('d/m/Y') : '-' }}</td>
-                <td style="text-align: right;">Rp {{ number_format($payment->salesInvoice->effective_total_amount ?? $payment->salesInvoice->total_amount, 0, ',', '.') }}</td>
-                <td style="text-align: right; font-weight: bold; color: #111111;">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
-                <td style="text-align: right;">Rp {{ number_format($payment->salesInvoice->outstanding_amount ?? 0, 0, ',', '.') }}</td>
-            </tr>
-        </tbody>
-        <tfoot>
-            <tr class="grand-total-row">
-                <td colspan="5" style="text-align: right; font-weight: bold; padding: 6px 8px; text-transform: uppercase; border-top: 1px solid #e0e0e0; border-bottom: 1px solid #e2e8f0;">TOTAL:</td>
-                <td style="text-align: right; font-weight: bold; padding: 6px 8px; font-size: 9.5pt; color: #111111; border-top: 1px solid #e0e0e0; border-bottom: 1px solid #e2e8f0;">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
-                <td style="border-top: 1px solid #e0e0e0; border-bottom: 1px solid #e2e8f0;"></td>
-            </tr>
-            <tr style="background: #f8fafc;">
-                <td colspan="7" style="padding: 6px 10px; font-size: 8pt; border-bottom: 1px solid #e2e8f0;">
-                    <span style="font-weight: bold; color: #333333;">Terbilang:</span>
-                    <span style="font-style: italic; color: #0f172a; font-weight: 600;"># {{ terbilang($payment->amount) }} #</span>
-                </td>
-            </tr>
-        </tfoot>
-    </table>
-
-    {{-- NOTES & SIGNATURES --}}
-    <table style="width: 100%; margin-top: 16px; border-collapse: collapse;">
-        <tr>
-            <td style="width: 52%; vertical-align: top; padding-right: 15px;">
-                @if(!empty(trim($payment->notes ?? '')))
-                    <div style="font-size: 7.5pt; font-weight: bold; color: #555555; text-transform: uppercase; margin-bottom: 3px;">CATATAN PEMBAYARAN:</div>
-                    <div style="font-size: 8pt; color: #333333; background: #f9f9f9; border: 1px solid #e5e5e5; border-radius: 4px; padding: 6px 8px;">
-                        {{ $payment->notes }}
-                    </div>
-                @endif
-            </td>
-            <td style="width: 48%; vertical-align: top;">
-                <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 8pt;">
                     <tr>
-                        <td style="width: 46%; padding-bottom: 45px;">
-                            Diterima / Dicatat Oleh,<br><br>
-                        </td>
-                        <td style="width: 8%;"></td>
-                        <td style="width: 46%; padding-bottom: 45px;">
-                            Disetujui / Otorisasi,<br><br>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td style="border-bottom: 1px solid #333333; font-weight: bold; padding-bottom: 2px;">
-                            {{ $payment->user->name ?? 'Staff Keuangan' }}
-                        </td>
-                        <td></td>
-                        <td style="border-bottom: 1px solid #333333; font-weight: bold; padding-bottom: 2px;">
-                            Manajer Keuangan
-                        </td>
-                    </tr>
-                    <tr>
-                        <td style="font-size: 7pt; color: #666666; padding-top: 2px;">Keuangan & Kasir</td>
-                        <td></td>
-                        <td style="font-size: 7pt; color: #666666; padding-top: 2px;">Otorisasi Kas/Bank</td>
+                        <td class="detail-label">Total Pembayaran</td>
+                        <td class="detail-colon">:</td>
+                        <td class="detail-value" style="font-weight: 700;">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
                     </tr>
                 </table>
             </td>
         </tr>
     </table>
+
+    {{-- ITEMS SECTION --}}
+    <div class="items-section">
+        <div class="section-heading">RINCIAN INVOICE</div>
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th class="text-center" style="width: 5%;">No.</th>
+                    <th class="text-left" style="width: 22%;">No. Invoice Penjualan</th>
+                    <th class="text-center" style="width: 13%;">Tanggal Invoice</th>
+                    <th class="text-center" style="width: 13%;">Tgl Jatuh Tempo</th>
+                    <th class="text-right" style="width: 16%;">Total Nilai Tagihan</th>
+                    <th class="text-right" style="width: 16%;">Jumlah Bayar</th>
+                    <th class="text-right" style="width: 15%;">Sisa Tagihan</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="text-center">1</td>
+                    <td class="text-left" style="font-weight: 600; color: #111;">
+                        {{ $payment->salesInvoice->invoice_number ?? '-' }}
+                    </td>
+                    <td class="text-center">{{ $payment->salesInvoice->invoice_date ? $payment->salesInvoice->invoice_date->format('d/m/Y') : '-' }}</td>
+                    <td class="text-center">{{ $payment->salesInvoice->due_date ? $payment->salesInvoice->due_date->format('d/m/Y') : '-' }}</td>
+                    <td class="text-right">Rp {{ number_format($payment->salesInvoice->effective_total_amount ?? $payment->salesInvoice->total_amount, 0, ',', '.') }}</td>
+                    <td class="text-right" style="font-weight: 600; color: #111;">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                    <td class="text-right">Rp {{ number_format($payment->salesInvoice->outstanding_amount ?? 0, 0, ',', '.') }}</td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr class="grand-total-row">
+                    <td colspan="5" class="text-right" style="font-weight: 700; padding: 7px 8px; text-transform: uppercase; border-top: 1px solid #e0e0e0; border-bottom: 1px solid #e2e8f0;">TOTAL PEMBAYARAN:</td>
+                    <td class="text-right" style="font-weight: 700; padding: 7px 8px; color: #111; border-top: 1px solid #e0e0e0; border-bottom: 1px solid #e2e8f0;">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                    <td style="border-top: 1px solid #e0e0e0; border-bottom: 1px solid #e2e8f0;"></td>
+                </tr>
+                <tr style="background: #f8fafc;">
+                    <td colspan="7" style="padding: 6px 10px; font-size: 8.5pt; border-bottom: 1px solid #e2e8f0;">
+                        <span style="font-weight: 700; color: #333;">Terbilang:</span>
+                        <span style="font-style: italic; color: #0f172a; font-weight: 600;"># {{ terbilang($payment->amount) }} #</span>
+                    </td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    {{-- NOTES SECTION --}}
+    @if(!empty(trim($payment->notes ?? '')))
+    <div class="terms-section" style="margin-top: 15px;">
+        <div class="section-heading">KETERANGAN / NOTES:</div>
+        <div class="terms-content" style="font-size: 8.5pt; color: #333; line-height: 1.5;">
+            {{ $payment->notes }}
+        </div>
+    </div>
+    @endif
+@endsection
+
+@section('signatures')
+    @include('pdf.partials.signatures', [
+        'cols' => [
+            ['label' => 'Diterima / Dicatat Oleh', 'name' => $payment->user->name ?? 'Staff Keuangan', 'role' => 'Keuangan & Kasir'],
+            ['label' => 'Disetujui / Otorisasi', 'name' => 'Manajer Keuangan', 'role' => 'Otorisasi Kas/Bank'],
+        ]
+    ])
 @endsection
