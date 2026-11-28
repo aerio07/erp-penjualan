@@ -73,10 +73,10 @@
                             </td>
                         </tr>
                         @foreach($group['modules'] as $module => $mod)
-                        <tr x-show="matches(@js($mod['label']))" data-row>
+                        <tr x-show="matches(@js($mod['label']))" data-row x-init="syncRow($el)">
                             <td>
                                 <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                                    <input type="checkbox" @change="toggleRow($event)" title="Centang semua aksi di baris ini">
+                                    <input type="checkbox" data-row-all @change="toggleRow($event)" title="Centang semua aksi di baris ini">
                                     <span>{{ $mod['label'] }}</span>
                                 </label>
                             </td>
@@ -85,6 +85,8 @@
                                 @isset($mod['actions'][$action])
                                     @php $a = $mod['actions'][$action]; @endphp
                                     <input type="checkbox" name="permissions[]" value="{{ $a['name'] }}"
+                                        @if($action === 'view') data-view @endif
+                                        @change="onChange($event)"
                                         @checked(isset($selected[$a['name']]) || in_array($a['name'], old('permissions', [])))
                                         @disabled($a['locked']) title="{{ $a['locked'] ? 'Khusus Super Admin' : $a['label'] }}">
                                 @else
@@ -99,6 +101,7 @@
                                     <label style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap; {{ $a['locked'] ? 'color:#94a3b8;' : '' }}"
                                         title="{{ $a['locked'] ? 'Khusus Super Admin' : '' }}">
                                         <input type="checkbox" name="permissions[]" value="{{ $a['name'] }}"
+                                            @change="onChange($event)"
                                             @checked(isset($selected[$a['name']]) || in_array($a['name'], old('permissions', [])))
                                             @disabled($a['locked'])>
                                         {{ $a['label'] }}
@@ -129,9 +132,30 @@
             matches(label) {
                 return !this.search || label.toLowerCase().includes(this.search.toLowerCase());
             },
+            boxes(tr) {
+                return [...tr.querySelectorAll('input[name="permissions[]"]:not(:disabled)')];
+            },
+            // Checkbox nama menu = tercentang bila semua aksi di baris tercentang
+            syncRow(tr) {
+                const all = tr.querySelector('[data-row-all]');
+                const boxes = this.boxes(tr);
+                if (all) all.checked = boxes.length > 0 && boxes.every(cb => cb.checked);
+            },
             toggleRow(e) {
-                e.target.closest('tr').querySelectorAll('input[name="permissions[]"]:not(:disabled)')
-                    .forEach(cb => cb.checked = e.target.checked);
+                const tr = e.target.closest('tr');
+                this.boxes(tr).forEach(cb => cb.checked = e.target.checked);
+            },
+            onChange(e) {
+                const cb = e.target, tr = cb.closest('tr');
+                const view = tr.querySelector('[data-view]');
+                if (cb === view) {
+                    // Default: begitu menu boleh dibuka, semua aksinya ikut tercentang
+                    // (lalu kurangi yang tidak boleh). Tanpa "Lihat", aksi lain tidak berguna.
+                    this.boxes(tr).forEach(b => b.checked = cb.checked);
+                } else if (cb.checked && view && !view.disabled) {
+                    view.checked = true; // aksi apa pun butuh akses Lihat menu
+                }
+                this.syncRow(tr);
             },
             toggleAll(state) {
                 document.querySelectorAll('tr[data-row]').forEach(tr => {
