@@ -47,6 +47,7 @@ use App\Http\Controllers\Accounting\CashBankExpenseController;
 use App\Http\Controllers\Accounting\DebitNoteController;
 use App\Http\Controllers\Accounting\CreditNoteController;
 use App\Http\Controllers\Accounting\InterfaceController;
+use App\Http\Controllers\Accounting\UnpostController;
 // Approval
 use App\Http\Controllers\ApprovalController;
 use Illuminate\Support\Facades\Route;
@@ -228,8 +229,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('periods', [PeriodController::class, 'index'])->name('periods.index');
         Route::post('periods/generate', [PeriodController::class, 'generate'])->name('periods.generate');
         Route::get('periods/{period}', [PeriodController::class, 'show'])->name('periods.show');
-        Route::post('periods/{period}/close', [PeriodController::class, 'close'])->name('periods.close');
-        Route::post('periods/{period}/reopen', [PeriodController::class, 'reopen'])->name('periods.reopen');
+
+        // Closing, Unclose (reopen) & Unpost hanya Super Admin
+        Route::middleware('role:superadmin')->group(function () {
+            Route::post('periods/{period}/close', [PeriodController::class, 'close'])->name('periods.close');
+            Route::post('periods/{period}/reopen', [PeriodController::class, 'reopen'])->name('periods.reopen');
+
+            Route::get('unpost-logs', [UnpostController::class, 'index'])->name('unpost-logs.index');
+            Route::post('unpost/{type}/{id}', [UnpostController::class, 'store'])
+                ->whereIn('type', array_keys(\App\Services\UnpostService::TYPES))
+                ->whereNumber('id')
+                ->name('unpost.store');
+        });
 
         // Interface Akuntansi (Mapping General -> CoA)
         Route::patch('interfaces/{interface}/toggle-status', [InterfaceController::class, 'toggleStatus'])->name('interfaces.toggle-status');

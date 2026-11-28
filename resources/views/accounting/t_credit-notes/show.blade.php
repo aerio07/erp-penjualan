@@ -11,6 +11,7 @@
         :back-url="route('accounting.credit-notes.index')"
     >
         <x-slot:actions>
+            <x-unpost-button :document="$creditNote" />
             @if($creditNote->isPosted())
             <a href="{{ route('accounting.credit-notes.print', $creditNote) }}" target="_blank" class="btn btn-secondary">
                 <i class="fa-solid fa-print"></i> Cetak Bukti

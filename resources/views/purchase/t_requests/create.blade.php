@@ -72,14 +72,14 @@
                     <div class="form-group">
                         <label class="form-label">
                             Divisi Peminta 
-                            @if(auth()->user()->role === 'admin')
+                            @if(auth()->user()->isAdmin())
                                 <span style="color:#ef4444; font-weight:700;">*</span>
                                 <span style="font-size:11px; color:var(--primary); font-weight:normal;">(Admin: Bebas Pilih Divisi)</span>
                             @else
                                 <span style="font-size:11px; color:var(--text-secondary); font-weight:normal;">(Otomatis dari Akun: {{ auth()->user()->division_name }})</span>
                             @endif
                         </label>
-                        @if(auth()->user()->role === 'admin')
+                        @if(auth()->user()->isAdmin())
                             <select name="division" class="form-control {{ $errors->has('division') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.division }">
                                 @foreach($divisions as $div)
                                 <option value="{{ $div }}" {{ old('division', auth()->user()->division_name) === $div ? 'selected' : '' }}>{{ $div }}</option>

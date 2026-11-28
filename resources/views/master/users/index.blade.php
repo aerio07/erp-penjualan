@@ -17,6 +17,7 @@
 
     @php
     $roleColors = [
+        'superadmin' => ['bg' => '#1e1b4b', 'color' => '#e0e7ff'],
         'admin'      => ['bg' => '#ede9fe', 'color' => '#6d28d9'],
         'purchasing' => ['bg' => '#dbeafe', 'color' => '#1d4ed8'],
         'gudang'     => ['bg' => '#d1fae5', 'color' => '#065f46'],

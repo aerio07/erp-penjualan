@@ -22,7 +22,8 @@ class RoleMiddleware
             return redirect()->route('login');
         }
 
-        if (!in_array($request->user()->role, $roles)) {
+        // Superadmin mewarisi seluruh akses role lain
+        if (!$request->user()->isSuperAdmin() && !in_array($request->user()->role, $roles)) {
             abort(403, 'Anda tidak memiliki akses ke halaman ini.');
         }
 

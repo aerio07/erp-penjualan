@@ -207,6 +207,14 @@ class CreditNoteService
             return $cn;
         }
 
+        // Membatalkan CN posted = menghapus jurnalnya, setara unpost: khusus Super Admin & periode harus terbuka
+        if ($cn->isPosted()) {
+            if (!Auth::user()?->isSuperAdmin()) {
+                throw new RuntimeException("Credit Note yang sudah diposting hanya dapat dibatalkan oleh Super Admin.");
+            }
+            app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cn->cn_date));
+        }
+
         return DB::transaction(function () use ($cn) {
             if ($cn->journal_entry_id) {
                 $je = JournalEntry::find($cn->journal_entry_id);

@@ -19,6 +19,7 @@
         :back-url="route('accounting.cash-bank-expenses.index')"
     >
         <x-slot:actions>
+            <x-unpost-button :document="$cashBankExpense" />
             @if($cashBankExpense->isDraft())
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-expense"

@@ -11,6 +11,7 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         $users = [
+            ['name' => 'Super Admin',     'email' => 'superadmin@erp.test', 'role' => 'superadmin'],
             ['name' => 'Admin Sistem',    'email' => 'admin@erp.test',      'role' => 'admin'],
             ['name' => 'Staff Purchasing','email' => 'purchasing@erp.test',  'role' => 'purchasing'],
             ['name' => 'Staff Gudang',    'email' => 'gudang@erp.test',      'role' => 'gudang'],

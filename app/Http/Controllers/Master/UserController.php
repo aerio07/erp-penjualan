@@ -30,9 +30,29 @@ class UserController extends Controller
         return view('master.users.index', compact('users', 'roleCounts'));
     }
 
+    /**
+     * Role yang boleh diberikan user yang sedang login.
+     * Hanya superadmin yang boleh membuat/mengangkat superadmin, supaya admin biasa
+     * tidak bisa menaikkan aksesnya sendiri ke fitur closing & unpost.
+     */
+    private function assignableRoles(): array
+    {
+        $roles = ['admin', 'purchasing', 'gudang', 'sales', 'finance'];
+        if (auth()->user()->isSuperAdmin()) {
+            array_unshift($roles, 'superadmin');
+        }
+        return $roles;
+    }
+
+    private function guardSuperAdminTarget(User $user): void
+    {
+        abort_if($user->isSuperAdmin() && !auth()->user()->isSuperAdmin(), 403,
+            'Hanya Super Admin yang dapat mengubah akun Super Admin.');
+    }
+
     public function create(): View
     {
-        return view('master.users.form');
+        return view('master.users.form', ['assignableRoles' => $this->assignableRoles()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -40,7 +60,7 @@ class UserController extends Controller
         $request->validate([
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
-            'role'     => 'required|in:admin,purchasing,gudang,sales,finance',
+            'role'     => 'required|in:' . implode(',', $this->assignableRoles()),
             'password' => 'required|min:8|confirmed',
         ]);
 
@@ -58,20 +78,24 @@ class UserController extends Controller
 
     public function show(User $user): View
     {
-        return view('master.users.form', compact('user'));
+        $this->guardSuperAdminTarget($user);
+        return view('master.users.form', ['user' => $user, 'assignableRoles' => $this->assignableRoles()]);
     }
 
     public function edit(User $user): View
     {
-        return view('master.users.form', compact('user'));
+        $this->guardSuperAdminTarget($user);
+        return view('master.users.form', ['user' => $user, 'assignableRoles' => $this->assignableRoles()]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $this->guardSuperAdminTarget($user);
+
         $request->validate([
             'name'  => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,' . $user->id,
-            'role'  => 'required|in:admin,purchasing,gudang,sales,finance',
+            'role'  => 'required|in:' . implode(',', $this->assignableRoles()),
             'password' => 'nullable|min:8|confirmed',
         ]);
 
@@ -88,6 +112,8 @@ class UserController extends Controller
 
     public function destroy(User $user): RedirectResponse
     {
+        $this->guardSuperAdminTarget($user);
+
         if ($user->id === auth()->id()) {
             return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
         }

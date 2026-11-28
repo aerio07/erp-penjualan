@@ -12,6 +12,7 @@
         :subtitle="'Tanggal: ' . $journal->entry_date->format('d/m/Y')"
     >
         <x-slot:actions>
+            <x-unpost-button :document="$journal" />
             @if($journal->status === 'draft')
             <form method="POST" action="{{ route('accounting.journals.post', $journal) }}" style="display:inline;" onsubmit="return confirm('Posting jurnal ini? Jurnal yang diposting akan mempengaruhi buku besar dan laporan keuangan.')">
                 @csrf @method('PATCH')

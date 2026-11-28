@@ -224,14 +224,14 @@ class DashboardController extends Controller
             ->filter(fn($p) => $this->stockService->getQuarantineStockAvailable($p->id) > 0)
             ->count();
 
-        $pendingApprovalCount = ($role === 'admin') 
+        $pendingApprovalCount = (in_array($role, ['admin', 'superadmin'], true)) 
             ? (\App\Models\ApprovalRequest::where('status', 'pending')->count()
                + PurchaseOrder::where('status', \App\Enums\PurchaseOrderStatus::WaitingApproval)->whereDoesntHave('approvalRequests', fn($q) => $q->where('status', 'pending'))->count()) 
             : 0;
 
         // Hitung dokumen yang dikembalikan untuk revisi oleh approver
         $userId = auth()->id();
-        $isAdmin = ($role === 'admin');
+        $isAdmin = in_array($role, ['admin', 'superadmin'], true);
 
         $revisedPrCount = \App\Models\PurchaseRequest::where(function ($q) {
                 $q->where('status', 'revised')

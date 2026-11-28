@@ -126,8 +126,12 @@ class DebitNoteFlowTest extends TestCase
         $printRes->assertStatus(200);
         $printRes->assertSee('BUKTI DEBET NOTE');
 
-        // Test Cancel
-        $cancelRes = $this->actingAs($admin)->patch(route('accounting.debit-notes.cancel', $dn));
+        // Membatalkan DN posted (= hapus jurnal) khusus Super Admin
+        $this->actingAs($admin)->patch(route('accounting.debit-notes.cancel', $dn))->assertSessionHas('error');
+        $this->assertEquals('posted', $dn->fresh()->status);
+
+        $superAdmin = User::factory()->create(['role' => 'superadmin']);
+        $cancelRes = $this->actingAs($superAdmin)->patch(route('accounting.debit-notes.cancel', $dn));
         $cancelRes->assertRedirect();
         $this->assertEquals('cancelled', $dn->fresh()->status);
         $this->assertEquals(10000000, $invoice->fresh()->outstanding_amount);
@@ -203,8 +207,8 @@ class DebitNoteFlowTest extends TestCase
         // Customer receivable increased to 5.500.000
         $this->assertEquals(5500000, $invoice->fresh()->outstanding_amount);
 
-        // Cancel Debit Note
-        $this->actingAs($admin)->patch(route('accounting.debit-notes.cancel', $dn));
+        // Cancel Debit Note posted: khusus Super Admin
+        $this->actingAs(User::factory()->create(['role' => 'superadmin']))->patch(route('accounting.debit-notes.cancel', $dn));
         $this->assertEquals(5000000, $invoice->fresh()->outstanding_amount);
     }
 }

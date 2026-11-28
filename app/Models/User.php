@@ -59,7 +59,9 @@ class User extends Authenticatable
         return $this->role === $roles;
     }
 
-    public function isAdmin(): bool    { return $this->role === 'admin'; }
+    public function isSuperAdmin(): bool { return $this->role === 'superadmin'; }
+    // Superadmin juga dianggap admin supaya semua menu & approval admin tetap terbuka
+    public function isAdmin(): bool    { return in_array($this->role, ['admin', 'superadmin'], true); }
     public function isPurchasing(): bool { return $this->role === 'purchasing'; }
     public function isGudang(): bool   { return $this->role === 'gudang'; }
     public function isSales(): bool    { return $this->role === 'sales'; }
@@ -71,6 +73,7 @@ class User extends Authenticatable
     public function getDivisionNameAttribute(): string
     {
         return match($this->role) {
+            'superadmin' => 'Super Administrator',
             'admin'      => 'Administrasi & Umum',
             'purchasing' => 'Purchasing / Pengadaan',
             'gudang'     => 'Gudang / Inventory',
