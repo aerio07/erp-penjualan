@@ -91,8 +91,7 @@
             <td>{{ $p->payment_date ? $p->payment_date->format('d/m/Y') : '-' }}</td>
             <td>
                 @if($p->chartOfAccount)
-                    <span style="font-size:12px; font-weight:600; color:var(--primary); display:inline-flex; align-items:center; gap:4px;">
-                        <i class="fa-solid fa-book-bookmark" style="font-size:11px; opacity:0.7;"></i>
+                    <span style="font-size:12px; font-weight:600; color:var(--primary);">
                         [{{ $p->chartOfAccount->code }}] {{ $p->chartOfAccount->name }}
                     </span>
                 @else
