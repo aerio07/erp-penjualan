@@ -27,6 +27,7 @@
     </div>
     @endif
 
+    @can('sales.payments.create')
     <form method="POST" action="{{ route('sales.payments.store') }}" @submit="validateForm($event)">
         @csrf
 
@@ -223,6 +224,7 @@
             </div>
         </div>
     </form>
+    @endcan
 </div>
 @endsection
 

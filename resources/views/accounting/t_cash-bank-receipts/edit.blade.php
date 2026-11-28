@@ -15,6 +15,7 @@
     </div>
     @endif
 
+    @can('accounting.cash-bank-receipts.edit')
     <form method="POST" action="{{ route('accounting.cash-bank-receipts.update', $cashBankReceipt) }}" enctype="multipart/form-data" @submit="if(!validateForm($event)) return false;">
         @csrf @method('PUT')
 
@@ -198,6 +199,7 @@
             </button>
         </div>
     </form>
+    @endcan
 </div>
 @endsection
 

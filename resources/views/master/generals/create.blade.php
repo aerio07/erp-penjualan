@@ -6,9 +6,11 @@
 <div class="animate-in max-w-4xl mx-auto">
     <x-page-header title="Tambah General Item" subtitle="Buat entri parameter general baru ke dalam sistem">
         <x-slot:actions>
+            @can('master.generals.view')
             <a href="{{ route('master.generals.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-arrow-left mr-1"></i> Kembali ke Daftar
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -31,6 +33,7 @@
             </div>
         </div>
 
+        @can('master.generals.create')
         <form action="{{ route('master.generals.store') }}" method="POST">
             @csrf
             <div class="p-6">
@@ -99,6 +102,7 @@
                 </button>
             </div>
         </form>
+        @endcan
     </div>
 </div>
 @endsection

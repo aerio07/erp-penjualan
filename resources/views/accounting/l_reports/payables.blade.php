@@ -69,6 +69,7 @@
             <h3>Filter Laporan Umur Hutang</h3>
         </div>
         <div class="card-body">
+            @can('accounting.reports.payables.view')
             <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.payables') }}" @submit="submitView($event)" novalidate>
                 <input type="hidden" name="view" value="1">
 
@@ -140,6 +141,7 @@
                     </a>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
@@ -337,9 +339,11 @@
                                     @endif
                                 </td>
                                 <td style="font-family:monospace; font-weight:600; white-space:nowrap;">
+                                    @can('purchase.invoices.view')
                                     <a href="{{ route('purchase.invoices.show', $inv) }}" class="text-[#03193c] hover:underline">
                                         {{ $inv->invoice_number }}
                                     </a>
+                                    @endcan
                                 </td>
                                 <td style="white-space:nowrap;">{{ $inv->invoice_date ? $inv->invoice_date->format('d/m/Y') : '-' }}</td>
                                 <td style="white-space:nowrap;">{{ $inv->due_date ? $inv->due_date->format('d/m/Y') : '-' }}</td>

@@ -8,9 +8,11 @@
         title="Invoice Penjualan"
         subtitle="Kelola faktur tagihan ke customer dan status pelunasan piutang">
         <x-slot:actions>
+            @can('sales.invoices.create')
             <a href="{{ route('sales.invoices.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Terbitkan Invoice
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -50,25 +52,31 @@
         @forelse($invoices as $inv)
         <tr>
             <td>
+                @can('sales.invoices.view')
                 <a href="{{ route('sales.invoices.show', $inv) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $inv->invoice_number }}
                 </a>
+                @endcan
             </td>
             <td>{{ $inv->salesOrder->customer->name ?? '-' }}</td>
             <td>
                 @if($inv->salesOrder)
+                @can('sales.orders.view')
                 <a href="{{ route('sales.orders.show', $inv->salesOrder) }}" style="color:var(--text-primary); text-decoration:none;">
                     {{ $inv->salesOrder->so_number }}
                 </a>
+                @endcan
                 @else
                 -
                 @endif
             </td>
             <td>
                 @if($inv->delivery)
+                @can('sales.deliveries.view')
                 <a href="{{ route('sales.deliveries.show', $inv->delivery) }}" style="color:var(--primary); text-decoration:none; font-weight:500;">
                     {{ $inv->delivery->delivery_number }}
                 </a>
+                @endcan
                 @else
                 <span style="color:var(--text-secondary);">-</span>
                 @endif

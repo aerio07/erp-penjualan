@@ -23,9 +23,11 @@
 @endphp
 <div class="animate-in">
     @if($invoice->isDraft())
+    @can('purchase.invoices.post')
     <form id="form-post-draft-invoice" action="{{ route('purchase.invoices.post', $invoice) }}" method="POST" style="display:none;">
         @csrf
     </form>
+    @endcan
     @endif
 
     <x-page-header 
@@ -36,6 +38,7 @@
         @if($invoice->isDraft())
         <x-slot:actions>
             <x-unpost-button :document="$invoice" />
+            @can('purchase.invoices.post')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-post-draft-invoice"
                 data-swal-title="Posting Jurnal Invoice"
@@ -48,6 +51,7 @@
             >
                 <i class="fa-solid fa-check"></i> Posting Jurnal Sekarang
             </button>
+            @endcan
         </x-slot:actions>
         @endif
     </x-page-header>
@@ -215,9 +219,11 @@
                     @forelse($invoice->payments as $payment)
                     <tr>
                         <td style="font-weight:600; color:var(--primary);">
+                            @can('purchase.payments.view')
                             <a href="{{ route('purchase.payments.show', $payment) }}" style="color:var(--primary); text-decoration:none;" title="Lihat Detail Pembayaran">
                                 {{ $payment->reference_number ?: ('PAY-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT)) }}
                             </a>
+                            @endcan
                         </td>
                         <td>{{ $payment->payment_date->format('d/m/Y') }}</td>
                         <td><span class="badge badge-confirmed">{{ strtoupper($payment->method) }}</span></td>

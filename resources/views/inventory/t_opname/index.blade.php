@@ -8,9 +8,11 @@
         title="Stock Opname"
         subtitle="Pemeriksaan dan penyesuaian fisik persediaan di gudang">
         <x-slot:actions>
+            @can('inventory.opname.create')
             <a href="{{ route('inventory.opname.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Mulai Stock Opname
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -46,9 +48,11 @@
         @forelse($opnames as $op)
         <tr>
             <td>
+                @can('inventory.opname.view')
                 <a href="{{ route('inventory.opname.show', $op) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $op->opname_number }}
                 </a>
+                @endcan
             </td>
             <td>{{ $op->warehouse->name ?? '-' }}</td>
             <td>{{ $op->opname_date ? $op->opname_date->format('d/m/Y') : '-' }}</td>
@@ -59,9 +63,11 @@
                 </span>
             </td>
             <td class="col-actions text-center">
+                @can('inventory.opname.view')
                 <a href="{{ route('inventory.opname.show', $op) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                     <i class="fa-solid fa-eye"></i>
                 </a>
+                @endcan
             </td>
         </tr>
         @empty

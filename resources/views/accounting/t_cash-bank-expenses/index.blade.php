@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Cash Bank Expense" subtitle="Pencatatan pengeluaran kas dan bank">
         <x-slot:actions>
+            @can('accounting.cash-bank-expenses.create')
             <a href="{{ route('accounting.cash-bank-expenses.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat Baru
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -58,9 +60,11 @@
         <tr>
             <td style="color:var(--text-secondary); font-size:12px;">{{ $expenses->firstItem() + $i }}</td>
             <td>
+                @can('accounting.cash-bank-expenses.view')
                 <a href="{{ route('accounting.cash-bank-expenses.show', $expense) }}" style="color:var(--primary); font-weight:700; text-decoration:none; font-family:monospace;">
                     {{ $expense->expense_number }}
                 </a>
+                @endcan
             </td>
             <td style="font-family:monospace; font-size:13px;">{{ $expense->voucher_number ?? '-' }}</td>
             <td style="text-align:center;">

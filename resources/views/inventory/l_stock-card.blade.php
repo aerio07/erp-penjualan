@@ -6,12 +6,16 @@
 <div class="animate-in">
     <x-page-header title="Kartu Stok" subtitle="Rincian mutasi masuk/keluar dan saldo berjalan per produk dan gudang">
         <x-slot:actions>
+            @can('inventory.stock-summary.view')
             <a href="{{ route('inventory.stock-summary') }}" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-boxes-stacked"></i> Ringkasan Stok
             </a>
+            @endcan
+            @can('inventory.transfers.view')
             <a href="{{ route('inventory.transfers.index') }}" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-right-left"></i> Transfer Stok
             </a>
+            @endcan
             <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-print"></i> Cetak
             </button>

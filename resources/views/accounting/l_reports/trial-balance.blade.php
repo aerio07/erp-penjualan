@@ -15,6 +15,7 @@
     {{-- Filter Form --}}
     <div class="card mb-0">
         <div class="card-body p-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            @can('accounting.reports.trial-balance.view')
             <form method="GET" action="{{ route('accounting.reports.trial-balance') }}" class="flex flex-col sm:flex-row sm:items-end gap-3 w-full sm:w-auto">
                 <div class="w-full sm:w-56">
                     <label class="form-label">Per Tanggal (As of Date)</label>
@@ -26,6 +27,7 @@
                     </button>
                 </div>
             </form>
+            @endcan
 
             <div>
                 @if($isBalanced)
@@ -61,9 +63,11 @@
                     <tr {{ ($acc->total_debit == 0 && $acc->total_credit == 0) ? 'style=opacity:0.5;' : '' }}>
                         <td style="font-weight:700; color:var(--primary);">{{ $acc->code }}</td>
                         <td style="font-weight:500;">
+                            @can('accounting.reports.ledger.view')
                             <a href="{{ route('accounting.reports.ledger') }}?chart_of_account_id={{ $acc->id }}" style="color:inherit; text-decoration:none;">
                                 {{ $acc->name }}
                             </a>
+                            @endcan
                         </td>
                         <td><span class="badge badge-draft">{{ ucfirst($acc->type) }}</span></td>
                         <td style="text-align:right; font-weight:600; {{ $acc->total_debit > 0 ? 'color:var(--success);' : '' }}">

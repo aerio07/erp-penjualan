@@ -38,9 +38,9 @@
                         <select name="role" class="form-control {{ $errors->has('role') ? 'is-invalid' : '' }}" required>
                             <option value="">-- Pilih Role --</option>
                             @php
-                                $roleLabels = ['superadmin' => 'Super Admin (Closing & Unpost)', 'admin' => 'Admin', 'purchasing' => 'Purchasing', 'gudang' => 'Gudang', 'sales' => 'Sales', 'finance' => 'Finance'];
+                                $roleLabels = \App\Models\Role::whereIn('slug', $assignableRoles ?? [])->pluck('name', 'slug');
                             @endphp
-                            @foreach(array_intersect_key($roleLabels, array_flip($assignableRoles ?? array_keys($roleLabels))) as $val => $label)
+                            @foreach(collect($assignableRoles ?? [])->mapWithKeys(fn ($s) => [$s => $roleLabels[$s] ?? $s]) as $val => $label)
                             <option value="{{ $val }}" {{ old('role', $user->role ?? '') === $val ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>

@@ -8,12 +8,16 @@
     {{-- Header --}}
     <x-page-header title="Rekap Retur per Barang & Analisis Retur Rate" subtitle="Pemantauan komprehensif retur pembelian (ke supplier) dan retur penjualan (kondisi baik vs rusak), serta indikator early warning Retur Rate (%) terhadap volume barang terjual.">
         <x-slot:actions>
+            @can('purchase.returns.view')
             <a href="{{ route('purchase.returns.index') }}" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-truck-ramp-box"></i> Retur Pembelian
             </a>
+            @endcan
+            @can('sales.returns.view')
             <a href="{{ route('sales.returns.index') }}" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-arrow-rotate-left"></i> Retur Penjualan
             </a>
+            @endcan
             <button onclick="window.print()" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-print"></i> Cetak
             </button>

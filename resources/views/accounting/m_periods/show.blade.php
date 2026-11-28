@@ -8,7 +8,9 @@
     <div class="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <div class="flex items-center gap-2 text-xs text-slate-500 mb-1">
+                @can('accounting.periods.view')
                 <a href="{{ route('accounting.periods.index', ['year' => $period->fiscal_year]) }}" class="hover:text-blue-600 transition-colors">Periode Akuntansi</a>
+                @endcan
                 <i class="fa-solid fa-chevron-right text-[9px] text-slate-400"></i>
                 <span class="text-slate-700 font-bold">{{ $period->period_name }}</span>
             </div>
@@ -16,10 +18,12 @@
             <p class="text-xs text-slate-500">Rentang pembukuan: {{ $period->start_date->format('d/m/Y') }} s/d {{ $period->end_date->format('d/m/Y') }}</p>
         </div>
         <div class="flex items-center gap-3">
+            @can('accounting.periods.view')
             <a href="{{ route('accounting.periods.index', ['year' => $period->fiscal_year]) }}" class="btn btn-secondary px-4 py-2 rounded-xl text-xs font-bold">
                 <i class="fa-solid fa-arrow-left mr-1.5"></i>
                 <span>Kembali</span>
             </a>
+            @endcan
         </div>
     </div>
 
@@ -124,8 +128,10 @@
                     </div>
                 @elseif($period->isOpen())
                     @if($checklist['can_close'])
+                    @can('accounting.periods.close')
                     <form id="form-close-period" method="POST" action="{{ route('accounting.periods.close', $period) }}">
                         @csrf
+                        @can('accounting.periods.close')
                         <button type="button" class="w-full btn btn-primary py-3 rounded-xl font-bold flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 border-rose-600 shadow-md shadow-rose-600/20"
                             data-confirm-swal="form-close-period"
                             data-swal-title="Tutup Periode {{ $period->period_name }}"
@@ -139,7 +145,9 @@
                             <i class="fa-solid fa-lock text-sm"></i>
                             <span>Tutup Periode Ini</span>
                         </button>
+                        @endcan
                     </form>
+                    @endcan
                     <p class="text-[11px] text-slate-400 text-center mt-2.5">
                         Semua checklist pra-closing telah terpenuhi. Periode siap ditutup.
                     </p>
@@ -287,10 +295,12 @@
                             </p>
                             @if(!$checklist['sequence_valid'] && $checklist['previous_open_period'])
                             <div class="mt-2">
+                                @can('accounting.periods.view')
                                 <a href="{{ route('accounting.periods.show', $checklist['previous_open_period']) }}" class="text-xs font-bold text-blue-600 hover:underline inline-flex items-center gap-1">
                                     <span>Buka periode {{ $checklist['previous_open_period']->period_name }}</span>
                                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
                                 </a>
+                                @endcan
                             </div>
                             @endif
                         </div>
@@ -404,6 +414,7 @@
             <p style="font-size: 12.5px; color: #64748b; margin: 0 0 16px 0; line-height: 1.5;">
                 Membuka kembali periode <strong>{{ $period->period_name }}</strong> akan mengizinkan pembuatan dan pengeditan transaksi bertanggal di periode ini. Harap cantumkan alasan yang jelas untuk audit trail.
             </p>
+            @can('accounting.periods.reopen')
             <form method="POST" action="{{ route('accounting.periods.reopen', $period) }}">
                 @csrf
                 <div class="form-group" style="margin-bottom: 20px;">
@@ -422,6 +433,7 @@
                     </button>
                 </div>
             </form>
+            @endcan
             </div>
         </div>
     </template>

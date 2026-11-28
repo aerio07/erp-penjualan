@@ -25,6 +25,7 @@
     </div>
     @endif
 
+    @can('accounting.asset-disposals.create')
     <form method="POST" action="{{ route('accounting.asset-disposals.store') }}" @submit="validateForm($event)" novalidate>
         @csrf
 
@@ -139,6 +140,7 @@
             </button>
         </div>
     </form>
+    @endcan
 </div>
 
 <script>

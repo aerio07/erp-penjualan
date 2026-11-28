@@ -8,12 +8,16 @@
         title="Ringkasan Posisi Stok (5 Dimensi)"
         subtitle="Posisi stok komprehensif: On Hand, Booking SO (Reserved), Bebas Jual (Available), Defisit SO (Backorder), dan Incoming PO.">
         <x-slot:actions>
+            @can('purchase.requests.view')
             <a href="{{ route('purchase.requests.index') }}" class="btn btn-primary">
                 <i class="fa-solid fa-cart-shopping"></i> Purchase Request
             </a>
+            @endcan
+            @can('inventory.stock-card.view')
             <a href="{{ route('inventory.stock-card') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-rectangle-list"></i> Kartu Stok
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -109,13 +113,17 @@
                         </td>
                         <td class="col-actions text-center">
                             <div style="display:flex; gap:6px; justify-content:center;">
+                                @can('inventory.stock-card.view')
                                 <a href="{{ route('inventory.stock-card') }}?product_id={{ $p->id }}&warehouse_id={{ $warehouseId }}" class="btn btn-secondary btn-sm btn-icon" title="Kartu Stok">
                                     <i class="fa-solid fa-rectangle-list"></i>
                                 </a>
+                                @endcan
                                 @if($p->quarantine_stock > 0)
+                                @can('inventory.dispositions.create')
                                 <a href="{{ route('inventory.dispositions.create') }}?product_id={{ $p->id }}&warehouse_id={{ $warehouseId }}" class="btn btn-warning btn-sm btn-icon" title="Proses Gudang Reject">
                                     <i class="fa-solid fa-box-archive"></i>
                                 </a>
+                                @endcan
                                 @endif
                             </div>
                         </td>

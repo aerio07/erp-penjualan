@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Customer" subtitle="Kelola semua data pelanggan">
         <x-slot:actions>
+            @can('master.customers.create')
             <a href="{{ route('master.customers.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Tambah Customer
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -51,15 +53,19 @@
         @forelse($customers as $c)
         <tr>
             <td style="font-weight:600;">
+                @can('master.customers.view')
                 <a href="{{ route('master.customers.show', $c) }}" style="color:var(--primary); text-decoration:none;" title="Lihat Detail Customer">
                     {{ $c->code }}
                 </a>
+                @endcan
             </td>
             <td>
                 <div style="font-weight:600;">
+                    @can('master.customers.view')
                     <a href="{{ route('master.customers.show', $c) }}" style="color:inherit; text-decoration:none;" title="Lihat Detail Customer">
                         {{ $c->name }}
                     </a>
+                    @endcan
                 </div>
             </td>
             <td>{{ $c->salesPerson->name ?? '-' }}</td>
@@ -74,6 +80,7 @@
                 @endif
             </td>
             <td style="text-align:center;">
+                @can('master.customers.edit')
                 <form method="POST" action="{{ route('master.customers.toggle-status', $c) }}" style="display:inline;">
                     @csrf
                     @method('PATCH')
@@ -84,21 +91,30 @@
                         </span>
                     </button>
                 </form>
+                @endcan
             </td>
             <td class="col-actions">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('master.customers.view')
                     <a href="{{ route('master.customers.show', $c) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
+                    @can('master.customers.edit')
                     <a href="{{ route('master.customers.edit', $c) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('master.customers.delete')
                     <button type="button" data-confirm-delete="del-cust-{{ $c->id }}" data-name="{{ $c->name }} ({{ $c->code }})" class="btn btn-danger btn-sm btn-icon" title="Hapus">
                         <i class="fa-solid fa-trash"></i>
                     </button>
+                    @endcan
+                    @can('master.customers.delete')
                     <form id="del-cust-{{ $c->id }}" method="POST" action="{{ route('master.customers.destroy', $c) }}" style="display:none;">
                         @csrf @method('DELETE')
                     </form>
+                    @endcan
                 </div>
             </td>
         </tr>

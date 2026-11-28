@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Kategori Produk" subtitle="Kelola master kategori produk dan pengelompokan item">
         <x-slot:actions>
+            @can('master.categories.create')
             <a href="{{ route('master.categories.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Tambah Kategori
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -35,14 +37,18 @@
         @forelse($categories as $category)
         <tr>
             <td style="font-weight:600;">
+                @can('master.categories.view')
                 <a href="{{ route('master.categories.show', $category) }}" style="color:var(--primary); text-decoration:none;" title="Lihat Detail Kategori">
                     {{ $category->code }}
                 </a>
+                @endcan
             </td>
             <td>
+                @can('master.categories.view')
                 <a href="{{ route('master.categories.show', $category) }}" style="color:inherit; font-weight:600; text-decoration:none;" title="Lihat Detail Kategori">
                     {{ $category->name }}
                 </a>
+                @endcan
             </td>
             <td class="col-notes" title="{{ $category->description ?? '' }}">
                 {{ $category->description ?? '-' }}
@@ -53,6 +59,7 @@
                 </span>
             </td>
             <td style="text-align:center;">
+                @can('master.categories.edit')
                 <form method="POST" action="{{ route('master.categories.toggle-status', $category) }}" style="display:inline;">
                     @csrf
                     @method('PATCH')
@@ -63,21 +70,30 @@
                         </span>
                     </button>
                 </form>
+                @endcan
             </td>
             <td class="col-actions">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('master.categories.view')
                     <a href="{{ route('master.categories.show', $category) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
+                    @can('master.categories.edit')
                     <a href="{{ route('master.categories.edit', $category) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('master.categories.delete')
                     <button type="button" data-confirm-delete="del-cat-{{ $category->id }}" data-name="{{ $category->name }} ({{ $category->code }})" class="btn btn-danger btn-sm btn-icon" title="Hapus Kategori">
                         <i class="fa-solid fa-trash"></i>
                     </button>
+                    @endcan
+                    @can('master.categories.delete')
                     <form id="del-cat-{{ $category->id }}" method="POST" action="{{ route('master.categories.destroy', $category) }}" style="display:none;">
                         @csrf @method('DELETE')
                     </form>
+                    @endcan
                 </div>
             </td>
         </tr>

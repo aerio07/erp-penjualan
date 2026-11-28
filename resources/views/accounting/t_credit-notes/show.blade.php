@@ -13,12 +13,15 @@
         <x-slot:actions>
             <x-unpost-button :document="$creditNote" />
             @if($creditNote->isPosted())
+            @can('accounting.credit-notes.print')
             <a href="{{ route('accounting.credit-notes.print', $creditNote) }}" target="_blank" class="btn btn-secondary">
                 <i class="fa-solid fa-print"></i> Cetak Bukti
             </a>
+            @endcan
             @endif
 
             @if($creditNote->isDraft())
+            @can('accounting.credit-notes.post')
             <form method="POST" action="{{ route('accounting.credit-notes.post', $creditNote) }}" style="display:inline;" onsubmit="return confirm('Posting Kredit Note ini ke jurnal akuntansi?')">
                 @csrf
                 @method('PATCH')
@@ -26,9 +29,11 @@
                     <i class="fa-solid fa-check"></i> Posting Sekarang
                 </button>
             </form>
+            @endcan
             @endif
 
             @if($creditNote->isPosted())
+            @can('accounting.credit-notes.cancel')
             <form method="POST" action="{{ route('accounting.credit-notes.cancel', $creditNote) }}" style="display:inline;" onsubmit="return confirm('Batalkan Kredit Note ini? Jurnal terkait akan dihapus dan saldo faktur dikembalikan.')">
                 @csrf
                 @method('PATCH')
@@ -36,6 +41,7 @@
                     <i class="fa-solid fa-ban"></i> Batalkan
                 </button>
             </form>
+            @endcan
             @endif
         </x-slot:actions>
     </x-detail-header>

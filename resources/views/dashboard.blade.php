@@ -10,15 +10,17 @@
     <!-- ========================================================= -->
     <div class="flex flex-col gap-2">
         {{-- Dokumen Menunggu Approval (Khusus Admin) --}}
-        @if(auth()->user()->isAdmin() && isset($alerts['pending_approval']) && $alerts['pending_approval'] > 0)
+        @if(auth()->user()->can('approvals.view') && isset($alerts['pending_approval']) && $alerts['pending_approval'] > 0)
         <div class="bg-[#FBEBD2] border-l-4 border-[#92640B] py-2 px-3.5 rounded-lg flex items-center justify-between shadow-sm">
             <div class="flex items-center gap-2.5 text-[#92640B]">
                 <span class="material-symbols-outlined text-[18px]">verified_user</span>
                 <span class="font-medium text-xs sm:text-sm"><strong>{{ $alerts['pending_approval'] }} Dokumen</strong> (PR/PO/SO) menunggu approval limit otorisasi</span>
             </div>
+            @can('approvals.view')
             <a href="{{ route('approvals.index') }}" style="background-color: #03193c; color: #ffffff;" class="px-3 py-1 rounded hover:opacity-90 transition-opacity text-xs font-semibold shadow-sm whitespace-nowrap">
                 Review Approval &rarr;
             </a>
+            @endcan
         </div>
         @endif
 
@@ -33,19 +35,25 @@
             </div>
             <div class="flex items-center gap-1.5">
                 @if(($alerts['revised_pr'] ?? 0) > 0)
+                    @can('purchase.requests.view')
                     <a href="{{ route('purchase.requests.index') }}" style="background:#f59e0b; color:#ffffff;" class="px-2.5 py-1 rounded text-xs font-semibold shadow-sm whitespace-nowrap hover:opacity-90">
                         PR ({{ $alerts['revised_pr'] }}) &rarr;
                     </a>
+                    @endcan
                 @endif
                 @if(($alerts['revised_po'] ?? 0) > 0)
+                    @can('purchase.orders.view')
                     <a href="{{ route('purchase.orders.index') }}" style="background:#f59e0b; color:#ffffff;" class="px-2.5 py-1 rounded text-xs font-semibold shadow-sm whitespace-nowrap hover:opacity-90">
                         PO ({{ $alerts['revised_po'] }}) &rarr;
                     </a>
+                    @endcan
                 @endif
                 @if(($alerts['revised_so'] ?? 0) > 0)
+                    @can('sales.orders.view')
                     <a href="{{ route('sales.orders.index') }}" style="background:#f59e0b; color:#ffffff;" class="px-2.5 py-1 rounded text-xs font-semibold shadow-sm whitespace-nowrap hover:opacity-90">
                         SO ({{ $alerts['revised_so'] }}) &rarr;
                     </a>
+                    @endcan
                 @endif
             </div>
         </div>
@@ -60,9 +68,11 @@
                     <strong>{{ $alerts['due_receivables'] }} Invoice Piutang</strong> (Rp {{ number_format($totalUpcomingReceivables, 0, ',', '.') }}) jatuh tempo dalam 7 hari ke depan
                 </span>
             </div>
+            @can('accounting.reports.receivables-upcoming.view')
             <a href="{{ route('accounting.reports.receivables-upcoming') }}" style="background-color: #0284c7; color: #ffffff;" class="px-3 py-1 rounded hover:opacity-90 transition-opacity text-xs font-semibold shadow-sm whitespace-nowrap">
                 Tagih Sekarang &rarr;
             </a>
+            @endcan
         </div>
         @endif
 
@@ -75,9 +85,11 @@
                     <strong>{{ $alerts['due_payables'] }} Invoice Hutang Supplier</strong> (Rp {{ number_format($totalUpcomingPayables, 0, ',', '.') }}) jatuh tempo dalam 7 hari ke depan
                 </span>
             </div>
+            @can('accounting.reports.payables-upcoming.view')
             <a href="{{ route('accounting.reports.payables-upcoming') }}" style="background-color: #dc2626; color: #ffffff;" class="px-3 py-1 rounded hover:opacity-90 transition-opacity text-xs font-semibold shadow-sm whitespace-nowrap">
                 Alokasi Bayar &rarr;
             </a>
+            @endcan
         </div>
         @endif
 
@@ -88,9 +100,11 @@
                 <span class="material-symbols-outlined text-[18px]">inventory_2</span>
                 <span class="font-medium text-xs sm:text-sm">Stok Kritis: <strong>{{ $alerts['low_stock'] }} Produk</strong> menipis</span>
             </div>
+            @can('inventory.stock-summary.view')
             <a href="{{ route('inventory.stock-summary') }}" style="background-color: #c2410c; color: #ffffff;" class="px-3 py-1 rounded hover:opacity-90 transition-opacity text-xs font-semibold shadow-sm whitespace-nowrap">
                 Lihat Stok &rarr;
             </a>
+            @endcan
         </div>
         @endif
 
@@ -101,9 +115,11 @@
                 <span class="material-symbols-outlined text-[18px]">healing</span>
                 <span class="font-medium text-xs sm:text-sm">Gudang Reject: <strong>{{ $alerts['quarantine_pending'] }} Produk</strong> rusak perlu diproses</span>
             </div>
+            @can('inventory.dispositions.view')
             <a href="{{ route('inventory.dispositions.index') }}" style="background-color: #7e22ce; color: #ffffff;" class="px-3 py-1 rounded hover:opacity-90 transition-opacity text-xs font-semibold shadow-sm whitespace-nowrap">
                 Proses Reject &rarr;
             </a>
+            @endcan
         </div>
         @endif
     </div>
@@ -126,7 +142,9 @@
                 <span class="text-[11px] text-[#0284c7] font-semibold truncate max-w-[140px]">
                     {{ $alerts['due_receivables'] }} due ≤ 7 hari
                 </span>
+                @can('accounting.reports.receivables-upcoming.view')
                 <a href="{{ route('accounting.reports.receivables-upcoming') }}" class="text-xs text-[#0284c7] font-bold hover:underline">Jatuh Tempo &rarr;</a>
+                @endcan
             </div>
         </div>
 
@@ -143,7 +161,9 @@
                 <span class="text-[11px] text-[#dc2626] font-semibold truncate max-w-[140px]">
                     {{ $alerts['due_payables'] }} due ≤ 7 hari
                 </span>
+                @can('accounting.reports.payables-upcoming.view')
                 <a href="{{ route('accounting.reports.payables-upcoming') }}" class="text-xs text-[#dc2626] font-bold hover:underline">Jatuh Tempo &rarr;</a>
+                @endcan
             </div>
         </div>
 
@@ -162,7 +182,9 @@
                 <span class="text-[11px] text-[#166534] font-semibold">
                     Net Income
                 </span>
+                @can('accounting.reports.gross-profit.view')
                 <a href="{{ route('accounting.reports.gross-profit') }}" class="text-xs text-[#16a34a] font-bold hover:underline">Tren Margin &rarr;</a>
+                @endcan
             </div>
         </div>
 
@@ -179,7 +201,9 @@
                 <span class="text-[11px] text-[#7e22ce] font-semibold">
                     Likuiditas Riil
                 </span>
+                @can('accounting.reports.cash-forecast.view')
                 <a href="{{ route('accounting.reports.cash-forecast') }}" class="text-xs text-[#7e22ce] font-bold hover:underline">Forecast 30H &rarr;</a>
+                @endcan
             </div>
         </div>
 
@@ -211,7 +235,9 @@
                     <h2 class="font-bold text-[#0e1b35] text-base font-sans">Top 5 Produk Terlaris</h2>
                     <p class="text-xs text-[#44474e]">Kuantitas terjual 30 hari terakhir</p>
                 </div>
+                @can('sales.reports.recap-by-product.view')
                 <a href="{{ route('sales.reports.recap-by-product') }}" class="text-xs text-[#03193c] font-bold hover:underline">Rekap &rarr;</a>
+                @endcan
             </div>
             <div class="flex-1 relative w-full min-h-[290px] flex items-center justify-center">
                 @if(!empty($topProduk['series']) && array_sum($topProduk['series']) > 0)
@@ -272,12 +298,14 @@
                         </span>
                         <span class="text-[11px] font-semibold text-slate-600 mt-0.5">Hutang Segera</span>
                     </button>
+                    @can('accounting.reports.receivables-upcoming.view')
                     <a href="{{ route('accounting.reports.receivables-upcoming') }}" class="p-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-300 transition-all flex flex-col items-center text-center">
                         <span class="text-base sm:text-lg font-bold text-amber-700 font-sans">
                             {{ $allUpcomingReceivables->count() + $allUpcomingPayables->count() }}
                         </span>
                         <span class="text-[11px] font-semibold text-slate-600 mt-0.5">Faktur Prioritas</span>
                     </a>
+                    @endcan
                 </div>
 
                 {{-- Subheader (Simetris dengan Card Kanan) --}}
@@ -303,9 +331,11 @@
                             @forelse($upcomingReceivables as $inv)
                             <tr class="hover:bg-slate-50 transition-colors">
                                 <td class="py-2.5 px-3">
+                                    @can('sales.invoices.view')
                                     <a href="{{ route('sales.invoices.show', $inv->id) }}" class="font-bold text-[#0284c7] hover:underline">
                                         {{ $inv->invoice_number }}
                                     </a>
+                                    @endcan
                                 </td>
                                 <td class="py-2.5 px-3 font-medium text-slate-800 truncate max-w-[140px]" title="{{ $inv->salesOrder?->customer?->name ?? 'Customer Umum' }}">
                                     {{ $inv->salesOrder?->customer?->name ?? 'Customer Umum' }}
@@ -344,9 +374,11 @@
                 
                 {{-- Footer Pinned at Bottom --}}
                 <div class="p-2.5 bg-slate-50 border-t border-slate-200 text-right mt-auto">
+                    @can('accounting.reports.receivables-upcoming.view')
                     <a href="{{ route('accounting.reports.receivables-upcoming') }}" class="text-xs text-[#0284c7] font-bold hover:underline">
                         Lihat Semua Piutang Jatuh Tempo &rarr;
                     </a>
+                    @endcan
                 </div>
             </div>
 
@@ -366,9 +398,11 @@
                             @forelse($upcomingPayables as $inv)
                             <tr class="hover:bg-slate-50 transition-colors">
                                 <td class="py-2.5 px-3">
+                                    @can('purchase.invoices.view')
                                     <a href="{{ route('purchase.invoices.show', $inv->id) }}" class="font-bold text-[#dc2626] hover:underline">
                                         {{ $inv->invoice_number }}
                                     </a>
+                                    @endcan
                                 </td>
                                 <td class="py-2.5 px-3 font-medium text-slate-800 truncate max-w-[140px]" title="{{ $inv->purchaseOrder?->supplier?->name ?? 'Supplier Umum' }}">
                                     {{ $inv->purchaseOrder?->supplier?->name ?? 'Supplier Umum' }}
@@ -407,9 +441,11 @@
 
                 {{-- Footer Pinned at Bottom --}}
                 <div class="p-2.5 bg-slate-50 border-t border-slate-200 text-right mt-auto">
+                    @can('accounting.reports.payables-upcoming.view')
                     <a href="{{ route('accounting.reports.payables-upcoming') }}" class="text-xs text-[#dc2626] font-bold hover:underline">
                         Lihat Semua Hutang Jatuh Tempo &rarr;
                     </a>
+                    @endcan
                 </div>
             </div>
         </div>
@@ -422,23 +458,31 @@
                         <span class="material-symbols-outlined text-[#0e1b35] text-[20px]">conveyor_belt</span>
                         <h2 class="font-bold text-[#0e1b35] text-base font-sans">Antrian Operasional & Logistik</h2>
                     </div>
+                    @can('inventory.stock-summary.view')
                     <a href="{{ route('inventory.stock-summary') }}" class="text-xs text-[#03193c] font-bold hover:underline">Stok &rarr;</a>
+                    @endcan
                 </div>
 
                 {{-- 3 Quick Operational Metric Badges --}}
                 <div class="p-4 grid grid-cols-3 gap-3 border-b border-slate-100 bg-white">
+                    @can('sales.orders.view')
                     <a href="{{ route('sales.orders.index') }}" class="p-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 transition-all flex flex-col items-center text-center">
                         <span class="text-base sm:text-lg font-bold text-sky-700 font-sans">{{ $operationalQueues['so_ready_to_ship'] ?? 0 }}</span>
                         <span class="text-[11px] font-semibold text-slate-600 mt-0.5">SO Butuh Dikirim</span>
                     </a>
+                    @endcan
+                    @can('purchase.orders.view')
                     <a href="{{ route('purchase.orders.index') }}" class="p-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 transition-all flex flex-col items-center text-center">
                         <span class="text-base sm:text-lg font-bold text-indigo-700 font-sans">{{ $operationalQueues['po_waiting_receipt'] ?? 0 }}</span>
                         <span class="text-[11px] font-semibold text-slate-600 mt-0.5">PO Menunggu Masuk</span>
                     </a>
+                    @endcan
+                    @can('purchase.requests.view')
                     <a href="{{ \Illuminate\Support\Facades\Route::has('purchase.requests.index') ? route('purchase.requests.index') : url('/purchase/requests') }}" class="p-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-300 transition-all flex flex-col items-center text-center">
                         <span class="text-base sm:text-lg font-bold text-rose-700 font-sans">{{ \Illuminate\Support\Facades\Schema::hasTable('purchase_requests') ? \App\Models\PurchaseRequest::where('status', 'waiting_approval')->count() : 0 }}</span>
                         <span class="text-[11px] font-semibold text-slate-600 mt-0.5">PR Menunggu ACC</span>
                     </a>
+                    @endcan
                 </div>
 
                 {{-- Cuplikan 5 Produk Stok Kritis --}}
@@ -472,9 +516,11 @@
                                 {{ $prod->min_stock }} {{ $prod->unit }}
                             </td>
                             <td class="py-2.5 px-3 text-right">
+                                @can('purchase.orders.create')
                                 <a href="{{ route('purchase.orders.create') }}" class="px-2 py-1 bg-sky-600 text-white font-bold rounded text-[10px] hover:bg-sky-700 transition-colors">
                                     + PO
                                 </a>
+                                @endcan
                             </td>
                         </tr>
                         @empty
@@ -491,9 +537,11 @@
 
             @if($lowStockProducts->isNotEmpty())
             <div class="p-2.5 bg-slate-50 border-t border-slate-200 text-right mt-auto">
+                @can('inventory.stock-summary.view')
                 <a href="{{ route('inventory.stock-summary') }}" class="text-xs text-[#03193c] font-bold hover:underline">
                     Lihat Semua Stok Menipis &rarr;
                 </a>
+                @endcan
             </div>
             @endif
         </div>

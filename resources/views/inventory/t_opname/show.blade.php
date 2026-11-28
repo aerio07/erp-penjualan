@@ -5,9 +5,11 @@
 @section('content')
 <div class="animate-in">
     @if($opname->status === 'draft')
+    @can('inventory.opname.complete')
     <form id="form-complete-opname" method="POST" action="{{ route('inventory.opname.complete', $opname) }}" style="display:none;">
         @csrf @method('PATCH')
     </form>
+    @endcan
     @endif
 
     <x-page-header 
@@ -19,6 +21,7 @@
         </x-slot:subtitle>
         @if($opname->status === 'draft')
         <x-slot:actions>
+            @can('inventory.opname.complete')
             <button type="button" class="btn btn-success"
                 data-confirm-swal="form-complete-opname"
                 data-swal-title="Selesaikan Stock Opname"
@@ -31,6 +34,7 @@
             >
                 <i class="fa-solid fa-check"></i> Selesaikan Opname & Penyesuaian Stok
             </button>
+            @endcan
         </x-slot:actions>
         @endif
     </x-page-header>

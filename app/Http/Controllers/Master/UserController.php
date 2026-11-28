@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,9 +26,10 @@ class UserController extends Controller
         $query = $this->applySort($query, $request, ['name', 'email', 'role', 'created_at'], 'created_at', 'desc');
 
         $perPage = (int) $request->get('per_page', 10);
-        $users = $query->paginate($perPage)->withQueryString();
+        $users = $query->with('assignedRole')->paginate($perPage)->withQueryString();
+        $roleNames = Role::pluck('name', 'slug')->all();
 
-        return view('master.users.index', compact('users', 'roleCounts'));
+        return view('master.users.index', compact('users', 'roleCounts', 'roleNames'));
     }
 
     /**
@@ -37,11 +39,11 @@ class UserController extends Controller
      */
     private function assignableRoles(): array
     {
-        $roles = ['admin', 'purchasing', 'gudang', 'sales', 'finance'];
-        if (auth()->user()->isSuperAdmin()) {
-            array_unshift($roles, 'superadmin');
-        }
-        return $roles;
+        return Role::query()
+            ->when(!auth()->user()->isSuperAdmin(), fn ($q) => $q->where('slug', '!=', Role::SUPERADMIN))
+            ->orderByDesc('is_system')->orderBy('name')
+            ->pluck('slug')
+            ->all();
     }
 
     private function guardSuperAdminTarget(User $user): void

@@ -97,14 +97,14 @@
                     <div class="form-group">
                         <label class="form-label">
                             Divisi Peminta 
-                            @if(auth()->user()->isAdmin())
+                            @if(auth()->user()->can('purchase.requests.approve'))
                                 <span style="color:#ef4444; font-weight:700;">*</span>
                                 <span style="font-size:11px; color:var(--primary); font-weight:normal;">(Admin: Bebas Pilih Divisi)</span>
                             @else
                                 <span style="font-size:11px; color:var(--text-secondary); font-weight:normal;">(Otomatis dari Akun: {{ $purchase_request->division ?? auth()->user()->division_name }})</span>
                             @endif
                         </label>
-                        @if(auth()->user()->isAdmin())
+                        @if(auth()->user()->can('purchase.requests.approve'))
                             <select name="division" class="form-control {{ $errors->has('division') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.division }">
                                 @foreach($divisions as $div)
                                 <option value="{{ $div }}" {{ old('division', $purchase_request->division ?? auth()->user()->division_name) === $div ? 'selected' : '' }}>{{ $div }}</option>

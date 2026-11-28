@@ -14,19 +14,23 @@
         </x-slot:subtitle>
         <x-slot:actions>
             @if($return->isDraft())
+            @can('sales.returns.receive')
             <form method="POST" action="{{ route('sales.returns.receive', $return) }}" style="display:inline;">
                 @csrf @method('PATCH')
                 <button type="submit" class="btn btn-primary" onclick="return confirm('Konfirmasi penerimaan fisik barang retur di gudang dan tambah stok?')">
                     <i class="fa-solid fa-boxes-packing"></i> Konfirmasi Terima Fisik di Gudang (Return In)
                 </button>
             </form>
+            @endcan
             @elseif($return->isReceived())
+            @can('sales.returns.complete')
             <form method="POST" action="{{ route('sales.returns.complete', $return) }}" style="display:inline;">
                 @csrf @method('PATCH')
                 <button type="submit" class="btn btn-success" onclick="return confirm('Selesaikan proses retur penjualan ini?')">
                     <i class="fa-solid fa-circle-check"></i> Selesaikan Retur (Completed)
                 </button>
             </form>
+            @endcan
             @endif
         </x-slot:actions>
     </x-detail-header>

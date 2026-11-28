@@ -26,6 +26,8 @@ class UserSeeder extends Seeder
                     'name'     => $u['name'],
                     'password' => Hash::make('password'),
                     'role'     => $u['role'],
+                    // Diisi eksplisit: DatabaseSeeder memakai WithoutModelEvents sehingga hook sinkron role_id tidak jalan
+                    'role_id'  => \App\Models\Role::where('slug', $u['role'])->value('id'),
                 ]
             );
         }

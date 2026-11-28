@@ -18,9 +18,11 @@
 <div class="animate-in max-w-4xl mx-auto" x-data="interfaceCreateComponent()">
     <x-page-header title="Tambah Interface Baru" subtitle="Buat pemetaan variabel sistem dengan daftar akun Chart of Accounts">
         <x-slot:actions>
+            @can('accounting.interfaces.view')
             <a href="{{ route('accounting.interfaces.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-arrow-left mr-1"></i> Kembali ke Daftar
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -43,6 +45,7 @@
             </div>
         </div>
 
+        @can('accounting.interfaces.create')
         <form action="{{ route('accounting.interfaces.store') }}" method="POST">
             @csrf
             <div class="p-6 space-y-6">
@@ -146,6 +149,7 @@
                 </button>
             </div>
         </form>
+        @endcan
     </div>
 
     {{-- Modal List CoA (Sama persis dengan format Debet Note) --}}

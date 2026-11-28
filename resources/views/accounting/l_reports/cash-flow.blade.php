@@ -60,10 +60,12 @@
             <p>Pelacakan mutasi penerimaan dan pengeluaran kas &amp; bank berdasarkan periode dan tipe akun</p>
         </div>
         <div>
+            @can('accounting.reports.cash-forecast.view')
             <a href="{{ route('accounting.reports.cash-forecast') }}" class="btn btn-primary btn-sm" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font-size: 12px; border-radius: 6px;">
                 <span>Buka Proyeksi Kas</span>
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </a>
+            @endcan
         </div>
     </div>
 
@@ -80,6 +82,7 @@
             <h3>Filter Laporan Arus Kas</h3>
         </div>
         <div class="card-body">
+            @can('accounting.reports.cash-flow.view')
             <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.cash-flow') }}" @submit="submitView($event)">
                 <input type="hidden" name="view" value="1">
 
@@ -132,6 +135,7 @@
                     </a>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
@@ -233,9 +237,11 @@
                             <td>{{ $m->date ? \Carbon\Carbon::parse($m->date)->format('d/m/Y') : '-' }}</td>
                             <td style="font-family:monospace; font-weight:600;">
                                 @if($m->journal_id)
+                                    @can('accounting.journals.view')
                                     <a href="{{ route('accounting.journals.show', $m->journal_id) }}" style="color:var(--primary); text-decoration:none;">
                                         {{ $m->entry_number }}
                                     </a>
+                                    @endcan
                                 @else
                                     {{ $m->entry_number }}
                                 @endif

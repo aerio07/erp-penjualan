@@ -388,6 +388,10 @@ class FulfillmentReportTest extends TestCase
             ]);
         }
 
+        // Pemanasan: query pemuatan role & hak akses user hanya terjadi sekali (di-cache),
+        // jangan sampai ikut terhitung sebagai selisih N+1
+        $this->actingAs($this->admin)->get(route('sales.reports.fulfillment', ['per_page' => 1]));
+
         // Render dengan 1 SO
         DB::flushQueryLog();
         DB::enableQueryLog();

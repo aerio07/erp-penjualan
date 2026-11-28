@@ -38,6 +38,7 @@
             <h3>1. Pilih Produk & Gudang</h3>
         </div>
         <div class="card-body">
+            @can('inventory.dispositions.create')
             <form method="GET" action="{{ route('inventory.dispositions.create') }}" style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end;">
                 <div style="flex:1; min-width:240px;">
                     <label class="form-label">Produk <span style="color:var(--danger);">*</span></label>
@@ -65,6 +66,7 @@
                     />
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
@@ -99,6 +101,7 @@
     @else
 
     {{-- Form Gudang Reject --}}
+    @can('inventory.dispositions.create')
     <form method="POST" action="{{ route('inventory.dispositions.store') }}">
         @csrf
         <input type="hidden" name="product_id" value="{{ $selectedProduct->id }}">
@@ -249,6 +252,7 @@
             </div>
         </div>
     </form>
+    @endcan
     @endif
     @endif
 </div>

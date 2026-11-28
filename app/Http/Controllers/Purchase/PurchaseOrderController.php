@@ -388,7 +388,7 @@ class PurchaseOrderController extends Controller
 
     public function approve(PurchaseOrder $purchaseOrder): RedirectResponse
     {
-        abort_if(!Auth::user()->isAdmin(), 403, 'Hanya Admin yang dapat menyetujui Purchase Order.');
+        abort_if(!Auth::user()->can('purchase.orders.approve'), 403, 'Anda tidak memiliki hak menyetujui Purchase Order.');
         abort_if($purchaseOrder->status !== PurchaseOrderStatus::WaitingApproval, 403, 'Purchase Order tidak dalam status menunggu persetujuan.');
 
         DB::transaction(function () use ($purchaseOrder) {
@@ -405,7 +405,7 @@ class PurchaseOrderController extends Controller
 
     public function revise(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
     {
-        abort_if(!Auth::user()->isAdmin(), 403, 'Hanya Admin yang dapat meminta revisi Purchase Order.');
+        abort_if(!Auth::user()->can('purchase.orders.revise'), 403, 'Anda tidak memiliki hak meminta revisi Purchase Order.');
         abort_if($purchaseOrder->status !== PurchaseOrderStatus::WaitingApproval, 403, 'Purchase Order tidak dalam status menunggu persetujuan.');
 
         $request->validate([
@@ -429,7 +429,7 @@ class PurchaseOrderController extends Controller
 
     public function reject(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
     {
-        abort_if(!Auth::user()->isAdmin(), 403, 'Hanya Admin yang dapat menolak Purchase Order.');
+        abort_if(!Auth::user()->can('purchase.orders.reject'), 403, 'Anda tidak memiliki hak menolak Purchase Order.');
         abort_if($purchaseOrder->status !== PurchaseOrderStatus::WaitingApproval, 403, 'Purchase Order tidak dalam status menunggu persetujuan.');
 
         $request->validate([
@@ -476,7 +476,7 @@ class PurchaseOrderController extends Controller
         $order = $purchaseOrder;
 
         if ($order->status === PurchaseOrderStatus::Confirmed) {
-            abort_if(!Auth::user()->isAdmin(), 403, 'Hanya Admin yang dapat membatalkan Purchase Order yang sudah dikonfirmasi.');
+            abort_if(!Auth::user()->can('purchase.orders.approve'), 403, 'Hanya approver Purchase Order yang dapat membatalkan PO yang sudah dikonfirmasi.');
             if ($order->goodsReceipts()->where('status', '!=', 'cancelled')->exists()) {
                 return back()->with('error', 'Purchase Order tidak dapat dibatalkan karena sudah ada Penerimaan Barang (LPB).');
             }

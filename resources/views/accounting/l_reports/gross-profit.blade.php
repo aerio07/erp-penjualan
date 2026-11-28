@@ -15,12 +15,16 @@
             </p>
         </div>
         <div style="display: flex; gap: 8px;">
+            @can('accounting.reports.profit-loss.view')
             <a href="{{ route('accounting.reports.profit-loss') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-file-invoice-dollar"></i> Laporan Laba/Rugi
             </a>
+            @endcan
+            @can('sales.reports.recap-by-product.view')
             <a href="{{ route('sales.reports.recap-by-product') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-boxes-stacked"></i> Rekap Penjualan per Barang
             </a>
+            @endcan
         </div>
     </div>
 </div>
@@ -28,6 +32,7 @@
 <div class="content-body" style="display: flex; flex-direction: column; gap: 20px;">
     {{-- Filter Bar --}}
     <div class="card" style="padding: 16px 20px; margin: 0;">
+        @can('accounting.reports.gross-profit.view')
         <form method="GET" action="{{ route('accounting.reports.gross-profit') }}" style="display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap;">
             <div style="flex: 0 1 260px; min-width: 240px;">
                 <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; display: block;">
@@ -46,6 +51,7 @@
                 <i class="fa-solid fa-filter"></i> Perbarui Grafik
             </button>
         </form>
+        @endcan
     </div>
 
     {{-- Executive Summary KPI Cards --}}

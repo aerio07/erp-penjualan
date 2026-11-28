@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Master Tipe Asset" subtitle="Pengaturan tipe/kelompok aset tetap beserta mapping akun CoA">
         <x-slot:actions>
+            @can('accounting.fixed-asset-types.create')
             <a href="{{ route('accounting.fixed-asset-types.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Tambah Tipe Asset
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -52,9 +54,11 @@
         <tr>
             <td style="color: var(--text-secondary); font-size: 12px;">{{ $types->firstItem() + $i }}</td>
             <td style="font-family: monospace; font-weight: 700;">
+                @can('accounting.fixed-asset-types.view')
                 <a href="{{ route('accounting.fixed-asset-types.show', $type) }}" style="color: var(--primary); text-decoration: none;">
                     {{ $type->code }}
                 </a>
+                @endcan
             </td>
             <td style="font-weight: 600; color: var(--text-primary);">{{ $type->name }}</td>
             <td style="font-size: 12.5px;">
@@ -78,19 +82,25 @@
             </td>
             <td class="col-actions text-center">
                 <div style="display: flex; gap: 6px; justify-content: center;">
+                    @can('accounting.fixed-asset-types.view')
                     <a href="{{ route('accounting.fixed-asset-types.show', $type) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail Tipe Asset">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
+                    @can('accounting.fixed-asset-types.edit')
                     <a href="{{ route('accounting.fixed-asset-types.edit', $type) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit Tipe Asset">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
                     @if($type->fixed_assets_count == 0)
+                    @can('accounting.fixed-asset-types.delete')
                     <form method="POST" action="{{ route('accounting.fixed-asset-types.destroy', $type) }}" style="display:inline;" onsubmit="return confirm('Hapus tipe asset {{ $type->name }}?')">
                         @csrf @method('DELETE')
                         <button type="submit" class="btn btn-danger btn-sm btn-icon" title="Hapus Tipe Asset">
                             <i class="fa-solid fa-trash"></i>
                         </button>
                     </form>
+                    @endcan
                     @endif
                 </div>
             </td>

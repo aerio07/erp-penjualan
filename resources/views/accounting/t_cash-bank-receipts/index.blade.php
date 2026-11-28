@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Cash Bank Receipt" subtitle="Pencatatan penerimaan kas dan bank">
         <x-slot:actions>
+            @can('accounting.cash-bank-receipts.create')
             <a href="{{ route('accounting.cash-bank-receipts.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat Baru
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -58,9 +60,11 @@
         <tr>
             <td style="color:var(--text-secondary); font-size:12px;">{{ $receipts->firstItem() + $i }}</td>
             <td>
+                @can('accounting.cash-bank-receipts.view')
                 <a href="{{ route('accounting.cash-bank-receipts.show', $receipt) }}" style="color:var(--primary); font-weight:700; text-decoration:none; font-family:monospace;">
                     {{ $receipt->receipt_number }}
                 </a>
+                @endcan
             </td>
             <td style="font-family:monospace; font-size:13px;">{{ $receipt->voucher_number ?? '-' }}</td>
             <td style="text-align:center;">

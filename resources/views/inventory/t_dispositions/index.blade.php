@@ -8,9 +8,11 @@
         title="Gudang Reject"
         subtitle="Riwayat penyelesaian barang rusak & afkir (Gudang Reject) melalui Write Off atau Jual Sebagai Reject">
         <x-slot:actions>
+            @can('inventory.dispositions.create')
             <a href="{{ route('inventory.dispositions.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Proses Reject Baru
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -96,9 +98,11 @@
             </td>
             <td>
                 @if($disp->journalEntry)
+                    @can('accounting.journals.view')
                     <a href="{{ route('accounting.journals.show', $disp->journalEntry->id) }}" class="badge badge-confirmed" style="text-decoration:none;">
                         <i class="fa-solid fa-book"></i> {{ $disp->journalEntry->entry_number }}
                     </a>
+                    @endcan
                 @else
                     <span class="badge badge-draft">-</span>
                 @endif

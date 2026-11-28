@@ -14,18 +14,22 @@
         <x-slot:actions>
             <x-unpost-button :document="$journal" />
             @if($journal->status === 'draft')
+            @can('accounting.journals.post')
             <form method="POST" action="{{ route('accounting.journals.post', $journal) }}" style="display:inline;" onsubmit="return confirm('Posting jurnal ini? Jurnal yang diposting akan mempengaruhi buku besar dan laporan keuangan.')">
                 @csrf @method('PATCH')
                 <button type="submit" class="btn btn-success">
                     <i class="fa-solid fa-check"></i> Posting Jurnal
                 </button>
             </form>
+            @endcan
+            @can('accounting.journals.delete')
             <form method="POST" action="{{ route('accounting.journals.destroy', $journal) }}" style="display:inline;" onsubmit="return confirm('Apakah Anda yakin ingin menghapus jurnal draft ini?')">
                 @csrf @method('DELETE')
                 <button type="submit" class="btn btn-danger">
                     <i class="fa-solid fa-trash"></i> Hapus
                 </button>
             </form>
+            @endcan
             @endif
         </x-slot:actions>
     </x-detail-header>

@@ -8,9 +8,11 @@
         title="Sales Order"
         subtitle="Kelola pesanan penjualan customer, alokasi stok, dan pelacakan status pemenuhan pengiriman.">
         <x-slot:actions>
+            @can('sales.orders.create')
             <a href="{{ route('sales.orders.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat Sales Order
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -85,9 +87,11 @@
         <tr>
             <td style="white-space:nowrap;">
                 <div style="display:flex; align-items:center; gap:6px;">
+                    @can('sales.orders.view')
                     <a href="{{ route('sales.orders.show', $order) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                         {{ $order->so_number }}
                     </a>
+                    @endcan
                     @if($order->channel === 'online')
                         <span class="badge" style="background:#dbeafe; color:#1e40af; border:1px solid #bfdbfe; font-size:10px; padding:2px 6px;">
                             <i class="fa-solid fa-globe" style="font-size:9px;"></i> Online
@@ -147,24 +151,34 @@
             </td>
             <td class="col-actions text-center">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('sales.orders.view')
                     <a href="{{ route('sales.orders.show', $order) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
                     @if($order->isDraft())
+                    @can('sales.orders.edit')
                     <a href="{{ route('sales.orders.edit', $order) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('sales.orders.delete')
                     <button data-confirm-delete="del-so-{{ $order->id }}" class="btn btn-danger btn-sm btn-icon" title="Hapus">
                         <i class="fa-solid fa-trash"></i>
                     </button>
+                    @endcan
+                    @can('sales.orders.delete')
                     <form id="del-so-{{ $order->id }}" method="POST" action="{{ route('sales.orders.destroy', $order) }}" style="display:none;">
                         @csrf @method('DELETE')
                     </form>
+                    @endcan
                     @endif
                     @if(in_array($order->status, [\App\Enums\SalesOrderStatus::Confirmed, \App\Enums\SalesOrderStatus::PartiallyDelivered, \App\Enums\SalesOrderStatus::Done]))
+                    @can('sales.orders.print')
                     <a href="{{ route('pdf.sales-order', $order) }}" class="btn btn-secondary btn-sm btn-icon" title="Export PDF" target="_blank">
                         <i class="fa-solid fa-file-pdf"></i>
                     </a>
+                    @endcan
                     @endif
                 </div>
             </td>

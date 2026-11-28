@@ -6,9 +6,11 @@
 <div class="animate-in flex flex-col gap-6">
     <x-page-header title="Valuasi Persediaan" subtitle="Perhitungan nilai persediaan barang berdasarkan Biaya Rata-Rata (Average Cost)">
         <x-slot:actions>
+            @can('inventory.stock-summary.view')
             <a href="{{ route('inventory.stock-summary') }}" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-boxes-stacked"></i> Ringkasan Stok
             </a>
+            @endcan
             <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-print"></i> Cetak Laporan
             </button>

@@ -15,9 +15,11 @@
 
 
             @if(in_array($invoice->status, [\App\Enums\SalesInvoiceStatus::Unpaid, \App\Enums\SalesInvoiceStatus::Partial, \App\Enums\SalesInvoiceStatus::Paid]))
+            @can('sales.invoices.print')
             <a href="{{ route('pdf.sales-invoice', $invoice) }}" class="btn btn-secondary" target="_blank">
                 <i class="fa-solid fa-file-pdf"></i> PDF
             </a>
+            @endcan
             @endif
         </x-slot:actions>
     </x-detail-header>
@@ -43,9 +45,11 @@
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Surat Jalan (Delivery)</div>
                         <div style="font-weight:600;">
                             @if($invoice->delivery)
+                            @can('sales.deliveries.view')
                             <a href="{{ route('sales.deliveries.show', $invoice->delivery) }}" style="color:var(--primary); text-decoration:none;">
                                 {{ $invoice->delivery->delivery_number }}
                             </a>
+                            @endcan
                             @else
                             <span style="color:var(--text-secondary);">-</span>
                             @endif
@@ -98,6 +102,7 @@
                     </div>
 
                     <div x-show="editingTax" style="display: none;" class="mt-2 pt-2 border-t border-indigo-100">
+                        @can('sales.invoices.edit')
                         <form method="POST" action="{{ route('sales.invoices.tax-invoice.update', $invoice) }}" class="flex items-center gap-2 flex-wrap">
                             @csrf
                             @method('PATCH')
@@ -113,6 +118,7 @@
                                 Batal
                             </button>
                         </form>
+                        @endcan
                     </div>
                 </div>
                 @endif
@@ -273,9 +279,11 @@
                     @forelse($invoice->payments as $payment)
                     <tr>
                         <td style="font-weight:600; color:var(--primary);">
+                            @can('sales.payments.view')
                             <a href="{{ route('sales.payments.show', $payment) }}" style="color:var(--primary); text-decoration:none;" title="Lihat Detail Pembayaran">
                                 {{ $payment->reference_number ?: ('REC-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT)) }}
                             </a>
+                            @endcan
                         </td>
                         <td>{{ $payment->payment_date->format('d/m/Y') }}</td>
                         <td><span class="badge badge-confirmed">{{ strtoupper($payment->method) }}</span></td>
@@ -299,10 +307,13 @@
     {{-- Bottom Workflow Actions --}}
     @if($invoice->isDraft())
     <x-document-action-card>
+        @can('sales.invoices.delete')
         <form id="form-delete-draft-invoice" action="{{ route('sales.invoices.destroy', $invoice) }}" method="POST" style="display:none;">
             @csrf
             @method('DELETE')
         </form>
+        @endcan
+        @can('sales.invoices.delete')
         <button type="button" class="btn btn-danger"
             data-confirm-swal="form-delete-draft-invoice"
             data-swal-title="Hapus Draft Invoice"
@@ -314,10 +325,14 @@
         >
             <i class="fa-solid fa-trash"></i> Hapus Draft
         </button>
+        @endcan
 
+        @can('sales.invoices.post')
         <form id="form-post-draft-invoice" action="{{ route('sales.invoices.post', $invoice) }}" method="POST" style="display:none;">
             @csrf
         </form>
+        @endcan
+        @can('sales.invoices.post')
         <button type="button" class="btn btn-primary"
             data-confirm-swal="form-post-draft-invoice"
             data-swal-title="Posting Jurnal Invoice"
@@ -330,12 +345,15 @@
         >
             <i class="fa-solid fa-check"></i> Posting Jurnal Sekarang
         </button>
+        @endcan
     </x-document-action-card>
     @elseif($invoice->outstanding_amount > 0)
     <x-document-action-card>
+        @can('sales.payments.create')
         <a href="{{ route('sales.payments.create') }}?invoice_id={{ $invoice->id }}" class="btn btn-success">
             <i class="fa-solid fa-hand-holding-dollar"></i> Pembayaran Piutang
         </a>
+        @endcan
     </x-document-action-card>
     @endif
 </div>

@@ -64,6 +64,7 @@
             <h3>Filter Rekap Hutang per Vendor</h3>
         </div>
         <div class="card-body">
+            @can('accounting.reports.payables-by-vendor.view')
             <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.payables-by-vendor') }}" @submit="submitView($event)" novalidate>
                 <input type="hidden" name="view" value="1">
 
@@ -120,6 +121,7 @@
                     </a>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
@@ -196,9 +198,11 @@
                         @forelse($suppliers as $s)
                         <tr>
                             <td>
+                                @can('accounting.reports.ledger-payable.view')
                                 <a href="{{ route('accounting.reports.ledger-payable', $s) }}" style="font-weight: 700; color: var(--primary); text-decoration: none; font-size: 13.5px;" title="Klik untuk lihat Kartu Hutang">
                                     {{ $s->name }} &rarr;
                                 </a>
+                                @endcan
                                 <div style="font-size: 11.5px; color: var(--text-secondary); font-family: monospace;">
                                     Kode: {{ $s->code }} &middot; Telp: {{ $s->phone ?? '-' }}
                                 </div>
@@ -250,9 +254,11 @@
                                 @endif
                             </td>
                             <td style="text-align: center;">
+                                @can('accounting.reports.ledger-payable.view')
                                 <a href="{{ route('accounting.reports.ledger-payable', $s) }}" class="btn btn-secondary btn-sm" style="font-size: 11px; padding: 4px 10px; color: var(--primary);" title="Buka Kartu Hutang Vendor">
                                     <i class="fa-solid fa-book"></i> Kartu Hutang
                                 </a>
+                                @endcan
                             </td>
                         </tr>
                         @empty

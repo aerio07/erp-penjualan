@@ -15,6 +15,7 @@
     {{-- Filter Periode --}}
     <div class="card mb-0">
         <div class="card-body p-0">
+            @can('accounting.reports.profit-loss.view')
             <form method="GET" action="{{ route('accounting.reports.profit-loss') }}" class="flex flex-col sm:flex-row flex-wrap sm:items-end gap-3">
                 <div class="w-full sm:w-48">
                     <label class="form-label">Dari Tanggal</label>
@@ -30,6 +31,7 @@
                     </button>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 

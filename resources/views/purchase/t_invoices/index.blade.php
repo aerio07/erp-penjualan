@@ -9,9 +9,11 @@
         subtitle="Kelola tagihan dari supplier dan status pelunasan hutang"
     >
         <x-slot:actions>
+            @can('purchase.invoices.create')
             <a href="{{ route('purchase.invoices.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Terbitkan Faktur
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -51,25 +53,31 @@
         @forelse($invoices as $inv)
         <tr>
             <td>
+                @can('purchase.invoices.view')
                 <a href="{{ route('purchase.invoices.show', $inv) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $inv->invoice_number }}
                 </a>
+                @endcan
             </td>
             <td>{{ $inv->purchaseOrder->supplier->name ?? '-' }}</td>
             <td>
                 @if($inv->purchaseOrder)
+                @can('purchase.orders.view')
                 <a href="{{ route('purchase.orders.show', $inv->purchaseOrder) }}" style="color:var(--text-primary); text-decoration:none;">
                     {{ $inv->purchaseOrder->po_number }}
                 </a>
+                @endcan
                 @else
                 -
                 @endif
             </td>
             <td>
                 @if($inv->goodsReceipt)
+                @can('purchase.goods-receipts.view')
                 <a href="{{ route('purchase.goods-receipts.show', $inv->goodsReceipt) }}" style="color:var(--primary); text-decoration:none; font-weight:500;">
                     {{ $inv->goodsReceipt->receipt_number }}
                 </a>
+                @endcan
                 @else
                 <span style="color:var(--text-secondary);">-</span>
                 @endif

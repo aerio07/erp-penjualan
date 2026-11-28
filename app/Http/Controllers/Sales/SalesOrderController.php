@@ -328,7 +328,7 @@ class SalesOrderController extends Controller
 
     public function approve(SalesOrder $salesOrder): RedirectResponse
     {
-        abort_if(!Auth::user()->isAdmin(), 403, 'Hanya Admin yang dapat menyetujui Sales Order.');
+        abort_if(!Auth::user()->can('sales.orders.approve'), 403, 'Anda tidak memiliki hak menyetujui Sales Order.');
         abort_if($salesOrder->status !== SalesOrderStatus::WaitingApproval, 403, 'Sales Order tidak dalam status menunggu persetujuan.');
 
         $approval = $salesOrder->approvalRequests()->where('status', 'pending')->latest()->first();
@@ -352,7 +352,7 @@ class SalesOrderController extends Controller
 
     public function revise(Request $request, SalesOrder $salesOrder): RedirectResponse
     {
-        abort_if(!Auth::user()->isAdmin(), 403, 'Hanya Admin yang dapat meminta revisi Sales Order.');
+        abort_if(!Auth::user()->can('sales.orders.revise'), 403, 'Anda tidak memiliki hak meminta revisi Sales Order.');
         abort_if($salesOrder->status !== SalesOrderStatus::WaitingApproval, 403, 'Sales Order tidak dalam status menunggu persetujuan.');
 
         $request->validate([
@@ -378,7 +378,7 @@ class SalesOrderController extends Controller
 
     public function reject(Request $request, SalesOrder $salesOrder): RedirectResponse
     {
-        abort_if(!Auth::user()->isAdmin(), 403, 'Hanya Admin yang dapat menolak Sales Order.');
+        abort_if(!Auth::user()->can('sales.orders.reject'), 403, 'Anda tidak memiliki hak menolak Sales Order.');
         abort_if($salesOrder->status !== SalesOrderStatus::WaitingApproval, 403, 'Sales Order tidak dalam status menunggu persetujuan.');
 
         $request->validate([

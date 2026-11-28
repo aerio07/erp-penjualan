@@ -9,9 +9,11 @@
         subtitle="Kelola semua purchase order ke supplier"
     >
         <x-slot:actions>
+            @can('purchase.orders.create')
             <a href="{{ route('purchase.orders.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat PO Baru
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -58,9 +60,11 @@
         @forelse($orders as $order)
         <tr>
             <td>
+                @can('purchase.orders.view')
                 <a href="{{ route('purchase.orders.show', $order) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $order->po_number }}
                 </a>
+                @endcan
             </td>
             <td>{{ $order->supplier->name ?? '-' }}</td>
             <td>{{ $order->order_date ? $order->order_date->format('d/m/Y') : '-' }}</td>
@@ -80,24 +84,34 @@
             </td>
             <td class="col-actions text-center">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('purchase.orders.view')
                     <a href="{{ route('purchase.orders.show', $order) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
                     @if($order->isDraft())
+                    @can('purchase.orders.edit')
                     <a href="{{ route('purchase.orders.edit', $order) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('purchase.orders.delete')
                     <button data-confirm-delete="delete-po-{{ $order->id }}" class="btn btn-danger btn-sm btn-icon" title="Hapus">
                         <i class="fa-solid fa-trash"></i>
                     </button>
+                    @endcan
+                    @can('purchase.orders.delete')
                     <form id="delete-po-{{ $order->id }}" method="POST" action="{{ route('purchase.orders.destroy', $order) }}" style="display:none;">
                         @csrf @method('DELETE')
                     </form>
+                    @endcan
                     @endif
                     @if(in_array($order->status, [\App\Enums\PurchaseOrderStatus::Confirmed, \App\Enums\PurchaseOrderStatus::PartiallyReceived, \App\Enums\PurchaseOrderStatus::Done]))
+                    @can('purchase.orders.print')
                     <a href="{{ route('pdf.purchase-order', $order) }}" class="btn btn-secondary btn-sm btn-icon" title="Export PDF" target="_blank">
                         <i class="fa-solid fa-file-pdf"></i>
                     </a>
+                    @endcan
                     @endif
                 </div>
             </td>

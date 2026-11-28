@@ -8,9 +8,11 @@
         title="Transfer Gudang"
         subtitle="Pindahkan stok produk antar lokasi gudang perusahaan">
         <x-slot:actions>
+            @can('inventory.transfers.create')
             <a href="{{ route('inventory.transfers.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat Transfer Gudang
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -60,9 +62,11 @@
         @forelse($transfers as $trf)
         <tr>
             <td>
+                @can('inventory.transfers.view')
                 <a href="{{ route('inventory.transfers.show', $trf) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $trf->transfer_number }}
                 </a>
+                @endcan
             </td>
             <td style="font-weight:500;">
                 <span style="color:var(--danger);">{{ $trf->fromWarehouse->name ?? '-' }}</span>
@@ -84,14 +88,18 @@
             </td>
             <td class="col-actions text-center" style="white-space:nowrap;">
                 <div style="display:flex; gap:4px; justify-content:center; align-items:center;">
+                    @can('inventory.transfers.view')
                     <a href="{{ route('inventory.transfers.show', $trf) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
 
                     @if($trf->status === 'draft')
+                        @can('inventory.transfers.edit')
                         <a href="{{ route('inventory.transfers.edit', $trf) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit Draft" style="color:var(--primary);">
                             <i class="fa-solid fa-pen-to-square"></i>
                         </a>
+                        @endcan
                     @endif
                 </div>
             </td>

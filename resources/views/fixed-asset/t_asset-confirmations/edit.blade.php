@@ -30,6 +30,7 @@
     </div>
     @endif
 
+    @can('accounting.asset-confirmations.edit')
     <form method="POST" action="{{ route('accounting.asset-confirmations.update', $assetConfirmation) }}" @submit="validateForm($event)" novalidate>
         @csrf
         @method('PUT')
@@ -143,6 +144,7 @@
             </button>
         </div>
     </form>
+    @endcan
 </div>
 
 <script>

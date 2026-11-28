@@ -27,9 +27,11 @@
         :back-url="route('sales.orders.index')"
     >
         <x-slot:action>
+            @can('sales.orders.view')
             <a href="{{ route('sales.orders.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-list"></i> Daftar SO
             </a>
+            @endcan
         </x-slot:action>
     </x-page-header>
 

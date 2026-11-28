@@ -5,13 +5,17 @@
 @section('content')
 <div class="animate-in">
     @if($transfer->status === 'draft')
+    @can('inventory.transfers.ship')
     <form id="form-ship-transfer" method="POST" action="{{ route('inventory.transfers.ship', $transfer) }}" style="display:none;">
         @csrf @method('PATCH')
     </form>
+    @endcan
     @elseif($transfer->status === 'in_transit')
+    @can('inventory.transfers.receive')
     <form id="form-receive-transfer" method="POST" action="{{ route('inventory.transfers.receive', $transfer) }}" style="display:none;">
         @csrf @method('PATCH')
     </form>
+    @endcan
     @endif
 
     <x-page-header 
@@ -21,6 +25,7 @@
     >
         @if($transfer->status === 'draft')
         <x-slot:actions>
+            @can('inventory.transfers.ship')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-ship-transfer"
                 data-swal-title="Posting / Kirim Transfer"
@@ -33,9 +38,11 @@
             >
                 <i class="fa-solid fa-paper-plane"></i> Posting / Kirim Transfer (Ship)
             </button>
+            @endcan
         </x-slot:actions>
         @elseif($transfer->status === 'in_transit')
         <x-slot:actions>
+            @can('inventory.transfers.receive')
             <button type="button" class="btn btn-success"
                 data-confirm-swal="form-receive-transfer"
                 data-swal-title="Konfirmasi Penerimaan"
@@ -48,6 +55,7 @@
             >
                 <i class="fa-solid fa-boxes-packing"></i> Konfirmasi Diterima (Receive)
             </button>
+            @endcan
         </x-slot:actions>
         @endif
     </x-page-header>

@@ -10,6 +10,7 @@
         :back-url="route('sales.returns.index')"
     />
 
+    @can('sales.returns.create')
     <form method="POST" action="{{ route('sales.returns.store') }}" @submit="validateForm($event)">
         @csrf
 
@@ -155,6 +156,7 @@
             submit-label="Simpan Draft Retur" 
         />
     </form>
+    @endcan
 </div>
 @endsection
 

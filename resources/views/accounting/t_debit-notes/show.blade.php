@@ -6,15 +6,19 @@
 <div class="animate-in">
     {{-- Hidden Forms for Actions --}}
     @if($debitNote->isDraft())
+    @can('accounting.debit-notes.post')
     <form id="form-post-dn" method="POST" action="{{ route('accounting.debit-notes.post', $debitNote) }}" style="display:none;">
         @csrf
         @method('PATCH')
     </form>
+    @endcan
     @elseif($debitNote->isPosted())
+    @can('accounting.debit-notes.cancel')
     <form id="form-cancel-dn" method="POST" action="{{ route('accounting.debit-notes.cancel', $debitNote) }}" style="display:none;">
         @csrf
         @method('PATCH')
     </form>
+    @endcan
     @endif
 
     <x-detail-header
@@ -26,12 +30,15 @@
         <x-slot:actions>
             <x-unpost-button :document="$debitNote" />
             @if($debitNote->isPosted())
+            @can('accounting.debit-notes.print')
             <a href="{{ route('accounting.debit-notes.print', $debitNote) }}" target="_blank" class="btn btn-secondary">
                 <i class="fa-solid fa-print"></i> Cetak Bukti
             </a>
+            @endcan
             @endif
 
             @if($debitNote->isDraft())
+            @can('accounting.debit-notes.post')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-post-dn"
                 data-swal-title="Posting Debet Note"
@@ -44,9 +51,11 @@
             >
                 <i class="fa-solid fa-paper-plane"></i> Posting Sekarang
             </button>
+            @endcan
             @endif
 
             @if($debitNote->isPosted())
+            @can('accounting.debit-notes.cancel')
             <button type="button" class="btn btn-danger"
                 data-confirm-swal="form-cancel-dn"
                 data-swal-title="Batalkan Debet Note"
@@ -58,6 +67,7 @@
             >
                 <i class="fa-solid fa-ban"></i> Batalkan
             </button>
+            @endcan
             @endif
         </x-slot:actions>
     </x-detail-header>

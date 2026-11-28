@@ -19,6 +19,7 @@
     </div>
     @endif
 
+    @can('accounting.fixed-asset-types.edit')
     <form method="POST" action="{{ route('accounting.fixed-asset-types.update', $fixedAssetType) }}" novalidate>
         @csrf @method('PUT')
 
@@ -119,6 +120,7 @@
             </button>
         </div>
     </form>
+    @endcan
 </div>
 
 @if(count($missingInterfaces ?? []) > 0)

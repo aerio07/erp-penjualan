@@ -30,9 +30,11 @@
 <div class="animate-in max-w-4xl mx-auto" x-data="interfaceEditComponent()">
     <x-page-header title="Edit Interface" subtitle="Perbarui pemetaan variabel sistem dan daftar akun COA">
         <x-slot:actions>
+            @can('accounting.interfaces.view')
             <a href="{{ route('accounting.interfaces.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-arrow-left mr-1"></i> Kembali ke Daftar
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -55,6 +57,7 @@
             </div>
         </div>
 
+        @can('accounting.interfaces.edit')
         <form action="{{ route('accounting.interfaces.update', $interface) }}" method="POST">
             @csrf
             @method('PUT')
@@ -159,6 +162,7 @@
                 </button>
             </div>
         </form>
+        @endcan
     </div>
 
     {{-- Modal List CoA (Sama persis dengan format Debet Note) --}}
