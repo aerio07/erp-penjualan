@@ -8,10 +8,10 @@
 <style>
     @page {
         size: a5 portrait;
-        margin: 12mm 18mm 12mm 18mm;
+        margin: 18mm 18mm 14mm 18mm;
     }
     body {
-        padding: 0 10px !important;
+        padding: 12px 10px 10px 10px !important;
         font-size: 8pt;
         line-height: 1.35;
     }
@@ -84,13 +84,6 @@
                         <td class="detail-colon">:</td>
                         <td class="detail-value" style="font-weight: bold; text-transform: uppercase;">{{ $payment->method }} ({{ $payment->voucher_type }})</td>
                     </tr>
-                    @if($payment->chartOfAccount)
-                    <tr>
-                        <td class="detail-label">Akun Kas/Bank (COA)</td>
-                        <td class="detail-colon">:</td>
-                        <td class="detail-value">[{{ $payment->chartOfAccount->code }}] {{ $payment->chartOfAccount->name }}</td>
-                    </tr>
-                    @endif
                     @if(!empty(trim($payment->reference_number ?? '')))
                     <tr>
                         <td class="detail-label">No. Ref / Transfer</td>
@@ -104,16 +97,17 @@
     </table>
 
     {{-- PAYMENT ALLOCATION TABLE --}}
-    <div class="section-heading" style="margin-top: 12px; margin-bottom: 6px;">ALOKASI PEMBAYARAN PIUTANG:</div>
+    <div class="section-heading" style="margin-top: 12px; margin-bottom: 6px;">RINCIAN INVOICE:</div>
     <table class="items-table">
         <thead>
             <tr>
                 <th style="width: 5%; text-align: center;">No.</th>
-                <th style="width: 31%;">No. Invoice Penjualan</th>
-                <th style="width: 15%; text-align: center;">Tanggal Invoice</th>
-                <th style="width: 15%; text-align: center;">Tgl Jatuh Tempo</th>
-                <th style="width: 17%; text-align: right;">Total Nilai Tagihan</th>
-                <th style="width: 17%; text-align: right;">Jumlah Bayar</th>
+                <th style="width: 22%;">No. Invoice Penjualan</th>
+                <th style="width: 13%; text-align: center;">Tanggal Invoice</th>
+                <th style="width: 13%; text-align: center;">Tgl Jatuh Tempo</th>
+                <th style="width: 16%; text-align: right;">Total Nilai Tagihan</th>
+                <th style="width: 16%; text-align: right;">Jumlah Bayar</th>
+                <th style="width: 15%; text-align: right;">Sisa Tagihan</th>
             </tr>
         </thead>
         <tbody>
@@ -121,23 +115,22 @@
                 <td style="text-align: center;">1</td>
                 <td>
                     <span class="item-name">{{ $payment->salesInvoice->invoice_number ?? '-' }}</span>
-                    @if($payment->salesInvoice->salesOrder?->so_number)
-                        <br><span style="font-size: 7.5pt; color: #555555;">(Ref. Pesanan SO: {{ $payment->salesInvoice->salesOrder->so_number }})</span>
-                    @endif
                 </td>
                 <td style="text-align: center;">{{ $payment->salesInvoice->invoice_date ? $payment->salesInvoice->invoice_date->format('d/m/Y') : '-' }}</td>
                 <td style="text-align: center;">{{ $payment->salesInvoice->due_date ? $payment->salesInvoice->due_date->format('d/m/Y') : '-' }}</td>
                 <td style="text-align: right;">Rp {{ number_format($payment->salesInvoice->effective_total_amount ?? $payment->salesInvoice->total_amount, 0, ',', '.') }}</td>
                 <td style="text-align: right; font-weight: bold; color: #111111;">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                <td style="text-align: right;">Rp {{ number_format($payment->salesInvoice->outstanding_amount ?? 0, 0, ',', '.') }}</td>
             </tr>
         </tbody>
         <tfoot>
             <tr class="grand-total-row">
                 <td colspan="5" style="text-align: right; font-weight: bold; padding: 6px 8px; text-transform: uppercase; border-top: 1px solid #e0e0e0; border-bottom: 1px solid #e2e8f0;">TOTAL:</td>
                 <td style="text-align: right; font-weight: bold; padding: 6px 8px; font-size: 9.5pt; color: #111111; border-top: 1px solid #e0e0e0; border-bottom: 1px solid #e2e8f0;">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                <td style="border-top: 1px solid #e0e0e0; border-bottom: 1px solid #e2e8f0;"></td>
             </tr>
             <tr style="background: #f8fafc;">
-                <td colspan="6" style="padding: 6px 10px; font-size: 8pt; border-bottom: 1px solid #e2e8f0;">
+                <td colspan="7" style="padding: 6px 10px; font-size: 8pt; border-bottom: 1px solid #e2e8f0;">
                     <span style="font-weight: bold; color: #333333;">Terbilang:</span>
                     <span style="font-style: italic; color: #0f172a; font-weight: 600;"># {{ terbilang($payment->amount) }} #</span>
                 </td>
@@ -159,23 +152,26 @@
             <td style="width: 48%; vertical-align: top;">
                 <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 8pt;">
                     <tr>
-                        <td style="width: 50%; padding-bottom: 45px;">
+                        <td style="width: 46%; padding-bottom: 45px;">
                             Diterima / Dicatat Oleh,<br><br>
                         </td>
-                        <td style="width: 50%; padding-bottom: 45px;">
+                        <td style="width: 8%;"></td>
+                        <td style="width: 46%; padding-bottom: 45px;">
                             Disetujui / Otorisasi,<br><br>
                         </td>
                     </tr>
                     <tr>
-                        <td style="border-bottom: 1px solid #333333; font-weight: bold;">
+                        <td style="border-bottom: 1px solid #333333; font-weight: bold; padding-bottom: 2px;">
                             {{ $payment->user->name ?? 'Staff Keuangan' }}
                         </td>
-                        <td style="border-bottom: 1px solid #333333; font-weight: bold;">
+                        <td></td>
+                        <td style="border-bottom: 1px solid #333333; font-weight: bold; padding-bottom: 2px;">
                             Manajer Keuangan
                         </td>
                     </tr>
                     <tr>
                         <td style="font-size: 7pt; color: #666666; padding-top: 2px;">Keuangan & Kasir</td>
+                        <td></td>
                         <td style="font-size: 7pt; color: #666666; padding-top: 2px;">Otorisasi Kas/Bank</td>
                     </tr>
                 </table>
