@@ -10,6 +10,7 @@ use App\Models\PurchaseInvoice;
 use App\Models\SalesInvoice;
 use App\Models\Supplier;
 use App\Services\DebitNoteService;
+use App\Traits\ExportsPdfDocument;
 use App\Traits\HasListFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +21,7 @@ use Illuminate\View\View;
 
 class DebitNoteController extends Controller
 {
-    use HasListFilters;
+    use HasListFilters, ExportsPdfDocument;
 
     protected DebitNoteService $dnService;
 
@@ -432,7 +433,7 @@ class DebitNoteController extends Controller
         }
     }
 
-    public function print(DebitNote $debitNote): View|RedirectResponse
+    public function print(DebitNote $debitNote)
     {
         if (!$debitNote->isPosted()) {
             return redirect()->route('accounting.debit-notes.show', $debitNote)
@@ -440,6 +441,6 @@ class DebitNoteController extends Controller
         }
 
         $debitNote->load(['supplier', 'customer', 'invoices', 'accounts.debitAccount', 'accounts.creditAccount', 'creator', 'poster']);
-        return view('accounting.debit-notes.print', compact('debitNote'));
+        return $this->streamPdf('pdf.debit-note', compact('debitNote'), $debitNote->dn_number);
     }
 }

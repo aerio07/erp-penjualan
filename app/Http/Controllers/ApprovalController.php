@@ -11,6 +11,8 @@ use App\Models\GoodsReceipt;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use App\Models\SalesOrder;
+use App\Models\StockOpnameCount;
+use App\Http\Controllers\Inventory\StockOpnameCountController;
 use App\Http\Controllers\Purchase\GoodsReceiptController;
 use App\Services\ApprovalService;
 use App\Services\StockService;
@@ -60,6 +62,8 @@ class ApprovalController extends Controller
         if ($approvable && method_exists($approvable, 'update')) {
             if ($approvable instanceof GoodsReceipt) {
                 app(GoodsReceiptController::class)->processApproval($approvable, auth()->id());
+            } elseif ($approvable instanceof StockOpnameCount) {
+                app(StockOpnameCountController::class)->processApproval($approvable, auth()->id());
             } elseif ($approvable instanceof PurchaseRequest) {
                 $approvable->update([
                     'status'      => PurchaseRequestStatus::Confirmed,
@@ -94,6 +98,13 @@ class ApprovalController extends Controller
                     'rejection_reason' => $request->rejection_reason,
                     'approved_by'      => auth()->id(),
                     'approved_at'      => now(),
+                ]);
+            } elseif ($approvable instanceof StockOpnameCount) {
+                $approvable->update([
+                    'status'           => 'rejected',
+                    'rejection_reason' => $request->rejection_reason,
+                    'confirmed_by'     => auth()->id(),
+                    'confirmed_at'     => now(),
                 ]);
             } elseif ($approvable instanceof PurchaseRequest) {
                 $approvable->update([
@@ -136,6 +147,11 @@ class ApprovalController extends Controller
             if ($approvable instanceof GoodsReceipt) {
                 $approvable->update([
                     'status'           => GoodsReceiptStatus::Revised,
+                    'rejection_reason' => $request->revision_reason,
+                ]);
+            } elseif ($approvable instanceof StockOpnameCount) {
+                $approvable->update([
+                    'status'           => 'revised',
                     'rejection_reason' => $request->revision_reason,
                 ]);
             } elseif ($approvable instanceof PurchaseRequest) {

@@ -25,6 +25,7 @@ use App\Http\Controllers\Purchase\PurchaseReportController;
 use App\Http\Controllers\Inventory\StockMovementController;
 use App\Http\Controllers\Inventory\WarehouseTransferController;
 use App\Http\Controllers\Inventory\StockOpnameController;
+use App\Http\Controllers\Inventory\StockOpnameCountController;
 use App\Http\Controllers\Inventory\StockDispositionController;
 use App\Http\Controllers\Inventory\InventoryReportController;
 // Sales
@@ -159,6 +160,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('transfers/{transfer}/ship', [WarehouseTransferController::class, 'ship'])->name('transfers.ship');
         Route::patch('transfers/{transfer}/receive', [WarehouseTransferController::class, 'receive'])->name('transfers.receive');
         Route::patch('transfers/{transfer}/cancel', [WarehouseTransferController::class, 'cancel'])->name('transfers.cancel');
+        Route::resource('stock-opnames', StockOpnameCountController::class);
+        Route::patch('stock-opnames/{stockOpname}/confirm', [StockOpnameCountController::class, 'confirm'])->name('stock-opnames.confirm');
+        Route::get('stock-opnames/{stockOpname}/pdf', [StockOpnameCountController::class, 'exportPdf'])->name('stock-opnames.pdf');
         Route::resource('opname', StockOpnameController::class)->only(['index', 'create', 'store', 'show']);
         Route::patch('opname/{opname}/complete', [StockOpnameController::class, 'complete'])->name('opname.complete');
         Route::resource('dispositions', StockDispositionController::class)->only(['index', 'create', 'store']);

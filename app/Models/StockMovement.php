@@ -47,6 +47,7 @@ class StockMovement extends Model
         try {
             return match ($this->reference_type) {
                 StockOpname::class, 'App\Models\StockOpname' => route('inventory.opname.show', $this->reference_id),
+                StockOpnameCount::class, 'App\Models\StockOpnameCount' => route('inventory.stock-opnames.show', $this->reference_id),
                 GoodsReceipt::class, 'App\Models\GoodsReceipt' => route('purchase.goods-receipts.show', $this->reference_id),
                 Delivery::class, 'App\Models\Delivery' => route('sales.deliveries.show', $this->reference_id),
                 WarehouseTransfer::class, 'App\Models\WarehouseTransfer' => route('inventory.transfers.show', $this->reference_id),

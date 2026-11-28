@@ -676,12 +676,13 @@ class JournalService
             return $existing;
         }
 
-        $opname->loadMissing(['items.product', 'warehouse']);
+        $opname->loadMissing(['items.product', 'warehouse', 'adjustmentAccount']);
 
         $lines = [];
-        $persediaan = $this->findAccount('1-1400'); // Persediaan Barang
-        $kerugian   = $this->findAccount('5-1600'); // Kerugian Selisih Stok Opname
-        $pendapatan = $this->findAccount('4-1500'); // Pendapatan Selisih Stok Opname
+        $persediaan = $this->findTopInterfaceAccount(['var_persediaan']) ?? $this->findAccount('1-1400'); // Persediaan Barang (var_persediaan paling atas)
+        $adjustmentCoa = $opname->adjustmentAccount;
+        $kerugian   = $adjustmentCoa ?: $this->findAccount('5-1600'); // Akun Stock Adjustment / Kerugian Selisih Stok Opname
+        $pendapatan = $adjustmentCoa ?: $this->findAccount('4-1500'); // Akun Stock Adjustment / Pendapatan Selisih Stok Opname
 
         foreach ($opname->items as $item) {
             $selisih = $item->physical_qty - $item->system_qty;
@@ -747,6 +748,38 @@ class JournalService
         );
 
         return $this->postEntry($entry);
+    }
+
+    /**
+     * Ambil akun aktif paling atas (urutan detail pertama) dari Interface Akuntansi.
+     */
+    private function findTopInterfaceAccount(array $lowerNames): ?ChartOfAccount
+    {
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($lowerNames) {
+                $q->where('status', true)
+                    ->where(function ($sub) use ($lowerNames) {
+                        $sub->whereIn(DB::raw('LOWER(value1)'), $lowerNames)
+                            ->orWhereIn(DB::raw('LOWER(code)'), $lowerNames);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->orderBy('id')->with('chartOfAccount');
+            }])
+            ->first();
+
+        if (!$interface) {
+            return null;
+        }
+
+        foreach ($interface->details as $detail) {
+            $coa = $detail->chartOfAccount;
+            if ($coa && $coa->is_active) {
+                return $coa;
+            }
+        }
+
+        return null;
     }
 
     /**

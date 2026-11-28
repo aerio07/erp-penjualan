@@ -53,6 +53,7 @@
             <option value="App\Models\PurchaseOrder" {{ request('approvable_type') === 'App\Models\PurchaseOrder' ? 'selected' : '' }}>Purchase Order</option>
             <option value="App\Models\GoodsReceipt" {{ request('approvable_type') === 'App\Models\GoodsReceipt' ? 'selected' : '' }}>Penerimaan Barang (LPB)</option>
             <option value="App\Models\SalesOrder" {{ request('approvable_type') === 'App\Models\SalesOrder' ? 'selected' : '' }}>Sales Order</option>
+            <option value="App\Models\StockOpnameCount" {{ request('approvable_type') === 'App\Models\StockOpnameCount' ? 'selected' : '' }}>Stock Opname</option>
         </select>
     </x-list-filter-bar>
 
@@ -79,7 +80,7 @@
                     @forelse($pendingApprovals as $app)
                     @php
                         $doc = $app->approvable;
-                        $docNum = $doc->receipt_number ?? $doc->po_number ?? $doc->so_number ?? $doc->pr_number ?? '#'.$app->approvable_id;
+                        $docNum = $doc->receipt_number ?? $doc->opname_number ?? $doc->po_number ?? $doc->so_number ?? $doc->pr_number ?? '#'.$app->approvable_id;
                         $docRoute = '#';
                         $docTypeLabel = 'Dokumen';
                         $badgeClass = 'badge-confirmed';
@@ -100,10 +101,15 @@
                             $docRoute = route('sales.orders.show', $app->approvable_id);
                             $docTypeLabel = 'SO';
                             $badgeClass = 'badge-info';
+                        } elseif ($app->approvable_type === 'App\Models\StockOpnameCount') {
+                            $docRoute = route('inventory.stock-opnames.show', $app->approvable_id);
+                            $docTypeLabel = 'OPN';
+                            $badgeClass = 'badge-confirmed';
                         }
                         $hasNoAmount = in_array($app->approvable_type, [
                             'App\Models\PurchaseRequest',
                             'App\Models\GoodsReceipt',
+                            'App\Models\StockOpnameCount',
                         ]);
                         $displayAmount = (float) (($app->amount > 0) ? $app->amount : ($doc->total_amount ?? 0));
                     @endphp
@@ -214,7 +220,7 @@
                     @forelse($myApprovals as $app)
                     @php
                         $doc = $app->approvable;
-                        $docNum = $doc->receipt_number ?? $doc->po_number ?? $doc->so_number ?? $doc->pr_number ?? ($app->approvable_id ? '#'.$app->approvable_id : '-');
+                        $docNum = $doc->receipt_number ?? $doc->opname_number ?? $doc->po_number ?? $doc->so_number ?? $doc->pr_number ?? ($app->approvable_id ? '#'.$app->approvable_id : '-');
                         $docRoute = '#';
                         $typeLabel = 'Dokumen';
                         $badgeClass = 'badge-confirmed';
@@ -235,10 +241,15 @@
                             $docRoute = $app->approvable_id ? route('sales.orders.show', $app->approvable_id) : '#';
                             $typeLabel = 'SO';
                             $badgeClass = 'badge-info';
+                        } elseif ($app->approvable_type === 'App\Models\StockOpnameCount') {
+                            $docRoute = $app->approvable_id ? route('inventory.stock-opnames.show', $app->approvable_id) : '#';
+                            $typeLabel = 'OPN';
+                            $badgeClass = 'badge-confirmed';
                         }
                         $hasNoAmount = in_array($app->approvable_type, [
                             'App\Models\PurchaseRequest',
                             'App\Models\GoodsReceipt',
+                            'App\Models\StockOpnameCount',
                         ]);
                         $displayAmount = (float) (($app->amount > 0) ? $app->amount : ($doc->total_amount ?? 0));
                         

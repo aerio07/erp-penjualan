@@ -10,6 +10,7 @@ use App\Models\PurchaseInvoice;
 use App\Models\SalesInvoice;
 use App\Models\Supplier;
 use App\Services\CreditNoteService;
+use App\Traits\ExportsPdfDocument;
 use App\Traits\HasListFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +21,7 @@ use Illuminate\View\View;
 
 class CreditNoteController extends Controller
 {
-    use HasListFilters;
+    use HasListFilters, ExportsPdfDocument;
 
     protected CreditNoteService $cnService;
 
@@ -419,7 +420,7 @@ class CreditNoteController extends Controller
         }
     }
 
-    public function print(CreditNote $creditNote): View|RedirectResponse
+    public function print(CreditNote $creditNote)
     {
         if (!$creditNote->isPosted()) {
             return redirect()->route('accounting.credit-notes.show', $creditNote)
@@ -427,6 +428,6 @@ class CreditNoteController extends Controller
         }
 
         $creditNote->load(['supplier', 'customer', 'invoices', 'accounts.debitAccount', 'accounts.creditAccount', 'creator', 'poster']);
-        return view('accounting.credit-notes.print', compact('creditNote'));
+        return $this->streamPdf('pdf.credit-note', compact('creditNote'), $creditNote->cn_number);
     }
 }
