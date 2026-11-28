@@ -205,6 +205,14 @@ class DebitNoteService
             return $dn;
         }
 
+        // Membatalkan DN posted = menghapus jurnalnya, setara unpost: khusus Super Admin & periode harus terbuka
+        if ($dn->isPosted()) {
+            if (!Auth::user()?->isSuperAdmin()) {
+                throw new RuntimeException("Debit Note yang sudah diposting hanya dapat dibatalkan oleh Super Admin.");
+            }
+            app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($dn->dn_date));
+        }
+
         return DB::transaction(function () use ($dn) {
             if ($dn->journal_entry_id) {
                 $je = JournalEntry::find($dn->journal_entry_id);

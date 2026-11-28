@@ -19,6 +19,7 @@
         :back-url="route('accounting.cash-bank-receipts.index')"
     >
         <x-slot:actions>
+            <x-unpost-button :document="$cashBankReceipt" />
             @if($cashBankReceipt->isDraft())
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-receipt"

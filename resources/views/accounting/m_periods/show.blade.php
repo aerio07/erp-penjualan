@@ -117,7 +117,12 @@
             <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
                 <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Tindakan Periode</div>
 
-                @if($period->isOpen())
+                @if(!auth()->user()->isSuperAdmin())
+                    <div class="w-full py-3 px-3 rounded-xl text-xs font-semibold bg-slate-50 text-slate-500 border border-slate-200 flex items-center justify-center gap-2 text-center">
+                        <i class="fa-solid fa-user-shield text-sm"></i>
+                        <span>Tutup / buka kembali periode hanya dapat dilakukan oleh Super Admin.</span>
+                    </div>
+                @elseif($period->isOpen())
                     @if($checklist['can_close'])
                     <form id="form-close-period" method="POST" action="{{ route('accounting.periods.close', $period) }}">
                         @csrf
@@ -378,6 +383,7 @@
     </div>
 
     {{-- Modal Reopen Periode --}}
+    @if(auth()->user()->isSuperAdmin())
     <template x-teleport="body">
         <div x-show="showReopenModal" 
              x-cloak 
@@ -419,5 +425,6 @@
             </div>
         </div>
     </template>
+    @endif
 </div>
 @endsection

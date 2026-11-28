@@ -23,6 +23,7 @@ class AccountingPeriodClosingTest extends TestCase
     use RefreshDatabase;
 
     protected User $adminUser;
+    protected User $superAdmin;
     protected JournalService $journalService;
     protected AccountingPeriodService $periodService;
 
@@ -34,6 +35,10 @@ class AccountingPeriodClosingTest extends TestCase
 
         $this->adminUser = User::factory()->create([
             'role' => 'admin',
+        ]);
+        // Closing & reopen periode khusus Super Admin
+        $this->superAdmin = User::factory()->create([
+            'role' => 'superadmin',
         ]);
 
         $this->journalService = app(JournalService::class);
@@ -223,7 +228,7 @@ class AccountingPeriodClosingTest extends TestCase
         $this->assertFalse($checklist['can_close']);
         $this->assertEquals(1, $checklist['draft_count']);
 
-        $response = $this->actingAs($this->adminUser)
+        $response = $this->actingAs($this->superAdmin)
             ->post(route('accounting.periods.close', $period));
 
         $response->assertSessionHas('error');
@@ -246,7 +251,7 @@ class AccountingPeriodClosingTest extends TestCase
         $checklist = $this->periodService->getClosingChecklist($period);
         $this->assertTrue($checklist['can_close']);
 
-        $response = $this->actingAs($this->adminUser)
+        $response = $this->actingAs($this->superAdmin)
             ->post(route('accounting.periods.close', $period));
 
         $response->assertRedirect(route('accounting.periods.show', $period));
@@ -254,12 +259,12 @@ class AccountingPeriodClosingTest extends TestCase
 
         $fresh = $period->fresh();
         $this->assertEquals('closed', $fresh->status);
-        $this->assertEquals($this->adminUser->id, $fresh->closed_by);
+        $this->assertEquals($this->superAdmin->id, $fresh->closed_by);
         $this->assertNotNull($fresh->closed_at);
     }
 
     /**
-     * Admin dapat membuka kembali (reopen) periode tertutup dengan mencantumkan alasan.
+     * Super Admin dapat membuka kembali (reopen) periode tertutup dengan mencantumkan alasan.
      */
     public function test_can_reopen_closed_period_with_reason(): void
     {
@@ -273,7 +278,7 @@ class AccountingPeriodClosingTest extends TestCase
             'closed_at'   => now()->subDays(5),
         ]);
 
-        $response = $this->actingAs($this->adminUser)
+        $response = $this->actingAs($this->superAdmin)
             ->post(route('accounting.periods.reopen', $period), [
                 'reopen_reason' => 'Perlu koreksi tagihan retur vendor yang tertunda',
             ]);
@@ -283,7 +288,7 @@ class AccountingPeriodClosingTest extends TestCase
 
         $fresh = $period->fresh();
         $this->assertEquals('open', $fresh->status);
-        $this->assertEquals($this->adminUser->id, $fresh->reopened_by);
+        $this->assertEquals($this->superAdmin->id, $fresh->reopened_by);
         $this->assertEquals('Perlu koreksi tagihan retur vendor yang tertunda', $fresh->reopen_reason);
         $this->assertNotNull($fresh->reopened_at);
 

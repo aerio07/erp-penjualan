@@ -24,6 +24,7 @@
         :back-url="route('accounting.debit-notes.index')"
     >
         <x-slot:actions>
+            <x-unpost-button :document="$debitNote" />
             @if($debitNote->isPosted())
             <a href="{{ route('accounting.debit-notes.print', $debitNote) }}" target="_blank" class="btn btn-secondary">
                 <i class="fa-solid fa-print"></i> Cetak Bukti

@@ -18,6 +18,7 @@
         :back-url="route('purchase.payments.index')"
     >
         <x-slot:actions>
+            <x-unpost-button :document="$payment" />
             @if($payment->isDraft())
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-payment"

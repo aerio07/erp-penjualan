@@ -11,6 +11,7 @@
         :back-url="route('sales.invoices.index')"
     >
         <x-slot:actions>
+<x-unpost-button :document="$invoice" />
 
 
             @if(in_array($invoice->status, [\App\Enums\SalesInvoiceStatus::Unpaid, \App\Enums\SalesInvoiceStatus::Partial, \App\Enums\SalesInvoiceStatus::Paid]))

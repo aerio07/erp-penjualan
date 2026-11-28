@@ -35,6 +35,7 @@
     >
         @if($invoice->isDraft())
         <x-slot:actions>
+            <x-unpost-button :document="$invoice" />
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-post-draft-invoice"
                 data-swal-title="Posting Jurnal Invoice"

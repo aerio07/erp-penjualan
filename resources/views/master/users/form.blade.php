@@ -37,7 +37,10 @@
                         <label class="form-label">Role <span style="color:var(--danger);">*</span></label>
                         <select name="role" class="form-control {{ $errors->has('role') ? 'is-invalid' : '' }}" required>
                             <option value="">-- Pilih Role --</option>
-                            @foreach(['admin' => 'Admin (Superuser)', 'purchasing' => 'Purchasing', 'gudang' => 'Gudang', 'sales' => 'Sales', 'finance' => 'Finance'] as $val => $label)
+                            @php
+                                $roleLabels = ['superadmin' => 'Super Admin (Closing & Unpost)', 'admin' => 'Admin', 'purchasing' => 'Purchasing', 'gudang' => 'Gudang', 'sales' => 'Sales', 'finance' => 'Finance'];
+                            @endphp
+                            @foreach(array_intersect_key($roleLabels, array_flip($assignableRoles ?? array_keys($roleLabels))) as $val => $label)
                             <option value="{{ $val }}" {{ old('role', $user->role ?? '') === $val ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>

@@ -136,7 +136,7 @@ class PurchaseRequestController extends Controller
         $status = 'draft';
 
         // Jika admin, izinkan pilih divisi manual; selain admin, kunci sesuai role user yang login
-        $division = (auth()->user()->role === 'admin' && $request->filled('division'))
+        $division = (auth()->user()->isAdmin() && $request->filled('division'))
             ? $request->division
             : (auth()->user()->division_name ?? 'Umum');
 
@@ -268,7 +268,7 @@ class PurchaseRequestController extends Controller
         ]);
 
         // Jika admin, izinkan update divisi; selain admin, pertahankan divisi dokumen / role user
-        $division = (auth()->user()->role === 'admin' && $request->filled('division'))
+        $division = (auth()->user()->isAdmin() && $request->filled('division'))
             ? $request->division
             : ($purchase_request->division ?? auth()->user()->division_name ?? 'Umum');
 
