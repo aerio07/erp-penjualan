@@ -15,6 +15,7 @@
     {{-- Filter Form --}}
     <div class="card mb-0">
         <div class="card-body p-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            @can('accounting.reports.balance-sheet.view')
             <form method="GET" action="{{ route('accounting.reports.balance-sheet') }}" class="flex flex-col sm:flex-row sm:items-end gap-3 w-full sm:w-auto">
                 <div class="w-full sm:w-56">
                     <label class="form-label">Per Tanggal (As of Date)</label>
@@ -26,6 +27,7 @@
                     </button>
                 </div>
             </form>
+            @endcan
 
             <div>
                 @if($isBalanced)

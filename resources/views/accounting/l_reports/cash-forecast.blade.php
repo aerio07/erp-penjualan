@@ -60,10 +60,12 @@
             <p>Estimasi posisi kas berdasarkan jadwal jatuh tempo piutang &amp; hutang yang belum lunas</p>
         </div>
         <div>
+            @can('accounting.reports.cash-flow.view')
             <a href="{{ route('accounting.reports.cash-flow') }}" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font-size: 12px; border-radius: 6px;">
                 <i class="fa-solid fa-arrow-left text-xs"></i>
                 <span>Laporan Arus Kas</span>
             </a>
+            @endcan
         </div>
     </div>
 
@@ -80,6 +82,7 @@
             <h3>Filter Proyeksi Kas</h3>
         </div>
         <div class="card-body">
+            @can('accounting.reports.cash-forecast.view')
             <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.cash-forecast') }}" @submit="submitView($event)">
                 <input type="hidden" name="view" value="1">
 
@@ -132,6 +135,7 @@
                     </a>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 

@@ -88,6 +88,7 @@
             <h3>Filter Status Pemenuhan PO</h3>
         </div>
         <div class="card-body">
+            @can('purchase.reports.fulfillment.view')
             <form x-ref="filterForm" method="GET" action="{{ route('purchase.reports.fulfillment') }}" @submit="submitView($event)">
                 <input type="hidden" name="view" value="1">
 
@@ -180,6 +181,7 @@
                     </a>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
@@ -393,9 +395,11 @@
 
                         {{-- Aksi --}}
                         <td style="text-align: center;" @click.stop>
+                            @can('purchase.orders.view')
                             <a href="{{ route('purchase.orders.show', $order) }}" class="btn btn-secondary btn-sm" title="Lihat Detail Purchase Order">
                                 <i class="fa-solid fa-arrow-up-right-from-square"></i>
                             </a>
+                            @endcan
                         </td>
                     </tr>
 
@@ -411,9 +415,11 @@
                                             Daftar LPB ({{ $order->goodsReceipts->count() }})
                                         </div>
                                         @if(in_array($order->status, [\App\Enums\PurchaseOrderStatus::Confirmed, \App\Enums\PurchaseOrderStatus::PartiallyReceived]) && $netReceived < $qtyOrdered)
+                                        @can('purchase.goods-receipts.create')
                                         <a href="{{ route('purchase.goods-receipts.create', ['po_id' => $order->id]) }}" class="btn btn-primary btn-sm" style="font-size: 11px; padding: 2px 8px;">
                                             + Buat LPB
                                         </a>
+                                        @endcan
                                         @endif
                                     </div>
                                     @if($order->goodsReceipts->isNotEmpty())
@@ -430,9 +436,11 @@
                                             @foreach($order->goodsReceipts as $grn)
                                             <tr>
                                                 <td>
+                                                    @can('purchase.goods-receipts.view')
                                                     <a href="{{ route('purchase.goods-receipts.show', $grn) }}" style="font-family: monospace; font-weight: 600; color: var(--primary); text-decoration: none;">
                                                         {{ $grn->receipt_number }}
                                                     </a>
+                                                    @endcan
                                                 </td>
                                                 <td>{{ $grn->received_date ? $grn->received_date->format('d/m/Y') : '-' }}</td>
                                                 <td style="text-align: center;">{{ $grn->items->count() }} item</td>
@@ -442,10 +450,12 @@
                                                             <i class="fa-solid fa-check"></i> Sudah Di-Invoice
                                                         </span>
                                                     @else
+                                                        @can('purchase.invoices.create')
                                                         <a href="{{ route('purchase.invoices.create', ['po_id' => $order->id, 'goods_receipt_id' => $grn->id]) }}" 
                                                            class="badge badge-warning" style="font-size: 10px; text-decoration: none;" title="Klik untuk terbitkan invoice">
                                                             <i class="fa-solid fa-clock"></i> Belum Di-Invoice &rarr;
                                                         </a>
+                                                        @endcan
                                                     @endif
                                                 </td>
                                             </tr>
@@ -481,9 +491,11 @@
                                             @foreach($order->returns as $ret)
                                             <tr>
                                                 <td>
+                                                    @can('purchase.returns.view')
                                                     <a href="{{ route('purchase.returns.show', $ret) }}" style="font-family: monospace; font-weight: 600; color: #dc2626; text-decoration: none;">
                                                         {{ $ret->return_number }}
                                                     </a>
+                                                    @endcan
                                                 </td>
                                                 <td>
                                                     <span style="font-family: monospace; font-size: 11px; color: var(--text-secondary);">
@@ -517,9 +529,11 @@
                                             Daftar Invoice ({{ $order->invoices->count() }})
                                         </div>
                                         @if($hasUnbilledLPB)
+                                        @can('purchase.invoices.create')
                                         <a href="{{ route('purchase.invoices.create', ['po_id' => $order->id]) }}" class="btn btn-primary btn-sm" style="font-size: 11px; padding: 2px 8px;">
                                             + Terbitkan Invoice
                                         </a>
+                                        @endcan
                                         @endif
                                     </div>
                                     @if($order->invoices->isNotEmpty())
@@ -537,9 +551,11 @@
                                             @foreach($order->invoices as $inv)
                                             <tr>
                                                 <td>
+                                                    @can('purchase.invoices.view')
                                                     <a href="{{ route('purchase.invoices.show', $inv) }}" style="font-family: monospace; font-weight: 600; color: var(--primary); text-decoration: none;">
                                                         {{ $inv->invoice_number }}
                                                     </a>
+                                                    @endcan
                                                 </td>
                                                 <td>
                                                     @if($inv->goodsReceipt)

@@ -9,9 +9,11 @@
         subtitle="Kelola akun dan hak akses pengguna sistem"
     >
         <x-slot:action>
+            @can('master.users.create')
             <a href="{{ route('master.users.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-user-plus"></i> Tambah User
             </a>
+            @endcan
         </x-slot:action>
     </x-page-header>
 
@@ -34,7 +36,7 @@
                 <i class="fa-solid fa-user-shield"></i>
             </div>
             <div class="value">{{ $count }}</div>
-            <div class="label">{{ ucfirst($role) }}</div>
+            <div class="label">{{ $roleNames[$role] ?? ucfirst($role) }}</div>
         </div>
         @endforeach
     </div>
@@ -79,7 +81,7 @@
                         <td style="text-align:center;">
                             @php $rc = $roleColors[$user->role] ?? ['bg'=>'#f1f5f9','color'=>'#64748b']; @endphp
                             <span style="display:inline-flex; align-items:center; gap:4px; padding:4px 12px; border-radius:20px; font-size:12px; font-weight:600; background:{{ $rc['bg'] }}; color:{{ $rc['color'] }};">
-                                {{ ucfirst($user->role) }}
+                                {{ $roleNames[$user->role] ?? ucfirst($user->role) }}
                             </span>
                         </td>
                         <td style="font-size:13px; color:var(--text-secondary);">{{ $user->created_at->format('d/m/Y') }}</td>
@@ -92,16 +94,22 @@
                         </td>
                         <td style="text-align:center;">
                             <div style="display:flex; gap:6px; justify-content:center;">
+                                @can('master.users.edit')
                                 <a href="{{ route('master.users.edit', $user) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
                                     <i class="fa-solid fa-pen"></i>
                                 </a>
+                                @endcan
                                 @if($user->id !== auth()->id())
+                                @can('master.users.delete')
                                 <button type="button" data-confirm-delete="del-user-{{ $user->id }}" data-name="{{ $user->name }} ({{ $user->email }})" class="btn btn-danger btn-sm btn-icon" title="Hapus">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
+                                @endcan
+                                @can('master.users.delete')
                                 <form id="del-user-{{ $user->id }}" method="POST" action="{{ route('master.users.destroy', $user) }}" style="display:none;">
                                     @csrf @method('DELETE')
                                 </form>
+                                @endcan
                                 @endif
                             </div>
                         </td>

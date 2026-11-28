@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Supplier" subtitle="Kelola semua data pemasok barang">
         <x-slot:actions>
+            @can('master.suppliers.create')
             <a href="{{ route('master.suppliers.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Tambah Supplier
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -35,15 +37,19 @@
         @forelse($suppliers as $s)
         <tr>
             <td style="font-weight:600;">
+                @can('master.suppliers.view')
                 <a href="{{ route('master.suppliers.show', $s) }}" style="color:var(--primary); text-decoration:none;" title="Lihat Detail Supplier">
                     {{ $s->code }}
                 </a>
+                @endcan
             </td>
             <td>
                 <div style="font-weight:600;">
+                    @can('master.suppliers.view')
                     <a href="{{ route('master.suppliers.show', $s) }}" style="color:inherit; text-decoration:none;" title="Lihat Detail Supplier">
                         {{ $s->name }}
                     </a>
+                    @endcan
                 </div>
             </td>
             <td>{{ $s->phone ?? '-' }}</td>
@@ -55,6 +61,7 @@
                 @endif
             </td>
             <td style="text-align:center;">
+                @can('master.suppliers.edit')
                 <form method="POST" action="{{ route('master.suppliers.toggle-status', $s) }}" style="display:inline;">
                     @csrf
                     @method('PATCH')
@@ -65,21 +72,30 @@
                         </span>
                     </button>
                 </form>
+                @endcan
             </td>
             <td class="col-actions">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('master.suppliers.view')
                     <a href="{{ route('master.suppliers.show', $s) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
+                    @can('master.suppliers.edit')
                     <a href="{{ route('master.suppliers.edit', $s) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('master.suppliers.delete')
                     <button type="button" data-confirm-delete="del-sup-{{ $s->id }}" data-name="{{ $s->name }} ({{ $s->code }})" class="btn btn-danger btn-sm btn-icon" title="Hapus">
                         <i class="fa-solid fa-trash"></i>
                     </button>
+                    @endcan
+                    @can('master.suppliers.delete')
                     <form id="del-sup-{{ $s->id }}" method="POST" action="{{ route('master.suppliers.destroy', $s) }}" style="display:none;">
                         @csrf @method('DELETE')
                     </form>
+                    @endcan
                 </div>
             </td>
         </tr>

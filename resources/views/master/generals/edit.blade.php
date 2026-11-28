@@ -6,9 +6,11 @@
 <div class="animate-in max-w-4xl mx-auto">
     <x-page-header title="Edit General Item" subtitle="Perbarui data parameter general item [{{ $general->code }}]">
         <x-slot:actions>
+            @can('master.generals.view')
             <a href="{{ route('master.generals.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-arrow-left mr-1"></i> Kembali ke Daftar
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -30,12 +32,15 @@
                 <p class="text-xs text-slate-500">Perbarui nilai kolom sesuai kebutuhan</p>
             </div>
             <div class="flex items-center gap-2">
+                @can('master.generals.view')
                 <a href="{{ route('master.generals.show', $general) }}" class="btn btn-secondary btn-sm" title="Lihat Mode Read-Only">
                     <i class="fa-solid fa-eye mr-1"></i> View Details
                 </a>
+                @endcan
             </div>
         </div>
 
+        @can('master.generals.edit')
         <form action="{{ route('master.generals.update', $general) }}" method="POST">
             @csrf
             @method('PUT')
@@ -105,6 +110,7 @@
                 </button>
             </div>
         </form>
+        @endcan
     </div>
 </div>
 @endsection

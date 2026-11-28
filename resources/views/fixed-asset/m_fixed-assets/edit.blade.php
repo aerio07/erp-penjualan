@@ -25,6 +25,7 @@
     </div>
     @endif
 
+    @can('accounting.fixed-assets.edit')
     <form method="POST" action="{{ route('accounting.fixed-assets.update', $fixedAsset) }}" enctype="multipart/form-data" novalidate>
         @csrf @method('PUT')
 
@@ -123,5 +124,6 @@
             </button>
         </div>
     </form>
+    @endcan
 </div>
 @endsection

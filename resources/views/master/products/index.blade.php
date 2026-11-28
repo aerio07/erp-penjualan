@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Produk" subtitle="Kelola semua master data produk">
         <x-slot:actions>
+            @can('master.products.create')
             <a href="{{ route('master.products.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Tambah Produk
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -45,9 +47,11 @@
         @forelse($products as $product)
         <tr>
             <td style="font-weight:600; white-space:nowrap;">
+                @can('master.products.view')
                 <a href="{{ route('master.products.show', $product) }}" style="color:var(--primary); text-decoration:none;" title="Lihat Detail Produk">
                     {{ $product->sku }}
                 </a>
+                @endcan
             </td>
             <td style="min-width:180px;">
                 <div style="display:flex; align-items:center; gap:10px;">
@@ -59,17 +63,21 @@
                         </div>
                     @endif
                     <div>
+                        @can('master.products.view')
                         <a href="{{ route('master.products.show', $product) }}" style="color:inherit; font-weight:600; text-decoration:none;" title="Lihat Detail Produk">
                             {{ $product->name }}
                         </a>
+                        @endcan
                     </div>
                 </div>
             </td>
             <td>
                 @if($product->productCategory)
+                    @can('master.categories.view')
                     <a href="{{ route('master.categories.show', $product->productCategory) }}" style="color:var(--primary); font-weight:500; text-decoration:none;">
                         {{ $product->productCategory->name }}
                     </a>
+                    @endcan
                 @else
                     {{ $product->category ?? '-' }}
                 @endif
@@ -95,6 +103,7 @@
             </td>
             <td style="text-align:center;">{{ $product->min_stock }}</td>
             <td style="text-align:center;">
+                @can('master.products.edit')
                 <form method="POST" action="{{ route('master.products.toggle-status', $product) }}" style="display:inline;">
                     @csrf
                     @method('PATCH')
@@ -105,21 +114,30 @@
                         </span>
                     </button>
                 </form>
+                @endcan
             </td>
             <td class="col-actions">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('master.products.view')
                     <a href="{{ route('master.products.show', $product) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
+                    @can('master.products.edit')
                     <a href="{{ route('master.products.edit', $product) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('master.products.delete')
                     <button type="button" data-confirm-delete="delete-product-{{ $product->id }}" data-name="{{ $product->name }} ({{ $product->sku }})" class="btn btn-danger btn-sm btn-icon" title="Hapus Produk">
                         <i class="fa-solid fa-trash"></i>
                     </button>
+                    @endcan
+                    @can('master.products.delete')
                     <form id="delete-product-{{ $product->id }}" method="POST" action="{{ route('master.products.destroy', $product) }}" style="display:none;">
                         @csrf @method('DELETE')
                     </form>
+                    @endcan
                 </div>
             </td>
         </tr>

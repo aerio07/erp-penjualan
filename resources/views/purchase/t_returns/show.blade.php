@@ -5,9 +5,11 @@
 @section('content')
 <div class="animate-in">
     @if($return->isDraft())
+    @can('purchase.returns.complete')
     <form id="form-complete-return" method="POST" action="{{ route('purchase.returns.complete', $return) }}" style="display:none;">
         @csrf @method('PATCH')
     </form>
+    @endcan
     @endif
 
     <x-page-header 
@@ -17,6 +19,7 @@
     >
         @if($return->isDraft())
         <x-slot:actions>
+            @can('purchase.returns.complete')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-complete-return"
                 data-swal-title="Selesaikan Retur Pembelian"
@@ -29,6 +32,7 @@
             >
                 <i class="fa-solid fa-check"></i> Selesaikan Retur & Potong Stok
             </button>
+            @endcan
         </x-slot:actions>
         @endif
     </x-page-header>

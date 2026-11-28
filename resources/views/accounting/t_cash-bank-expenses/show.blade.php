@@ -6,10 +6,12 @@
 <div class="animate-in">
     {{-- Hidden Forms for Actions --}}
     @if($cashBankExpense->isDraft())
+    @can('accounting.cash-bank-expenses.post')
     <form id="form-post-expense" method="POST" action="{{ route('accounting.cash-bank-expenses.post', $cashBankExpense) }}" style="display:none;">
         @csrf
         @method('PATCH')
     </form>
+    @endcan
     @endif
 
     <x-detail-header
@@ -21,6 +23,7 @@
         <x-slot:actions>
             <x-unpost-button :document="$cashBankExpense" />
             @if($cashBankExpense->isDraft())
+                @can('accounting.cash-bank-expenses.post')
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-expense"
                     data-swal-title="Posting Cash Bank Expense"
@@ -33,10 +36,13 @@
                 >
                     <i class="fa-solid fa-paper-plane"></i> Posting Pengeluaran
                 </button>
+                @endcan
             @elseif($cashBankExpense->isPosted())
+                @can('accounting.cash-bank-expenses.print')
                 <a href="{{ route('pdf.cash-bank-expense', $cashBankExpense) }}" target="_blank" class="btn btn-secondary">
                     <i class="fa-solid fa-file-pdf"></i> PDF
                 </a>
+                @endcan
             @endif
         </x-slot:actions>
     </x-detail-header>
@@ -131,9 +137,11 @@
                     <span>Diposting oleh <strong>{{ $cashBankExpense->poster->name }}</strong> pada {{ $cashBankExpense->posted_at?->format('d/m/Y H:i') }}</span>
                 </div>
                 @if($cashBankExpense->journal_entry_id)
+                @can('accounting.journals.view')
                 <a href="{{ route('accounting.journals.show', $cashBankExpense->journal_entry_id) }}" class="btn btn-sm btn-secondary" style="font-size:11.5px; text-decoration:none;">
                     <i class="fa-solid fa-book-journal-whills"></i> Lihat Jurnal ({{ $cashBankExpense->journalEntry?->entry_number }})
                 </a>
+                @endcan
                 @endif
             </div>
             @endif

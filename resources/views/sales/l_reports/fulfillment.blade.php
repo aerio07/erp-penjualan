@@ -88,6 +88,7 @@
             <h3>Filter Status Pemenuhan SO</h3>
         </div>
         <div class="card-body">
+            @can('sales.reports.fulfillment.view')
             <form x-ref="filterForm" method="GET" action="{{ route('sales.reports.fulfillment') }}" @submit="submitView($event)">
                 <input type="hidden" name="view" value="1">
 
@@ -179,6 +180,7 @@
                     </a>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
@@ -395,9 +397,11 @@
 
                         {{-- Aksi --}}
                         <td style="text-align: center;" @click.stop>
+                            @can('sales.orders.view')
                             <a href="{{ route('sales.orders.show', $order) }}" class="btn btn-secondary btn-sm" title="Lihat Detail Sales Order">
                                 <i class="fa-solid fa-arrow-up-right-from-square"></i>
                             </a>
+                            @endcan
                         </td>
                     </tr>
 
@@ -413,9 +417,11 @@
                                             Daftar Surat Jalan ({{ $order->deliveries->count() }})
                                         </div>
                                         @if(in_array($order->status, [\App\Enums\SalesOrderStatus::Confirmed, \App\Enums\SalesOrderStatus::PartiallyDelivered]) && $netDelivered < $qtyOrdered)
+                                        @can('sales.deliveries.create')
                                         <a href="{{ route('sales.deliveries.create', ['so_id' => $order->id]) }}" class="btn btn-primary btn-sm" style="font-size: 11px; padding: 2px 8px;">
                                             + Buat SJ
                                         </a>
+                                        @endcan
                                         @endif
                                     </div>
                                     @if($order->deliveries->isNotEmpty())
@@ -432,9 +438,11 @@
                                             @foreach($order->deliveries as $del)
                                             <tr>
                                                 <td>
+                                                    @can('sales.deliveries.view')
                                                     <a href="{{ route('sales.deliveries.show', $del) }}" style="font-family: monospace; font-weight: 600; color: var(--primary); text-decoration: none;">
                                                         {{ $del->delivery_number }}
                                                     </a>
+                                                    @endcan
                                                 </td>
                                                 <td>{{ $del->delivery_date->format('d/m/Y') }}</td>
                                                 <td style="text-align: center;">{{ $del->items->count() }} item</td>
@@ -444,10 +452,12 @@
                                                             <i class="fa-solid fa-check"></i> Sudah Di-Invoice
                                                         </span>
                                                     @else
+                                                        @can('sales.invoices.create')
                                                         <a href="{{ route('sales.invoices.create', ['so_id' => $order->id, 'delivery_id' => $del->id]) }}" 
                                                            class="badge badge-warning" style="font-size: 10px; text-decoration: none;" title="Klik untuk terbitkan invoice">
                                                             <i class="fa-solid fa-clock"></i> Belum Di-Invoice &rarr;
                                                         </a>
+                                                        @endcan
                                                     @endif
                                                 </td>
                                             </tr>
@@ -483,9 +493,11 @@
                                             @foreach($order->returns as $ret)
                                             <tr>
                                                 <td>
+                                                    @can('sales.returns.view')
                                                     <a href="{{ route('sales.returns.show', $ret) }}" style="font-family: monospace; font-weight: 600; color: #dc2626; text-decoration: none;">
                                                         {{ $ret->return_number }}
                                                     </a>
+                                                    @endcan
                                                 </td>
                                                 <td>
                                                     <span style="font-family: monospace; font-size: 11px; color: var(--text-secondary);">
@@ -519,9 +531,11 @@
                                             Daftar Invoice ({{ $order->invoices->count() }})
                                         </div>
                                         @if($hasUnbilledSJ)
+                                        @can('sales.invoices.create')
                                         <a href="{{ route('sales.invoices.create', ['so_id' => $order->id]) }}" class="btn btn-primary btn-sm" style="font-size: 11px; padding: 2px 8px;">
                                             + Terbitkan Invoice
                                         </a>
+                                        @endcan
                                         @endif
                                     </div>
                                     @if($order->invoices->isNotEmpty())
@@ -539,9 +553,11 @@
                                             @foreach($order->invoices as $inv)
                                             <tr>
                                                 <td>
+                                                    @can('sales.invoices.view')
                                                     <a href="{{ route('sales.invoices.show', $inv) }}" style="font-family: monospace; font-weight: 600; color: var(--primary); text-decoration: none;">
                                                         {{ $inv->invoice_number }}
                                                     </a>
+                                                    @endcan
                                                 </td>
                                                 <td>
                                                     @if($inv->delivery)

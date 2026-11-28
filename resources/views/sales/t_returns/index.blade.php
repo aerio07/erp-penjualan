@@ -8,9 +8,11 @@
         title="Retur Penjualan"
         subtitle="Pengembalian barang dari customer ke gudang">
         <x-slot:actions>
+            @can('sales.returns.create')
             <a href="{{ route('sales.returns.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat Retur Penjualan
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -46,9 +48,11 @@
         @forelse($returns as $r)
         <tr>
             <td>
+                @can('sales.returns.view')
                 <a href="{{ route('sales.returns.show', $r) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $r->return_number }}
                 </a>
+                @endcan
             </td>
             <td>{{ $r->delivery->delivery_number ?? '-' }}</td>
             <td>{{ $r->customer->name ?? '-' }}</td>
@@ -58,9 +62,11 @@
                 <x-status-badge :status="$r->status" />
             </td>
             <td class="col-actions text-center">
+                @can('sales.returns.view')
                 <a href="{{ route('sales.returns.show', $r) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                     <i class="fa-solid fa-eye"></i>
                 </a>
+                @endcan
             </td>
         </tr>
         @empty

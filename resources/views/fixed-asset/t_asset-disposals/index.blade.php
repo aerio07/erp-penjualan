@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Asset Disposal" subtitle="Pencatatan penghapusan, afkir, atau penjualan Fixed Asset beserta jurnal pelepasan">
         <x-slot:actions>
+            @can('accounting.asset-disposals.create')
             <a href="{{ route('accounting.asset-disposals.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat Asset Disposal
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -45,9 +47,11 @@
         <tr>
             <td style="color: var(--text-secondary); font-size: 12px;">{{ $disposals->firstItem() + $i }}</td>
             <td style="font-family: monospace; font-weight: 700;">
+                @can('accounting.asset-disposals.view')
                 <a href="{{ route('accounting.asset-disposals.show', $item) }}" style="color: var(--primary); text-decoration: none;">
                     {{ $item->disposal_number }}
                 </a>
+                @endcan
             </td>
             <td>{{ $item->disposal_date ? $item->disposal_date->format('d/m/Y') : '-' }}</td>
             <td>
@@ -78,15 +82,21 @@
             </td>
             <td class="col-actions text-center">
                 <div style="display: flex; gap: 6px; justify-content: center;">
+                    @can('accounting.asset-disposals.view')
                     <a href="{{ route('accounting.asset-disposals.show', $item) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
                     @if($item->isDraft())
+                        @can('accounting.asset-disposals.edit')
                         <a href="{{ route('accounting.asset-disposals.edit', $item) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
                             <i class="fa-solid fa-pen"></i>
                         </a>
+                        @endcan
+                        @can('accounting.asset-disposals.delete')
                         <form id="form-delete-ad-{{ $item->id }}" method="POST" action="{{ route('accounting.asset-disposals.destroy', $item) }}" style="display:inline;">
                             @csrf @method('DELETE')
+                            @can('accounting.asset-disposals.delete')
                             <button type="button" class="btn btn-danger btn-sm btn-icon" title="Hapus"
                                 data-confirm-swal="form-delete-ad-{{ $item->id }}"
                                 data-swal-title="Hapus Draft Asset Disposal"
@@ -99,7 +109,9 @@
                             >
                                 <i class="fa-solid fa-trash"></i>
                             </button>
+                            @endcan
                         </form>
+                        @endcan
                     @endif
                 </div>
             </td>

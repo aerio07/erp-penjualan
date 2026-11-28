@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Master General" subtitle="Kelola parameter umum, grup barang, dan referensi universal sistem">
         <x-slot:actions>
+            @can('master.generals.create')
             <a href="{{ route('master.generals.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus mr-1"></i> Tambah General Item
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -47,9 +49,11 @@
                 {{ $item->group }}
             </td>
             <td>
+                @can('master.generals.view')
                 <a href="{{ route('master.generals.show', $item) }}" class="hover:underline" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $item->code }}
                 </a>
+                @endcan
             </td>
             <td>
                 {{ $item->value1 ?? '-' }}
@@ -68,12 +72,17 @@
             </td>
             <td class="col-actions">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('master.generals.view')
                     <a href="{{ route('master.generals.show', $item) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
+                    @can('master.generals.edit')
                     <a href="{{ route('master.generals.edit', $item) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit Item">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('master.generals.delete')
                     <form method="POST" action="{{ route('master.generals.destroy', $item) }}" style="display:inline;" onsubmit="return confirm('Apakah Anda yakin ingin menghapus item [{{ $item->code }}]?')">
                         @csrf
                         @method('DELETE')
@@ -81,6 +90,7 @@
                             <i class="fa-solid fa-trash"></i>
                         </button>
                     </form>
+                    @endcan
                 </div>
             </td>
         </tr>

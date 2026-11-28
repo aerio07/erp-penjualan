@@ -133,6 +133,7 @@
                         <td style="text-align:center; width:185px;">
                             <div class="approval-actions">
                                 {{-- Form Setujui --}}
+                                @can('approvals.approve')
                                 <form id="approve-form-{{ $app->id }}" method="POST" action="{{ route('approvals.approve', $app) }}" style="display:inline; margin:0;">
                                     @csrf 
                                     @method('PATCH')
@@ -140,28 +141,33 @@
                                         <i class="fa-solid fa-check"></i> Setujui
                                     </button>
                                 </form>
+                                @endcan
 
                                 {{-- Form Revisi --}}
                                 <button type="button" class="btn btn-warning approval-btn" onclick="reviseApproval({{ $app->id }}, '{{ $docNum }}')" style="color:#78350f; background:#fde68a; border-color:#fcd34d;">
                                     <i class="fa-solid fa-rotate-left"></i> Revisi
                                 </button>
 
+                                @can('approvals.revise')
                                 <form id="revise-form-{{ $app->id }}" method="POST" action="{{ route('approvals.revise', $app) }}" style="display:none;">
                                     @csrf 
                                     @method('PATCH')
                                     <input type="hidden" name="revision_reason" id="revision-reason-{{ $app->id }}" value="">
                                 </form>
+                                @endcan
 
                                 {{-- Form Tolak --}}
                                 <button type="button" class="btn btn-danger approval-btn" onclick="rejectApproval({{ $app->id }}, '{{ $docNum }}')">
                                     <i class="fa-solid fa-ban"></i> Tolak
                                 </button>
 
+                                @can('approvals.reject')
                                 <form id="reject-form-{{ $app->id }}" method="POST" action="{{ route('approvals.reject', $app) }}" style="display:none;">
                                     @csrf 
                                     @method('PATCH')
                                     <input type="hidden" name="rejection_reason" id="rejection-reason-{{ $app->id }}" value="">
                                 </form>
+                                @endcan
                             </div>
                         </td>
                     </tr>

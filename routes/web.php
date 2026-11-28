@@ -10,6 +10,7 @@ use App\Http\Controllers\Master\SupplierController;
 use App\Http\Controllers\Master\CustomerController;
 use App\Http\Controllers\Master\ChartOfAccountController;
 use App\Http\Controllers\Master\UserController;
+use App\Http\Controllers\Master\RoleController;
 use App\Http\Controllers\Master\GeneralController;
 // Purchase
 use App\Http\Controllers\Purchase\PurchaseRequestController;
@@ -69,7 +70,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // =========================================================
     // MASTER DATA
     // =========================================================
-    Route::middleware('role:admin,purchasing,sales,gudang,finance')->prefix('master')->name('master.')->group(function () {
+    Route::middleware('permission')->prefix('master')->name('master.')->group(function () {
         Route::patch('products/{product}/toggle-status', [ProductController::class, 'toggleStatus'])->name('products.toggle-status');
         Route::resource('products', ProductController::class);
         Route::patch('categories/{category}/toggle-status', [ProductCategoryController::class, 'toggleStatus'])->name('categories.toggle-status');
@@ -83,19 +84,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('generals', GeneralController::class);
     });
 
-    Route::middleware('role:admin,finance')->prefix('master')->name('master.')->group(function () {
+    Route::middleware('permission')->prefix('master')->name('master.')->group(function () {
         Route::patch('chart-of-accounts/{chart_of_account}/toggle-status', [ChartOfAccountController::class, 'toggleStatus'])->name('chart-of-accounts.toggle-status');
         Route::resource('chart-of-accounts', ChartOfAccountController::class);
     });
 
-    Route::middleware('role:admin')->prefix('master')->name('master.')->group(function () {
+    Route::middleware('permission')->prefix('master')->name('master.')->group(function () {
         Route::resource('users', UserController::class);
+        // Role & Hak Akses (default khusus Super Admin, lihat Role::SUPERADMIN_ONLY)
+        Route::resource('roles', RoleController::class)->except(['show']);
     });
 
     // =========================================================
     // PURCHASE MODULE
     // =========================================================
-    Route::middleware('role:admin,purchasing,gudang,sales,finance')->prefix('purchase')->name('purchase.')->group(function () {
+    Route::middleware('permission')->prefix('purchase')->name('purchase.')->group(function () {
         Route::get('requests/{purchase_request}/items-json', [PurchaseRequestController::class, 'apiGetItems'])->name('requests.items-json');
         Route::patch('requests/{purchase_request}/submit', [PurchaseRequestController::class, 'submit'])->name('requests.submit');
         Route::patch('requests/{purchase_request}/approve', [PurchaseRequestController::class, 'approve'])->name('requests.approve');
@@ -104,13 +107,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('requests', PurchaseRequestController::class)->parameters(['requests' => 'purchase_request']);
     });
 
-    Route::middleware('role:admin,purchasing')->prefix('purchase')->name('purchase.')->group(function () {
+    Route::middleware('permission')->prefix('purchase')->name('purchase.')->group(function () {
         Route::get('demands', [ProcurementDemandController::class, 'index'])->name('demands.index');
         Route::resource('orders', PurchaseOrderController::class)->parameters(['orders' => 'purchase_order']);
         Route::patch('orders/{purchase_order}/confirm', [PurchaseOrderController::class, 'confirm'])->name('orders.confirm');
         Route::patch('orders/{purchase_order}/cancel', [PurchaseOrderController::class, 'cancel'])->name('orders.cancel');
 
-        Route::middleware('role:admin')->group(function () {
+        Route::middleware('permission')->group(function () {
             Route::patch('orders/{purchase_order}/approve', [PurchaseOrderController::class, 'approve'])->name('orders.approve');
             Route::patch('orders/{purchase_order}/revise',  [PurchaseOrderController::class, 'revise'])->name('orders.revise');
             Route::patch('orders/{purchase_order}/reject',  [PurchaseOrderController::class, 'reject'])->name('orders.reject');
@@ -122,22 +125,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
 
-    Route::middleware('role:admin,gudang')->prefix('purchase')->name('purchase.')->group(function () {
+    Route::middleware('permission')->prefix('purchase')->name('purchase.')->group(function () {
         Route::post('goods-receipts/{goods_receipt}/submit', [GoodsReceiptController::class, 'submit'])->name('goods-receipts.submit');
         Route::resource('goods-receipts', GoodsReceiptController::class);
     });
 
-    Route::middleware('role:admin,finance,purchasing')->prefix('purchase')->name('purchase.')->group(function () {
+    Route::middleware('permission')->prefix('purchase')->name('purchase.')->group(function () {
         Route::post('invoices/{invoice}/post', [PurchaseInvoiceController::class, 'post'])->name('invoices.post');
         Route::resource('invoices', PurchaseInvoiceController::class);
     });
 
-    Route::middleware('role:admin,finance')->prefix('purchase')->name('purchase.')->group(function () {
+    Route::middleware('permission')->prefix('purchase')->name('purchase.')->group(function () {
         Route::post('payments/{payment}/post', [PurchasePaymentController::class, 'post'])->name('payments.post');
         Route::resource('payments', PurchasePaymentController::class);
     });
 
-    Route::middleware('role:admin,purchasing,finance')->prefix('purchase')->name('purchase.')->group(function () {
+    Route::middleware('permission')->prefix('purchase')->name('purchase.')->group(function () {
         Route::get('reports/fulfillment', [PurchaseReportController::class, 'fulfillment'])->name('reports.fulfillment');
         Route::get('reports/fulfillment/pdf', [PurchaseReportController::class, 'fulfillmentPdf'])->name('reports.fulfillment.pdf');
         Route::get('reports/fulfillment/excel', [PurchaseReportController::class, 'fulfillmentExcel'])->name('reports.fulfillment.excel');
@@ -149,7 +152,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // =========================================================
     // INVENTORY MODULE
     // =========================================================
-    Route::middleware('role:admin,gudang')->prefix('inventory')->name('inventory.')->group(function () {
+    Route::middleware('permission')->prefix('inventory')->name('inventory.')->group(function () {
         Route::get('stock-card', [StockMovementController::class, 'stockCard'])->name('stock-card');
         Route::get('movements', [StockMovementController::class, 'index'])->name('movements.index');
         Route::resource('transfers', WarehouseTransferController::class)->except(['destroy']);
@@ -161,7 +164,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('dispositions', StockDispositionController::class)->only(['index', 'create', 'store']);
     });
 
-    Route::middleware('role:admin,gudang,purchasing,sales,finance')->prefix('inventory')->name('inventory.')->group(function () {
+    Route::middleware('permission')->prefix('inventory')->name('inventory.')->group(function () {
         Route::get('stock-summary', [StockMovementController::class, 'summary'])->name('stock-summary');
         Route::get('reports/returns-by-product', [InventoryReportController::class, 'returnsByProduct'])->name('reports.returns-by-product');
     });
@@ -169,12 +172,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // =========================================================
     // SALES MODULE
     // =========================================================
-    Route::middleware('role:admin,sales')->prefix('sales')->name('sales.')->group(function () {
+    Route::middleware('permission')->prefix('sales')->name('sales.')->group(function () {
         Route::resource('orders', SalesOrderController::class)->parameters(['orders' => 'sales_order']);
         Route::patch('orders/{sales_order}/confirm', [SalesOrderController::class, 'confirm'])->name('orders.confirm');
         Route::patch('orders/{sales_order}/cancel', [SalesOrderController::class, 'cancel'])->name('orders.cancel');
 
-        Route::middleware('role:admin')->group(function () {
+        Route::middleware('permission')->group(function () {
             Route::patch('orders/{sales_order}/approve', [SalesOrderController::class, 'approve'])->name('orders.approve');
             Route::patch('orders/{sales_order}/revise', [SalesOrderController::class, 'revise'])->name('orders.revise');
             Route::patch('orders/{sales_order}/reject', [SalesOrderController::class, 'reject'])->name('orders.reject');
@@ -185,12 +188,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('returns/{return}/complete', [SalesReturnController::class, 'complete'])->name('returns.complete');
     });
 
-    Route::middleware('role:admin,gudang')->prefix('sales')->name('sales.')->group(function () {
+    Route::middleware('permission')->prefix('sales')->name('sales.')->group(function () {
         Route::patch('deliveries/{delivery}/confirm-receipt', [DeliveryController::class, 'confirmReceipt'])->name('deliveries.confirm-receipt');
         Route::resource('deliveries', DeliveryController::class)->only(['index', 'create', 'store', 'show']);
     });
 
-    Route::middleware('role:admin,finance')->prefix('sales')->name('sales.')->group(function () {
+    Route::middleware('permission')->prefix('sales')->name('sales.')->group(function () {
         Route::patch('invoices/{invoice}/tax-invoice', [SalesInvoiceController::class, 'updateTaxInvoice'])->name('invoices.tax-invoice.update');
         Route::post('invoices/{invoice}/post', [SalesInvoiceController::class, 'post'])->name('invoices.post');
         Route::resource('invoices', SalesInvoiceController::class);
@@ -198,7 +201,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('payments', SalesPaymentController::class);
     });
 
-    Route::middleware('role:admin,sales,finance')->prefix('sales')->name('sales.')->group(function () {
+    Route::middleware('permission')->prefix('sales')->name('sales.')->group(function () {
         Route::get('reports/fulfillment', [SalesReportController::class, 'fulfillment'])->name('reports.fulfillment');
         Route::get('reports/fulfillment/pdf', [SalesReportController::class, 'fulfillmentPdf'])->name('reports.fulfillment.pdf');
         Route::get('reports/fulfillment/excel', [SalesReportController::class, 'fulfillmentExcel'])->name('reports.fulfillment.excel');
@@ -208,7 +211,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // =========================================================
     // ACCOUNTING MODULE
     // =========================================================
-    Route::middleware('role:admin,finance')->prefix('accounting')->name('accounting.')->group(function () {
+    Route::middleware('permission')->prefix('accounting')->name('accounting.')->group(function () {
         Route::resource('journals', JournalEntryController::class);
         Route::patch('journals/{journal}/post', [JournalEntryController::class, 'post'])->name('journals.post');
 
@@ -231,7 +234,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('periods/{period}', [PeriodController::class, 'show'])->name('periods.show');
 
         // Closing, Unclose (reopen) & Unpost hanya Super Admin
-        Route::middleware('role:superadmin')->group(function () {
+        Route::middleware('permission')->group(function () {
             Route::post('periods/{period}/close', [PeriodController::class, 'close'])->name('periods.close');
             Route::post('periods/{period}/reopen', [PeriodController::class, 'reopen'])->name('periods.reopen');
 
@@ -311,9 +314,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // =========================================================
-    // APPROVALS (Hanya Admin)
+    // APPROVALS (default: Admin, diatur di Role & Hak Akses)
     // =========================================================
-    Route::middleware('role:admin')->prefix('approvals')->name('approvals.')->group(function () {
+    Route::middleware('permission')->prefix('approvals')->name('approvals.')->group(function () {
         Route::get('/', [ApprovalController::class, 'index'])->name('index');
         Route::patch('{approval}/approve', [ApprovalController::class, 'approve'])->name('approve');
         Route::patch('{approval}/revise', [ApprovalController::class, 'revise'])->name('revise');
@@ -333,7 +336,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // =========================================================
     // PDF EXPORT
     // =========================================================
-    Route::middleware('role:admin,purchasing,sales,finance,gudang')->prefix('pdf')->name('pdf.')->group(function () {
+    Route::middleware('permission')->prefix('pdf')->name('pdf.')->group(function () {
         Route::get('purchase-request/{purchase_request}', [PurchaseRequestController::class, 'exportPdf'])->name('purchase-request');
         Route::get('purchase-order/{purchase_order}', [PurchaseOrderController::class, 'exportPdf'])->name('purchase-order');
         Route::get('purchase-invoice/{invoice}', [PurchaseInvoiceController::class, 'exportPdf'])->name('purchase-invoice');

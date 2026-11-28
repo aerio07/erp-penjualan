@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Interface Akun (COA)" subtitle="Pengaturan integrasi variabel sistem dengan daftar akun Chart of Accounts (COA)">
         <x-slot:actions>
+            @can('accounting.interfaces.create')
             <a href="{{ route('accounting.interfaces.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus mr-1"></i> Tambah Interface Baru
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -63,6 +65,7 @@
                 </span>
             </td>
             <td style="text-align:center;">
+                @can('accounting.interfaces.edit')
                 <form method="POST" action="{{ route('accounting.interfaces.toggle-status', $item) }}" style="display:inline;">
                     @csrf
                     @method('PATCH')
@@ -73,22 +76,31 @@
                         </span>
                     </button>
                 </form>
+                @endcan
             </td>
             <td class="col-actions">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('accounting.interfaces.view')
                     <a href="{{ route('accounting.interfaces.show', $item) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
+                    @can('accounting.interfaces.edit')
                     <a href="{{ route('accounting.interfaces.edit', $item) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit Interface">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('accounting.interfaces.delete')
                     <button type="button" data-confirm-delete="del-int-{{ $item->id }}" data-name="{{ $item->interfaceVariable?->value1 ?: $item->interfaceVariable?->code }}" class="btn btn-danger btn-sm btn-icon" title="Hapus Interface">
                         <i class="fa-solid fa-trash"></i>
                     </button>
+                    @endcan
+                    @can('accounting.interfaces.delete')
                     <form id="del-int-{{ $item->id }}" method="POST" action="{{ route('accounting.interfaces.destroy', $item) }}" style="display:none;">
                         @csrf
                         @method('DELETE')
                     </form>
+                    @endcan
                 </div>
             </td>
         </tr>

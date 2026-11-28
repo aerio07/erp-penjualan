@@ -9,12 +9,15 @@
         :subtitle="'Ref SO: ' . ($invoice->salesOrder->so_number ?? '-') . ($invoice->delivery ? ' · Ref SJ: ' . $invoice->delivery->delivery_number : '')"
     >
         <x-slot:actions>
+            @can('sales.invoices.view')
             <a href="{{ route('sales.invoices.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-arrow-left"></i> Kembali
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
+    @can('sales.invoices.edit')
     <form action="{{ route('sales.invoices.update', $invoice) }}" method="POST" id="editDraftForm">
         @csrf
         @method('PUT')
@@ -203,5 +206,6 @@
             submit-label="Simpan Perubahan Draft" 
         />
     </form>
+    @endcan
 </div>
 @endsection

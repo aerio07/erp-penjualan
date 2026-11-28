@@ -6,7 +6,7 @@
 <div class="animate-in">
     @php
         $latestApproval = $order->approvalRequests->sortByDesc('id')->first();
-        $isAdmin = auth()->user()->isAdmin();
+        $isAdmin = auth()->user()->can('sales.orders.approve');
         $canCreateDel = $order->canCreateDelivery();
         $hasUninvoicedDel = $order->deliveries->where('is_invoiced', false)->where('status', 'delivered')->count() > 0;
     @endphp
@@ -19,6 +19,7 @@
         <x-slot:actions>
             {{-- Workflow Status Action Buttons (Kiri) --}}
             @if($order->isDraft())
+                @can('sales.orders.cancel')
                 <button type="button" class="btn btn-danger"
                     data-confirm-swal="form-cancel-so"
                     data-swal-title="Batalkan Sales Order"
@@ -30,7 +31,9 @@
                 >
                     <i class="fa-solid fa-ban"></i> Batalkan SO
                 </button>
+                @endcan
 
+                @can('sales.orders.confirm')
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-confirm-so"
                     data-swal-title="Konfirmasi Sales Order"
@@ -43,22 +46,29 @@
                 >
                     <i class="fa-solid fa-check"></i> Konfirmasi SO Sekarang
                 </button>
+                @endcan
             @elseif($order->isConfirmed())
                 @if($canCreateDel)
+                @can('sales.deliveries.create')
                 <a href="{{ route('sales.deliveries.create', ['so_id' => $order->id]) }}" class="btn btn-primary">
                     <i class="fa-solid fa-truck-fast"></i> Buat Surat Jalan
                 </a>
+                @endcan
                 @endif
             @elseif($order->status === \App\Enums\SalesOrderStatus::PartiallyDelivered)
                 @if($canCreateDel)
+                @can('sales.deliveries.create')
                 <a href="{{ route('sales.deliveries.create', ['so_id' => $order->id]) }}" class="btn btn-primary">
                     <i class="fa-solid fa-truck-fast"></i> Buat Surat Jalan (Sisa)
                 </a>
+                @endcan
                 @endif
                 @if($hasUninvoicedDel)
+                @can('sales.invoices.create')
                 <a href="{{ route('sales.invoices.create', ['so_id' => $order->id]) }}" class="btn btn-success">
                     <i class="fa-solid fa-file-invoice-dollar"></i> Terbitkan Invoice
                 </a>
+                @endcan
                 @endif
             @endif
 
@@ -73,14 +83,18 @@
 
             {{-- Utilities (Kanan): Kembali & PDF --}}
 
+            @can('sales.orders.view')
             <a href="{{ route('sales.orders.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-arrow-left"></i> Kembali
             </a>
+            @endcan
 
             @if(in_array($order->status, [\App\Enums\SalesOrderStatus::Confirmed, \App\Enums\SalesOrderStatus::PartiallyDelivered, \App\Enums\SalesOrderStatus::Done]))
+            @can('sales.orders.print')
             <a href="{{ route('pdf.sales-order', $order) }}" class="btn btn-secondary" target="_blank">
                 <i class="fa-solid fa-file-pdf"></i> PDF
             </a>
+            @endcan
             @endif
         </x-slot:actions>
     </x-detail-header>
@@ -299,9 +313,11 @@
                     </p>
                 </div>
                 @if($order->canCreateDelivery())
+                @can('sales.deliveries.create')
                 <a href="{{ route('sales.deliveries.create', ['so_id' => $order->id]) }}" class="btn btn-primary btn-sm">
                     <i class="fa-solid fa-truck-fast"></i> Buat Surat Jalan
                 </a>
+                @endcan
                 @endif
             </div>
 
@@ -382,12 +398,16 @@
 
     {{-- Hidden Action Forms for Workflow Submission --}}
     @if($order->isDraft())
+    @can('sales.orders.cancel')
     <form id="form-cancel-so" method="POST" action="{{ route('sales.orders.cancel', $order) }}" style="display:none;">
         @csrf @method('PATCH')
     </form>
+    @endcan
+    @can('sales.orders.confirm')
     <form id="form-confirm-so" method="POST" action="{{ route('sales.orders.confirm', $order) }}" style="display:none;">
         @csrf @method('PATCH')
     </form>
+    @endcan
     @endif
 </div>
 @endsection

@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Kredit Note" subtitle="Pencatatan penyesuaian potongan piutang pelanggan (AR) dan hutang supplier (AP)">
         <x-slot:actions>
+            @can('accounting.credit-notes.create')
             <a href="{{ route('accounting.credit-notes.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat Kredit Note
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -61,9 +63,11 @@
         <tr>
             <td style="color:var(--text-secondary); font-size:12px;">{{ $creditNotes->firstItem() + $i }}</td>
             <td>
+                @can('accounting.credit-notes.view')
                 <a href="{{ route('accounting.credit-notes.show', $cn) }}" style="color:var(--primary); font-weight:700; text-decoration:none; font-family:monospace;">
                     {{ $cn->cn_number }}
                 </a>
+                @endcan
             </td>
             <td style="text-align:center; color:var(--text-secondary); font-family:monospace; font-size:12px;">
                 {{ $cn->draft_number ?: $cn->id }}

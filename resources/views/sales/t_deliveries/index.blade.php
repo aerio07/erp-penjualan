@@ -8,9 +8,11 @@
         title="Surat Jalan"
         subtitle="Bukti pengiriman fisik barang ke lokasi customer">
         <x-slot:actions>
+            @can('sales.deliveries.create')
             <a href="{{ route('sales.deliveries.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat Surat Jalan
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -53,15 +55,19 @@
         @forelse($deliveries as $del)
         <tr>
             <td>
+                @can('sales.deliveries.view')
                 <a href="{{ route('sales.deliveries.show', $del) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $del->delivery_number }}
                 </a>
+                @endcan
             </td>
             <td>
                 @if($del->salesOrder)
+                @can('sales.orders.view')
                 <a href="{{ route('sales.orders.show', $del->salesOrder) }}" style="color:var(--text-primary); text-decoration:none; font-weight:500;">
                     {{ $del->salesOrder->so_number }}
                 </a>
+                @endcan
                 @else
                 -
                 @endif
@@ -88,13 +94,17 @@
             </td>
             <td>
                 @if($del->is_invoiced)
+                    @can('sales.invoices.view')
                     <a href="{{ route('sales.invoices.show', $del->sales_invoice_id) }}" class="badge badge-info" style="text-decoration:none;" title="Lihat Invoice Penjualan">
                         <i class="fa-solid fa-file-invoice"></i> Invoiced
                     </a>
+                    @endcan
                 @elseif($del->isDelivered())
+                    @can('sales.invoices.create')
                     <a href="{{ route('sales.invoices.create', ['so_id' => $del->sales_order_id, 'delivery_id' => $del->id]) }}" class="badge badge-pending" style="text-decoration:none;" title="Barang sudah sampai, klik untuk terbitkan invoice">
                         <i class="fa-solid fa-plus"></i> Siap Ditagih
                     </a>
+                    @endcan
                 @else
                     <span class="badge" style="background:#f1f5f9; color:#64748b;" title="Barang belum sampai, invoice tidak dapat diterbitkan terlebih dahulu">
                         <i class="fa-solid fa-hourglass-start"></i> Belum Diterima
@@ -103,13 +113,17 @@
             </td>
             <td class="col-actions text-center">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('sales.deliveries.view')
                     <a href="{{ route('sales.deliveries.show', $del) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
                     @if(!$del->isCancelled())
+                    @can('sales.deliveries.print')
                     <a href="{{ route('pdf.delivery', $del) }}" class="btn btn-secondary btn-sm btn-icon" title="Cetak Surat Jalan" target="_blank">
                         <i class="fa-solid fa-file-pdf"></i>
                     </a>
+                    @endcan
                     @endif
                 </div>
             </td>

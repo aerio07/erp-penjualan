@@ -12,15 +12,18 @@
 <div class="animate-in flex flex-col gap-6 ledger-report-page">
     <x-page-header title="Buku Besar (General Ledger)" subtitle="Riwayat mutasi debet/kredit dan saldo berjalan per akun akuntansi">
         <x-slot:actions>
+            @can('accounting.reports.ledger.print')
             <a href="{{ route('accounting.reports.ledger.pdf', request()->query()) }}" target="_blank" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-file-pdf"></i> PDF Laporan
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
     {{-- Filter Form --}}
     <div class="card mb-0 ledger-filter-card">
         <div class="card-body p-0">
+            @can('accounting.reports.ledger.view')
             <form method="GET" action="{{ route('accounting.reports.ledger') }}" class="flex flex-col sm:flex-row flex-wrap sm:items-end gap-3">
                 <div class="w-full sm:flex-1 sm:min-w-[260px]">
                     <label class="form-label">Pilih Akun COA <span class="text-rose-600">*</span></label>
@@ -49,6 +52,7 @@
                     </button>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
@@ -96,9 +100,11 @@
                     <tr>
                         <td>{{ $line->journalEntry->entry_date->format('d/m/Y') }}</td>
                         <td style="font-weight:600;">
+                            @can('accounting.journals.view')
                             <a href="{{ route('accounting.journals.show', $line->journalEntry->id) }}" class="ledger-ref-link" style="color:var(--primary); text-decoration:none;">
                                 {{ $line->journalEntry->entry_number }}
                             </a>
+                            @endcan
                         </td>
                         <td>
                             <div>{{ $line->description ?? $line->journalEntry->description }}</div>

@@ -66,6 +66,7 @@
             <h3>Filter Hutang Jatuh Tempo</h3>
         </div>
         <div class="card-body">
+            @can('accounting.reports.payables-upcoming.view')
             <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.payables-upcoming') }}" @submit="submitView($event)" novalidate>
                 <input type="hidden" name="view" value="1">
 
@@ -134,6 +135,7 @@
                     </a>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
@@ -265,9 +267,11 @@
                                 Rp {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
                             </td>
                             <td style="text-align: center;">
+                                @can('purchase.invoices.view')
                                 <a href="{{ route('purchase.invoices.show', $inv) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail Invoice">
                                     <i class="fa-solid fa-eye"></i>
                                 </a>
+                                @endcan
                             </td>
                         </tr>
                         @empty

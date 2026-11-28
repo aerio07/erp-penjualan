@@ -6,14 +6,16 @@
 <div class="animate-in">
     @php
         $latestApproval = $order->approvalRequests->sortByDesc('id')->first();
-        $isAdmin = auth()->user()->isAdmin();
+        $isAdmin = auth()->user()->can('purchase.orders.approve');
     @endphp
 
     {{-- Hidden forms for workflow actions --}}
     @if($order->isDraft())
+    @can('purchase.orders.confirm')
     <form id="form-confirm-po" method="POST" action="{{ route('purchase.orders.confirm', $order) }}" style="display:none;">
         @csrf @method('PATCH')
     </form>
+    @endcan
     @endif
 
     <x-page-header 
@@ -23,6 +25,7 @@
     >
         @if($order->isDraft())
         <x-slot:actions>
+            @can('purchase.orders.confirm')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-confirm-po"
                 data-swal-title="Konfirmasi Purchase Order"
@@ -35,6 +38,7 @@
             >
                 <i class="fa-solid fa-check"></i> Konfirmasi PO
             </button>
+            @endcan
         </x-slot:actions>
         @endif
     </x-page-header>
@@ -132,9 +136,11 @@
                     <div style="grid-column: span 2;">
                         <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Referensi Purchase Request (PR)</div>
                         <div style="font-weight:600;">
+                            @can('purchase.requests.view')
                             <a href="{{ route('purchase.requests.show', $order->purchaseRequest) }}" style="color:var(--primary); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
                                 <i class="fa-solid fa-file-invoice"></i> {{ $order->purchaseRequest->pr_number }}
                             </a>
+                            @endcan
                             <span style="font-size:12px; color:var(--text-secondary); margin-left:6px; font-weight:normal;">(Divisi {{ $order->purchaseRequest->division ?? 'Umum' }})</span>
                         </div>
                     </div>
@@ -200,9 +206,11 @@
                     <div style="font-size:12px; font-weight:600; color:#7c3aed; margin-bottom:4px;">LPB Terkait</div>
                     @foreach($order->goodsReceipts as $grn)
                     <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+                        @can('purchase.goods-receipts.view')
                         <a href="{{ route('purchase.goods-receipts.show', $grn) }}" style="font-size:13px; color:#4c1d95; text-decoration:none; font-weight:500;">
                             <i class="fa-solid fa-file-lines"></i> {{ $grn->receipt_number }} · {{ $grn->received_date->format('d/m/Y') }}
                         </a>
+                        @endcan
                         @if($grn->is_invoiced)
                             <span class="badge badge-done" style="font-size:10px; padding:2px 8px;">Sudah Diinvoice</span>
                         @else
@@ -295,9 +303,11 @@
                     @foreach($order->invoices as $inv)
                     <tr>
                         <td>
+                            @can('purchase.invoices.view')
                             <a href="{{ route('purchase.invoices.show', $inv) }}" style="font-weight:600; color:var(--primary); text-decoration:none;">
                                 {{ $inv->invoice_number }}
                             </a>
+                            @endcan
                             @if($inv->supplier_invoice_number)
                                 <div style="font-size:11px; color:var(--text-secondary);">Inv Sup: {{ $inv->supplier_invoice_number }}</div>
                             @endif

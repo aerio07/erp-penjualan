@@ -82,6 +82,7 @@
             <h3>Filter Rekap Pembelian per Barang</h3>
         </div>
         <div class="card-body">
+            @can('purchase.reports.recap-by-product.view')
             <form x-ref="filterForm" method="GET" action="{{ route('purchase.reports.recap-by-product') }}" @submit="submitView($event)">
                 <input type="hidden" name="view" value="1">
 
@@ -147,6 +148,7 @@
                     </a>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 

@@ -28,6 +28,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Hak akses dinamis: @can('sales.invoices.create') / $user->can(...) dicek ke Role & Hak Akses.
+        // Super Admin selalu lolos. Ability tanpa titik dibiarkan ke Gate/Policy biasa.
+        \Illuminate\Support\Facades\Gate::before(function ($user, string $ability) {
+            if ($user->isSuperAdmin()) {
+                return true;
+            }
+            return str_contains($ability, '.') && $user->hasPermission($ability) ? true : null;
+        });
+
         Blade::directive('rupiah', function ($expression) {
             return "<?php echo rupiah($expression); ?>";
         });

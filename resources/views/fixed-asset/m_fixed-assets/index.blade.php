@@ -6,9 +6,11 @@
 <div class="animate-in">
     <x-page-header title="Master Asset" subtitle="Daftar unit aset tetap beserta tipe asset, foto, dan statusnya">
         <x-slot:actions>
+            @can('accounting.fixed-assets.create')
             <a href="{{ route('accounting.fixed-assets.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Tambah Asset
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -71,9 +73,11 @@
                 @endif
             </td>
             <td style="font-family: monospace; font-weight: 700;">
+                @can('accounting.fixed-assets.view')
                 <a href="{{ route('accounting.fixed-assets.show', $asset) }}" style="color: var(--primary); text-decoration: none;">
                     {{ $asset->asset_code }}
                 </a>
+                @endcan
             </td>
             <td>
                 @if($asset->category)
@@ -91,18 +95,24 @@
             </td>
             <td class="col-actions text-center">
                 <div style="display: flex; gap: 6px; justify-content: center;">
+                    @can('accounting.fixed-assets.view')
                     <a href="{{ route('accounting.fixed-assets.show', $asset) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail Asset">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
+                    @can('accounting.fixed-assets.edit')
                     <a href="{{ route('accounting.fixed-assets.edit', $asset) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit Asset">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('accounting.fixed-assets.delete')
                     <form method="POST" action="{{ route('accounting.fixed-assets.destroy', $asset) }}" style="display:inline;" onsubmit="return confirm('Hapus master asset {{ $asset->asset_code }}?')">
                         @csrf @method('DELETE')
                         <button type="submit" class="btn btn-danger btn-sm btn-icon" title="Hapus Asset">
                             <i class="fa-solid fa-trash"></i>
                         </button>
                     </form>
+                    @endcan
                 </div>
             </td>
         </tr>

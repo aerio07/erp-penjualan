@@ -11,12 +11,16 @@
     >
         <x-slot:action>
             <div style="display:flex; gap:8px;">
+                @can('inventory.stock-summary.view')
                 <a href="{{ route('inventory.stock-summary') }}" class="btn btn-secondary">
                     <i class="fa-solid fa-boxes-stacked"></i> Ringkasan Stok
                 </a>
+                @endcan
+                @can('purchase.orders.create')
                 <a href="{{ route('purchase.orders.create') }}" class="btn btn-primary">
                     <i class="fa-solid fa-plus"></i> Buat PO Baru
                 </a>
+                @endcan
             </div>
         </x-slot:action>
     </x-page-header>
@@ -143,10 +147,12 @@
                             <strong>{{ $cp['orders_count'] }}</strong> Sales Order
                         </td>
                         <td style="text-align:center;">
+                            @can('purchase.orders.create')
                             <a href="{{ route('purchase.orders.create', ['product_id' => $cp['product']->id, 'qty' => max(1, $cp['net_needed']), 'demand_ids' => $cp['demand_ids']]) }}" 
                                class="btn btn-primary btn-sm">
                                 <i class="fa-solid fa-cart-plus"></i> Buat PO Pengadaan
                             </a>
+                            @endcan
                         </td>
                     </tr>
                     @empty
@@ -179,11 +185,21 @@
                 </p>
             </div>
             <div style="display:flex; gap:6px;">
+                @can('purchase.demands.view')
                 <a href="{{ route('purchase.demands.index', ['status' => 'active']) }}" class="btn btn-sm {{ $status === 'active' ? 'btn-primary' : 'btn-secondary' }}">Aktif (Pending + Ordered)</a>
+                @endcan
+                @can('purchase.demands.view')
                 <a href="{{ route('purchase.demands.index', ['status' => 'pending']) }}" class="btn btn-sm {{ $status === 'pending' ? 'btn-primary' : 'btn-secondary' }}">Pending PO</a>
+                @endcan
+                @can('purchase.demands.view')
                 <a href="{{ route('purchase.demands.index', ['status' => 'ordered']) }}" class="btn btn-sm {{ $status === 'ordered' ? 'btn-primary' : 'btn-secondary' }}">Sudah PO</a>
+                @endcan
+                @can('purchase.demands.view')
                 <a href="{{ route('purchase.demands.index', ['status' => 'fulfilled']) }}" class="btn btn-sm {{ $status === 'fulfilled' ? 'btn-primary' : 'btn-secondary' }}">Selesai</a>
+                @endcan
+                @can('purchase.demands.view')
                 <a href="{{ route('purchase.demands.index', ['status' => 'all']) }}" class="btn btn-sm {{ $status === 'all' ? 'btn-primary' : 'btn-secondary' }}">Semua</a>
+                @endcan
             </div>
         </div>
 
@@ -210,9 +226,11 @@
                         </td>
                         <td>
                             @if($demand->salesOrder)
+                            @can('sales.orders.view')
                             <a href="{{ route('sales.orders.show', $demand->sales_order_id) }}" style="font-family:monospace; font-weight:600; color:var(--primary); text-decoration:none;">
                                 {{ $demand->salesOrder->so_number }}
                             </a>
+                            @endcan
                             @else
                             -
                             @endif
@@ -254,9 +272,11 @@
                         </td>
                         <td>
                             @if($demand->purchaseOrder)
+                            @can('purchase.orders.view')
                             <a href="{{ route('purchase.orders.show', $demand->purchase_order_id) }}" style="font-family:monospace; font-weight:600; color:var(--primary); text-decoration:none;">
                                 {{ $demand->purchaseOrder->po_number }}
                             </a>
+                            @endcan
                             <div style="font-size:11px; color:var(--text-secondary);">{{ $demand->purchaseOrder->supplier->name ?? '-' }}</div>
                             @else
                             <span style="color:var(--text-secondary); font-style:italic; font-size:12px;">Belum dibuatkan PO</span>

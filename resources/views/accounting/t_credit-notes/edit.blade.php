@@ -15,6 +15,7 @@
     </div>
     @endif
 
+    @can('accounting.credit-notes.edit')
     <form method="POST" action="{{ route('accounting.credit-notes.update', $creditNote) }}" id="cn-form"
           @keydown.enter="if ($event.target.tagName === 'INPUT') { $event.preventDefault(); $event.target.blur(); }"
           @submit="beforeSubmit($event)">
@@ -185,6 +186,7 @@
             submit-label="Simpan Perubahan" 
         />
     </form>
+    @endcan
 
     {{-- Modal List Faktur yang Belum Lunas --}}
     <div x-cloak class="modal-backdrop"

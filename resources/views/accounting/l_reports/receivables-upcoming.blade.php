@@ -52,12 +52,16 @@
             <p>Daftar tagihan penjualan yang mendekati jatuh tempo (belum telat) untuk tindakan penagihan proaktif</p>
         </div>
         <div class="flex flex-wrap gap-2">
+            @can('accounting.reports.cash-forecast.view')
             <a href="{{ route('accounting.reports.cash-forecast') }}" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-chart-line"></i> Proyeksi Kas
             </a>
+            @endcan
+            @can('accounting.reports.receivables.view')
             <a href="{{ route('accounting.reports.receivables') }}" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-clock-rotate-left"></i> Umur Piutang (AR Aging)
             </a>
+            @endcan
         </div>
     </div>
 
@@ -74,6 +78,7 @@
             <h3>Filter Piutang Jatuh Tempo</h3>
         </div>
         <div class="card-body">
+            @can('accounting.reports.receivables-upcoming.view')
             <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.receivables-upcoming') }}" @submit="submitView($event)" novalidate>
                 <input type="hidden" name="view" value="1">
 
@@ -142,6 +147,7 @@
                     </a>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
@@ -273,9 +279,11 @@
                                 Rp {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
                             </td>
                             <td style="text-align: center;">
+                                @can('sales.invoices.view')
                                 <a href="{{ route('sales.invoices.show', $inv) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail Invoice">
                                     <i class="fa-solid fa-eye"></i>
                                 </a>
+                                @endcan
                             </td>
                         </tr>
                         @empty

@@ -9,9 +9,11 @@
         subtitle="Daftar pengajuan pengadaan barang dari seluruh divisi internal perusahaan"
     >
         <x-slot:actions>
+            @can('purchase.requests.create')
             <a href="{{ route('purchase.requests.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat PR Baru
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -45,9 +47,11 @@
         @forelse($purchaseRequests as $pr)
         <tr>
             <td>
+                @can('purchase.requests.view')
                 <a href="{{ route('purchase.requests.show', $pr) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $pr->pr_number }}
                 </a>
+                @endcan
             </td>
             <td>{{ $pr->division ?? 'Umum' }}</td>
             <td>{{ $pr->request_date ? $pr->request_date->format('d/m/Y') : '-' }}</td>
@@ -66,30 +70,40 @@
             </td>
             <td class="col-actions">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('purchase.requests.view')
                     <a href="{{ route('purchase.requests.show', $pr) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
 
                     @if($pr->isConfirmed() || $pr->isDone())
+                    @can('purchase.requests.print')
                     <a href="{{ route('pdf.purchase-request', $pr) }}" class="btn btn-secondary btn-sm btn-icon" title="Export PDF" target="_blank">
                         <i class="fa-solid fa-file-pdf"></i>
                     </a>
+                    @endcan
                     @endif
 
                     @if($pr->isDraft() || $pr->isRevised() || $pr->isRejected())
+                    @can('purchase.requests.edit')
                     <a href="{{ route('purchase.requests.edit', $pr) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit PR">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
                     @endif
 
                     @if($pr->isDraft() || $pr->isRevised())
+                    @can('purchase.requests.delete')
                     <button type="button" data-confirm-delete="delete-pr-{{ $pr->id }}" data-name="Purchase Request {{ $pr->pr_number }}" class="btn btn-danger btn-sm btn-icon" title="Hapus">
                         <i class="fa-solid fa-trash"></i>
                     </button>
+                    @endcan
+                    @can('purchase.requests.delete')
                     <form id="delete-pr-{{ $pr->id }}" method="POST" action="{{ route('purchase.requests.destroy', $pr) }}" style="display:none;">
                         @csrf
                         @method('DELETE')
                     </form>
+                    @endcan
                     @endif
                 </div>
             </td>

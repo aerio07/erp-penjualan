@@ -5,9 +5,11 @@
 @section('content')
 <div class="animate-in">
     @if($goodsReceipt->canSubmitApproval())
+    @can('purchase.goods-receipts.submit')
     <form id="form-submit-grn" method="POST" action="{{ route('purchase.goods-receipts.submit', $goodsReceipt) }}" style="display:none;">
         @csrf
     </form>
+    @endcan
     @endif
 
     <x-page-header 
@@ -17,6 +19,7 @@
     >
         @if($goodsReceipt->canSubmitApproval())
         <x-slot:actions>
+            @can('purchase.goods-receipts.submit')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-submit-grn"
                 data-swal-title="Ajukan Approval"
@@ -29,6 +32,7 @@
             >
                 <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
             </button>
+            @endcan
         </x-slot:actions>
         @endif
     </x-page-header>
@@ -92,11 +96,11 @@
                     Dokumen telah diajukan dan sedang menunggu persetujuan dari Approver. Stok gudang akan otomatis bertambah setelah disetujui.
                 </div>
             </div>
-            @if(auth()->user()->isAdmin())
+            @can('approvals.view')
             <a href="{{ route('approvals.index') }}" class="btn btn-primary btn-sm">
                 <i class="fa-solid fa-stamp"></i> Proses di Menu Approval
             </a>
-            @endif
+            @endcan
         </div>
     </div>
     @endif
@@ -179,10 +183,12 @@
                             <i class="fa-solid fa-rotate-left"></i> Dokumen Retur Terkait:
                         </div>
                         @foreach($goodsReceipt->purchaseReturns as $ret)
+                        @can('purchase.returns.view')
                         <a href="{{ route('purchase.returns.show', $ret) }}" style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:#be123c; font-weight:600; text-decoration:none; margin-bottom:4px;">
                             <span>{{ $ret->return_number }}</span>
                             <span class="badge {{ $ret->status_badge }}">{{ $ret->status_label }}</span>
                         </a>
+                        @endcan
                         @endforeach
                     </div>
                     @endif
@@ -193,9 +199,11 @@
                         <div style="font-size:12px; font-weight:600; color:#1e40af; margin-bottom:4px;">
                             <i class="fa-solid fa-file-invoice-dollar"></i> Faktur Pembelian Terkait:
                         </div>
+                        @can('purchase.invoices.view')
                         <a href="{{ route('purchase.invoices.show', $goodsReceipt->purchaseInvoice) }}" style="font-size:14.5px; font-weight:700; color:var(--primary); text-decoration:none; display:block;">
                             #{{ $goodsReceipt->purchaseInvoice->invoice_number }}
                         </a>
+                        @endcan
                         <div style="font-size:12.5px; color:var(--text-secondary); margin-top:2px;">
                             Total Tagihan: <strong>Rp {{ number_format($goodsReceipt->purchaseInvoice->total_amount, 0, ',', '.') }}</strong>
                         </div>
@@ -214,9 +222,11 @@
                         <p style="font-size:12px; color:var(--text-secondary); margin:0 0 10px 0;">
                             Barang telah disetujui dan masuk gudang. Anda dapat menerbitkan faktur tagihan supplier sekarang.
                         </p>
+                        @can('purchase.invoices.create')
                         <a href="{{ route('purchase.invoices.create', ['po_id' => $goodsReceipt->purchase_order_id, 'grn_id' => $goodsReceipt->id]) }}" class="btn btn-primary btn-sm" style="width:100%; justify-content:center;">
                             <i class="fa-solid fa-file-invoice-dollar"></i> Terbitkan Invoice Pembelian
                         </a>
+                        @endcan
                     </div>
                     @endif
                 </div>

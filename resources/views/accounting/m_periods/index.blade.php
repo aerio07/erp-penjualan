@@ -48,10 +48,12 @@
             <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Tahun Fiskal:</span>
             <div class="flex items-center gap-1.5">
                 @foreach($years as $yr)
+                @can('accounting.periods.view')
                 <a href="{{ route('accounting.periods.index', ['year' => $yr]) }}" 
                    class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors {{ $selectedYear == $yr ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}">
                     {{ $yr }}
                 </a>
+                @endcan
                 @endforeach
             </div>
         </div>
@@ -75,9 +77,11 @@
                 @endif
             </div>
             @if($lastClosedPeriod)
+            @can('accounting.periods.view')
             <a href="{{ route('accounting.periods.show', $lastClosedPeriod) }}" class="btn btn-secondary btn-sm">
                 Lihat Detail
             </a>
+            @endcan
             @endif
         </div>
 
@@ -92,9 +96,11 @@
                 </div>
             </div>
             @if($nextOpenPeriod)
+            @can('accounting.periods.view')
             <a href="{{ route('accounting.periods.show', $nextOpenPeriod) }}" class="btn btn-primary btn-sm">
                 Periksa & Tutup
             </a>
+            @endcan
             @endif
         </div>
     </div>
@@ -109,6 +115,7 @@
         <p class="text-xs text-slate-500 max-w-md mt-1 mb-6">
             Klik tombol di bawah untuk membuat otomatis 12 periode (Januari - Desember) untuk tahun {{ $selectedYear }}. Transaksi tetap dapat berjalan normal sesuai Aturan #1.
         </p>
+        @can('accounting.periods.generate')
         <form method="POST" action="{{ route('accounting.periods.generate') }}">
             @csrf
             <input type="hidden" name="year" value="{{ $selectedYear }}">
@@ -116,6 +123,7 @@
                 Generate 12 Periode Tahun {{ $selectedYear }}
             </button>
         </form>
+        @endcan
     </div>
     @else
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -160,10 +168,12 @@
             </div>
 
             <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+                @can('accounting.periods.view')
                 <a href="{{ route('accounting.periods.show', $period) }}" class="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1">
                     <span>Lihat Detail & Closing</span>
                     <i class="fa-solid fa-chevron-right text-[10px]"></i>
                 </a>
+                @endcan
             </div>
         </div>
         @endforeach
@@ -193,6 +203,7 @@
                 Masukkan tahun fiskal yang ingin diinisialisasi. Sistem akan otomatis membuat 12 bulan (Januari s/d Desember) berstatus terbuka (*open*).
             </p>
 
+            @can('accounting.periods.generate')
             <form method="POST" action="{{ route('accounting.periods.generate') }}">
                 @csrf
                 <div class="form-group" style="margin-bottom: 20px;">
@@ -210,6 +221,7 @@
                     </button>
                 </div>
             </form>
+            @endcan
             </div>
         </div>
     </template>

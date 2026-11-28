@@ -53,15 +53,19 @@
                 <i class="fa-solid fa-clipboard-check"></i> Konfirmasi Penerimaan Barang
             </button>
             @elseif($delivery->isDelivered() && !$delivery->is_invoiced)
+            @can('sales.invoices.create')
             <a href="{{ route('sales.invoices.create', ['so_id' => $delivery->sales_order_id, 'delivery_id' => $delivery->id]) }}" class="btn btn-primary">
                 <i class="fa-solid fa-file-invoice-dollar"></i> Terbitkan Invoice Penjualan
             </a>
+            @endcan
             @endif
 
             @if(!$delivery->isCancelled())
+            @can('sales.deliveries.print')
             <a href="{{ route('pdf.delivery', $delivery) }}" class="btn btn-secondary" target="_blank">
                 <i class="fa-solid fa-file-pdf"></i> Cetak Surat Jalan PDF
             </a>
+            @endcan
             @endif
         </x-slot:actions>
     </x-detail-header>
@@ -134,9 +138,11 @@
                         <div style="padding:14px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px;">
                             <div style="font-size:12px; color:#1e40af; font-weight:600; text-transform:uppercase;">Telah Di-Invoice</div>
                             <div style="margin-top:6px;">
+                                @can('sales.invoices.view')
                                 <a href="{{ route('sales.invoices.show', $delivery->salesInvoice) }}" style="font-size:16px; font-weight:700; color:var(--primary); text-decoration:none;">
                                     #{{ $delivery->salesInvoice->invoice_number }}
                                 </a>
+                                @endcan
                             </div>
                             <div style="font-size:13px; margin-top:4px; color:var(--text-secondary);">
                                 Total Tagihan: <strong>Rp {{ number_format($delivery->salesInvoice->total_amount, 0, ',', '.') }}</strong>
@@ -158,9 +164,11 @@
                             <p style="font-size:12.5px; color:var(--text-secondary); margin:6px 0 12px 0;">
                                 Barang telah sampai dan diterima. Anda dapat menerbitkan invoice tagihan sekarang.
                             </p>
+                            @can('sales.invoices.create')
                             <a href="{{ route('sales.invoices.create', ['so_id' => $delivery->sales_order_id, 'delivery_id' => $delivery->id]) }}" class="btn btn-primary btn-sm" style="width:100%; justify-content:center;">
                                 <i class="fa-solid fa-file-invoice-dollar"></i> Terbitkan Invoice Sekarang
                             </a>
+                            @endcan
                         </div>
                     @else
                         <div style="padding:14px; background:#f8fafc; border:1px solid var(--border); border-radius:8px;">
@@ -243,6 +251,7 @@
                 <button type="button" @click="showConfirmModal = false" style="background:none; border:none; font-size:18px; cursor:pointer; color:var(--text-secondary);">&times;</button>
             </div>
 
+            @can('sales.deliveries.confirm-receipt')
             <form method="POST" action="{{ route('sales.deliveries.confirm-receipt', $delivery) }}" style="display:flex; flex-direction:column; flex:1; min-height:0; margin:0;">
                 @csrf
                 @method('PATCH')
@@ -297,6 +306,7 @@
                     </button>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 </div>

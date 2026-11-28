@@ -10,6 +10,7 @@
         :back-url="route('purchase.returns.index')"
     />
 
+    @can('purchase.returns.create')
     <form method="POST" action="{{ route('purchase.returns.store') }}" x-ref="returnForm" novalidate @submit="validateForm($event)" @change="if($event.target.name) clearError($event.target.name)" @input="if($event.target.name) clearError($event.target.name)">
         @csrf
 
@@ -175,6 +176,7 @@
             submit-label="Simpan Draft Retur" 
         />
     </form>
+    @endcan
 </div>
 @endsection
 

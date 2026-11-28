@@ -13,9 +13,11 @@
     >
         @if($assetDisposal->isDraft())
         <x-slot:actions>
+            @can('accounting.asset-disposals.post')
             <form id="form-post-disposal" method="POST" action="{{ route('accounting.asset-disposals.post', $assetDisposal) }}">
                 @csrf
                 @method('PATCH')
+                @can('accounting.asset-disposals.post')
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-disposal"
                     data-swal-title="Posting Asset Disposal"
@@ -28,7 +30,9 @@
                 >
                     <i class="fa-solid fa-check"></i> Posting Disposal
                 </button>
+                @endcan
             </form>
+            @endcan
         </x-slot:actions>
         @elseif($assetDisposal->isPosted() && $assetDisposal->journalEntry)
         <x-slot:actions>
@@ -48,9 +52,11 @@
                 <div>
                     <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Master Asset</div>
                     <div style="font-weight:700; font-size:15px;">
+                        @can('accounting.fixed-assets.view')
                         <a href="{{ route('accounting.fixed-assets.show', $assetDisposal->fixedAsset) }}" style="color:var(--primary); text-decoration:none;">
                             [{{ $assetDisposal->fixedAsset->asset_code ?? '-' }}] {{ $assetDisposal->fixedAsset->name ?? '-' }}
                         </a>
+                        @endcan
                     </div>
                     <div style="font-size:12px; color:var(--text-secondary);">
                         Tipe Asset: {{ $assetDisposal->fixedAsset?->category?->name ?? '-' }}

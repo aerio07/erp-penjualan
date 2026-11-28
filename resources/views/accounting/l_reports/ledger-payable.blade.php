@@ -12,9 +12,11 @@
         :back-url="route('accounting.reports.payables-by-vendor')"
     >
         <x-slot:actions>
+            @can('master.suppliers.view')
             <a href="{{ route('master.suppliers.show', $supplier) }}" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-building"></i> Detail Supplier
             </a>
+            @endcan
             <button onclick="window.print()" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-print"></i> Cetak
             </button>
@@ -73,6 +75,7 @@
     </div>
 
     {{-- Filter Rentang Tanggal --}}
+    @can('accounting.reports.ledger-payable.view')
     <form method="GET" action="{{ route('accounting.reports.ledger-payable', $supplier) }}" class="card" style="padding: 14px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
             <span style="font-size: 13px; font-weight: 600; color: var(--text-primary);">
@@ -96,6 +99,7 @@
             Menampilkan <strong>{{ $filteredTransactions->count() }}</strong> transaksi
         </div>
     </form>
+    @endcan
 
     {{-- Tabel Mutasi Saldo Berjalan (Ledger) --}}
     <div class="card" style="padding: 0; overflow: hidden;">

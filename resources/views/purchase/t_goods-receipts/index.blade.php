@@ -8,9 +8,11 @@
         title="Penerimaan Barang"
         subtitle="Catat penerimaan barang dari supplier berdasarkan Purchase Order">
         <x-slot:actions>
+            @can('purchase.goods-receipts.create')
             <a href="{{ route('purchase.goods-receipts.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat PB
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -57,15 +59,19 @@
         @forelse($receipts as $receipt)
         <tr>
             <td>
+                @can('purchase.goods-receipts.view')
                 <a href="{{ route('purchase.goods-receipts.show', $receipt) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $receipt->receipt_number }}
                 </a>
+                @endcan
             </td>
             <td>
                 @if($receipt->purchaseOrder)
+                @can('purchase.orders.view')
                 <a href="{{ route('purchase.orders.show', $receipt->purchaseOrder) }}" style="color:var(--text-primary); text-decoration:none; font-weight:500;">
                     {{ $receipt->purchaseOrder->po_number }}
                 </a>
+                @endcan
                 @else
                 -
                 @endif
@@ -81,13 +87,18 @@
             <td>{{ $receipt->user->name ?? '-' }}</td>
             <td class="col-actions text-center">
                 <div style="display:flex; gap:6px; justify-content:center;">
+                    @can('purchase.goods-receipts.view')
                     <a href="{{ route('purchase.goods-receipts.show', $receipt) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
                     @if($receipt->isDraft() || $receipt->isRevised())
+                    @can('purchase.goods-receipts.edit')
                     <a href="{{ route('purchase.goods-receipts.edit', $receipt) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('purchase.goods-receipts.delete')
                     <button type="button" class="btn btn-danger btn-sm btn-icon" 
                         data-confirm-swal="delete-grn-{{ $receipt->id }}"
                         data-swal-title="Hapus Draft Penerimaan?"
@@ -100,10 +111,13 @@
                         title="Hapus Draft">
                         <i class="fa-solid fa-trash"></i>
                     </button>
+                    @endcan
+                    @can('purchase.goods-receipts.delete')
                     <form id="delete-grn-{{ $receipt->id }}" method="POST" action="{{ route('purchase.goods-receipts.destroy', $receipt) }}" style="display:none;">
                         @csrf
                         @method('DELETE')
                     </form>
+                    @endcan
                     @endif
                 </div>
             </td>

@@ -11,9 +11,11 @@
         subtitle="Analisis omset penjualan, beban pokok penjualan (HPP), dan margin keuntungan kotor (Gross Margin) per item produk dari Invoice Penjualan."
     >
         <x-slot:actions>
+            @can('sales.orders.view')
             <a href="{{ route('sales.orders.index') }}" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-tags"></i> Sales Order
             </a>
+            @endcan
             {{-- Monitoring SO dinonaktifkan sementara --}}
             {{-- <a href="{{ route('sales.reports.fulfillment') }}" class="btn btn-secondary btn-sm">
                 <i class="fa-solid fa-chart-pie"></i> Monitoring SO

@@ -9,9 +9,11 @@
         subtitle="Catat pengeluaran kas / bank untuk pelunasan invoice pembelian"
     >
         <x-slot:actions>
+            @can('purchase.payments.create')
             <a href="{{ route('purchase.payments.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Catat Pembayaran
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -75,15 +77,19 @@
         @forelse($payments as $p)
         <tr>
             <td>
+                @can('purchase.payments.view')
                 <a href="{{ route('purchase.payments.show', $p) }}" style="color:var(--primary); font-weight:700; text-decoration:none;">
                     {{ $p->payment_number ?? $p->voucher_number }}
                 </a>
+                @endcan
             </td>
             <td>
                 @if($p->purchaseInvoice)
+                @can('purchase.invoices.view')
                 <a href="{{ route('purchase.invoices.show', $p->purchaseInvoice) }}" style="color:var(--text-primary); font-weight:600; text-decoration:none;">
                     {{ $p->purchaseInvoice->invoice_number }}
                 </a>
+                @endcan
                 @else
                 -
                 @endif
@@ -116,14 +122,19 @@
             <td>{{ $p->user->name ?? '-' }}</td>
             <td class="col-actions text-center">
                 <div style="display:flex; gap:4px; justify-content:center; align-items:center;">
+                    @can('purchase.payments.view')
                     <a href="{{ route('purchase.payments.show', $p) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                         <i class="fa-solid fa-eye"></i>
                     </a>
+                    @endcan
 
                     @if($p->isDraft())
+                    @can('purchase.payments.edit')
                     <a href="{{ route('purchase.payments.edit', $p) }}" class="btn btn-secondary btn-sm btn-icon" title="Edit">
                         <i class="fa-solid fa-pen"></i>
                     </a>
+                    @endcan
+                    @can('purchase.payments.delete')
                     <form method="POST" action="{{ route('purchase.payments.destroy', $p) }}" style="display:inline;" onsubmit="return confirm('Hapus draft pembayaran ini?')">
                         @csrf
                         @method('DELETE')
@@ -131,10 +142,13 @@
                             <i class="fa-solid fa-trash"></i>
                         </button>
                     </form>
+                    @endcan
                     @elseif($p->isPosted())
+                    @can('purchase.payments.print')
                     <a href="{{ route('pdf.purchase-payment', $p) }}" target="_blank" class="btn btn-secondary btn-sm btn-icon" title="Cetak Bukti Pembayaran (PDF)">
                         <i class="fa-solid fa-file-pdf"></i>
                     </a>
+                    @endcan
                     @endif
                 </div>
             </td>

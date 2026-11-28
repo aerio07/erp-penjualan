@@ -9,9 +9,11 @@
         subtitle="Pengembalian barang rusak atau tidak sesuai ke supplier"
     >
         <x-slot:actions>
+            @can('purchase.returns.create')
             <a href="{{ route('purchase.returns.create') }}" class="btn btn-primary">
                 <i class="fa-solid fa-plus"></i> Buat Retur
             </a>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -47,9 +49,11 @@
         @forelse($returns as $r)
         <tr>
             <td>
+                @can('purchase.returns.view')
                 <a href="{{ route('purchase.returns.show', $r) }}" style="color:var(--primary); font-weight:600; text-decoration:none;">
                     {{ $r->return_number }}
                 </a>
+                @endcan
             </td>
             <td>{{ $r->goodsReceipt->receipt_number ?? '-' }}</td>
             <td>{{ $r->supplier->name ?? '-' }}</td>
@@ -59,9 +63,11 @@
                 <x-status-badge :status="$r->status" />
             </td>
             <td class="col-actions text-center">
+                @can('purchase.returns.view')
                 <a href="{{ route('purchase.returns.show', $r) }}" class="btn btn-secondary btn-sm btn-icon" title="Lihat Detail">
                     <i class="fa-solid fa-eye"></i>
                 </a>
+                @endcan
             </td>
         </tr>
         @empty

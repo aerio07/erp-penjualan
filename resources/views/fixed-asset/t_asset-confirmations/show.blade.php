@@ -42,9 +42,11 @@
     >
         @if($assetConfirmation->isDraft())
         <x-slot:actions>
+            @can('accounting.asset-confirmations.confirm')
             <form id="form-confirm-ac" method="POST" action="{{ route('accounting.asset-confirmations.confirm', $assetConfirmation) }}">
                 @csrf
                 @method('PATCH')
+                @can('accounting.asset-confirmations.confirm')
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-confirm-ac"
                     data-swal-title="Konfirmasi Asset"
@@ -57,7 +59,9 @@
                 >
                     <i class="fa-solid fa-check"></i> Konfirmasi Asset
                 </button>
+                @endcan
             </form>
+            @endcan
         </x-slot:actions>
         @elseif($assetConfirmation->isConfirmed() && $generalJournal)
         <x-slot:actions>
@@ -91,9 +95,11 @@
                 <div>
                     <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Master Asset</div>
                     <div style="font-weight:700; font-size:15px;">
+                        @can('accounting.fixed-assets.view')
                         <a href="{{ route('accounting.fixed-assets.show', $assetConfirmation->fixedAsset) }}" style="color:var(--primary); text-decoration:none;">
                             [{{ $assetConfirmation->fixedAsset->asset_code ?? '-' }}] {{ $assetConfirmation->fixedAsset->name ?? '-' }}
                         </a>
+                        @endcan
                     </div>
                     <div style="font-size:12px; color:var(--text-secondary);">
                         Tipe Asset: {{ $assetConfirmation->fixedAsset?->category?->name ?? '-' }}
@@ -107,9 +113,11 @@
                     <div style="font-size:12px; color:var(--text-secondary); margin-bottom:2px;">Referensi Faktur Pembelian</div>
                     @if($assetConfirmation->purchaseInvoice)
                         <div style="font-weight:600;">
+                            @can('purchase.invoices.view')
                             <a href="{{ route('purchase.invoices.show', $assetConfirmation->purchaseInvoice) }}" style="color:var(--primary); text-decoration:none;">
                                 {{ $assetConfirmation->purchaseInvoice->invoice_number }}
                             </a>
+                            @endcan
                         </div>
                         <div style="font-size:12px; color:var(--text-secondary);">
                             Supplier: {{ $assetConfirmation->purchaseInvoice->purchaseOrder?->supplier?->name ?? '-' }}
@@ -226,9 +234,11 @@
                                 </td>
                                 <td style="text-align:center;">
                                     @if($row->isPending() && (float)$row->depreciation_expense > 0)
+                                        @can('accounting.asset-depreciations.post')
                                         <form id="form-post-dep-{{ $row->id }}" method="POST" action="{{ route('accounting.asset-depreciations.post', $row) }}" style="display:inline;">
                                             @csrf
                                             @method('PATCH')
+                                            @can('accounting.asset-depreciations.post')
                                             <button type="button" class="btn btn-primary btn-sm"
                                                 data-confirm-swal="form-post-dep-{{ $row->id }}"
                                                 data-swal-title="Posting Jurnal Penyusutan"
@@ -241,7 +251,9 @@
                                             >
                                                 <i class="fa-solid fa-check"></i> Post Jurnal
                                             </button>
+                                            @endcan
                                         </form>
+                                        @endcan
                                     @elseif($row->isPosted() && $row->journal_entry_id)
                                         <button type="button" @click="openScheduleJournal({{ $row->id }})" class="btn btn-secondary btn-sm">
                                             <i class="fa-solid fa-book"></i> Show Jurnal

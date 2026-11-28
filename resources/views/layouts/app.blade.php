@@ -1376,11 +1376,6 @@
         <nav id="erp-sidebar-nav" class="flex-1 flex flex-col gap-1 px-2 pt-3 pb-6 overflow-y-auto">
             @php
                 $u = auth()->user();
-                $isAdmin = $u && $u->isAdmin();
-                $isFinance = $u && $u->isFinance();
-                $isGudang = $u && $u->isGudang();
-                $isSales = $u && $u->isSales();
-                $isPurchasing = $u && $u->isPurchasing();
             @endphp
 
             <!-- Dashboard Link -->
@@ -1395,6 +1390,7 @@
 
             <!-- Master Data Group -->
             @php $isMasterRoute = request()->is('master/*'); @endphp
+            @canany(['master.products.view', 'master.categories.view', 'master.warehouses.view', 'master.suppliers.view', 'master.customers.view', 'master.generals.view', 'master.chart-of-accounts.view', 'master.users.view', 'master.roles.view'])
             <div x-data="{ open: {{ $isMasterRoute ? 'true' : 'false' }} }" class="group">
                 <button @click="open = !open" type="button" class="w-full flex items-center justify-between px-4 py-2 rounded text-white/70 hover:bg-[#1b2e52] hover:text-white">
                     <div class="flex items-center">
@@ -1404,35 +1400,39 @@
                     <span class="material-symbols-outlined text-sm" style="{{ $isMasterRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;" :style="open ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'">expand_more</span>
                 </button>
                 <div x-show="open" @if(!$isMasterRoute) x-cloak style="display: none;" @endif class="pl-9 pr-2 py-1 flex flex-col gap-1">
-                    @if($isAdmin || $isPurchasing || $isGudang || $isSales || $isFinance)
+                    @can('master.products.view')
                     <a href="{{ route('master.products.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.products.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Produk</a>
-                    @endif
-                    @if($isAdmin || $isPurchasing || $isGudang)
+                    @endcan
+                    @can('master.categories.view')
                     <a href="{{ route('master.categories.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.categories.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Kategori Produk</a>
-                    @endif
-                    @if($isAdmin || $isGudang)
+                    @endcan
+                    @can('master.warehouses.view')
                     <a href="{{ route('master.warehouses.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.warehouses.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Gudang</a>
-                    @endif
-                    @if($isAdmin || $isPurchasing || $isFinance)
+                    @endcan
+                    @can('master.suppliers.view')
                     <a href="{{ route('master.suppliers.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.suppliers.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Supplier</a>
-                    @endif
-                    @if($isAdmin || $isSales || $isFinance)
+                    @endcan
+                    @can('master.customers.view')
                     <a href="{{ route('master.customers.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.customers.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Customer</a>
-                    @endif
-                    @if($isAdmin || $isPurchasing || $isGudang || $isSales || $isFinance)
+                    @endcan
+                    @can('master.generals.view')
                     <a href="{{ route('master.generals.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.generals.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">General</a>
-                    @endif
-                    @if($isAdmin || $isFinance)
+                    @endcan
+                    @can('master.chart-of-accounts.view')
                     <a href="{{ route('master.chart-of-accounts.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.chart-of-accounts.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Chart of Accounts</a>
-                    @endif
-                    @if($isAdmin)
+                    @endcan
+                    @can('master.users.view')
                     <a href="{{ route('master.users.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.users.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">User Management</a>
-                    @endif
+                    @endcan
+                    @can('master.roles.view')
+                    <a href="{{ route('master.roles.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('master.roles.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Role & Hak Akses</a>
+                    @endcan
                 </div>
             </div>
+            @endcanany
 
             <!-- Purchase Group -->
-            @if($isAdmin || $isPurchasing || $isGudang || $isFinance)
+            @canany(['purchase.requests.view', 'purchase.orders.view', 'purchase.goods-receipts.view', 'purchase.invoices.view', 'purchase.returns.view', 'purchase.reports.recap-by-product.view', 'purchase.reports.fulfillment.view'])
             @php 
                 $isPurchaseReportRoute = request()->is('purchase/reports*') || request()->routeIs('purchase.reports.*');
                 $isPurchaseTransRoute = request()->is('purchase/*') && !request()->routeIs('purchase.payments.*') && !$isPurchaseReportRoute;
@@ -1448,49 +1448,55 @@
                 </button>
                 <div x-show="open" @if(!$isPurchaseRoute) x-cloak style="display: none;" @endif class="pl-6 pr-2 py-1 flex flex-col gap-1">
                     <!-- Sub-Dropdown Transaksi -->
+                    @canany(['purchase.requests.view', 'purchase.orders.view', 'purchase.goods-receipts.view', 'purchase.invoices.view', 'purchase.returns.view'])
                     <div x-data="{ subOpen: {{ $isPurchaseTransRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Transaksi</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isPurchaseTransRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isPurchaseTransRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
-                            @if($isAdmin || $isPurchasing || $isGudang || $isSales)
+                            @can('purchase.requests.view')
                             <a href="{{ \Illuminate\Support\Facades\Route::has('purchase.requests.index') ? route('purchase.requests.index') : url('/purchase/requests') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('purchase.requests.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Purchase Request</a>
-                            @endif
-                            @if($isAdmin || $isPurchasing)
+                            @endcan
+                            @can('purchase.orders.view')
                             <a href="{{ route('purchase.orders.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('purchase.orders.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Purchase Order</a>
-                            @endif
-                            @if($isAdmin || $isGudang)
+                            @endcan
+                            @can('purchase.goods-receipts.view')
                             <a href="{{ route('purchase.goods-receipts.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('purchase.goods-receipts.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Penerimaan Barang</a>
-                            @endif
-                            @if($isAdmin || $isFinance || $isPurchasing)
+                            @endcan
+                            @can('purchase.invoices.view')
                             <a href="{{ route('purchase.invoices.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('purchase.invoices.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Faktur Pembelian</a>
-                            @endif
-                            @if($isAdmin || $isPurchasing)
+                            @endcan
+                            @can('purchase.returns.view')
                             <a href="{{ route('purchase.returns.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('purchase.returns.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Retur Pembelian</a>
-                            @endif
+                            @endcan
                         </div>
                     </div>
+                    @endcanany
 
                     <!-- Sub-Dropdown Laporan -->
-                    @if($isAdmin || $isPurchasing || $isFinance)
+                    @canany(['purchase.reports.recap-by-product.view', 'purchase.reports.fulfillment.view'])
                     <div x-data="{ subOpen: {{ $isPurchaseReportRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Laporan</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isPurchaseReportRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isPurchaseReportRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            @can('purchase.reports.recap-by-product.view')
                             <a href="{{ route('purchase.reports.recap-by-product') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('purchase.reports.recap-by-product') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Rekap Beli per Barang</a>
+                            @endcan
+                            @can('purchase.reports.fulfillment.view')
                             <a href="{{ route('purchase.reports.fulfillment') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('purchase.reports.fulfillment') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Status Pemenuhan PO</a>
+                            @endcan
                         </div>
                     </div>
-                    @endif
+                    @endcanany
                 </div>
             </div>
-            @endif
+            @endcanany
 
             <!-- Inventory Group -->
-            @if($isAdmin || $isGudang || $isPurchasing || $isSales || $isFinance)
+            @canany(['inventory.transfers.view', 'inventory.opname.view', 'inventory.dispositions.view', 'inventory.stock-summary.view', 'inventory.stock-card.view', 'inventory.movements.view', 'inventory.reports.returns-by-product.view'])
             @php 
                 $isInventoryReportRoute = request()->is('inventory/reports*') || request()->routeIs('inventory.reports.*') || request()->routeIs('inventory.stock-summary') || request()->routeIs('inventory.stock-card') || request()->routeIs('inventory.movements.*');
                 $isInventoryTransRoute = request()->is('inventory/*') && !$isInventoryReportRoute;
@@ -1506,41 +1512,57 @@
                 </button>
                 <div x-show="open" @if(!$isInventoryRoute) x-cloak style="display: none;" @endif class="pl-6 pr-2 py-1 flex flex-col gap-1">
                     <!-- Sub-Dropdown Transaksi -->
-                    @if($isAdmin || $isGudang)
+                    @canany(['inventory.transfers.view', 'inventory.opname.view', 'inventory.dispositions.view'])
                     <div x-data="{ subOpen: {{ $isInventoryTransRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Transaksi</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isInventoryTransRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isInventoryTransRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            @can('inventory.transfers.view')
                             <a href="{{ route('inventory.transfers.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.transfers.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Transfer Gudang</a>
+                            @endcan
+                            @can('inventory.opname.view')
                             <a href="{{ route('inventory.opname.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.opname.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Stock Opname</a>
+                            @endcan
+                            @can('inventory.dispositions.view')
                             <a href="{{ route('inventory.dispositions.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.dispositions.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Gudang Reject</a>
+                            @endcan
                         </div>
                     </div>
-                    @endif
+                    @endcanany
 
                     <!-- Sub-Dropdown Laporan -->
+                    @canany(['inventory.stock-summary.view', 'inventory.stock-card.view', 'inventory.movements.view', 'inventory.reports.returns-by-product.view'])
                     <div x-data="{ subOpen: {{ $isInventoryReportRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Laporan</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isInventoryReportRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isInventoryReportRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            @can('inventory.stock-summary.view')
                             <a href="{{ route('inventory.stock-summary') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.stock-summary') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Ringkasan Stok</a>
-                            @if($isAdmin || $isGudang)
+                            @endcan
+                            @canany(['inventory.stock-card.view', 'inventory.movements.view', 'inventory.reports.returns-by-product.view'])
+                            @can('inventory.stock-card.view')
                             <a href="{{ route('inventory.stock-card') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.stock-card') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Kartu Stok</a>
+                            @endcan
+                            @can('inventory.movements.view')
                             <a href="{{ route('inventory.movements.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.movements.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Mutasi Stok</a>
+                            @endcan
+                            @can('inventory.reports.returns-by-product.view')
                             <a href="{{ route('inventory.reports.returns-by-product') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.reports.returns-by-product') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Rekap Retur Barang</a>
-                            @endif
+                            @endcan
+                            @endcanany
                         </div>
                     </div>
+                    @endcanany
                 </div>
             </div>
-            @endif
+            @endcanany
 
             <!-- Sales Group -->
-            @if($isAdmin || $isSales || $isGudang || $isFinance)
+            @canany(['sales.orders.view', 'sales.deliveries.view', 'sales.invoices.view', 'sales.returns.view', 'sales.reports.recap-by-product.view', 'sales.reports.fulfillment.view'])
             @php 
                 $isSalesReportRoute = request()->is('sales/reports*') || request()->routeIs('sales.reports.*');
                 $isSalesTransRoute = request()->is('sales/*') && !request()->routeIs('sales.payments.*') && !$isSalesReportRoute;
@@ -1556,46 +1578,52 @@
                 </button>
                 <div x-show="open" @if(!$isSalesRoute) x-cloak style="display: none;" @endif class="pl-6 pr-2 py-1 flex flex-col gap-1">
                     <!-- Sub-Dropdown Transaksi -->
+                    @canany(['sales.orders.view', 'sales.deliveries.view', 'sales.invoices.view', 'sales.returns.view'])
                     <div x-data="{ subOpen: {{ $isSalesTransRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Transaksi</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isSalesTransRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isSalesTransRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
-                            @if($isAdmin || $isSales)
+                            @can('sales.orders.view')
                             <a href="{{ route('sales.orders.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.orders.*') && !request()->routeIs('sales.reports.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Sales Order</a>
-                            @endif
-                            @if($isAdmin || $isGudang)
+                            @endcan
+                            @can('sales.deliveries.view')
                             <a href="{{ route('sales.deliveries.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.deliveries.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Surat Jalan</a>
-                            @endif
-                            @if($isAdmin || $isFinance)
+                            @endcan
+                            @can('sales.invoices.view')
                             <a href="{{ route('sales.invoices.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.invoices.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Invoice Penjualan</a>
-                            @endif
-                            @if($isAdmin || $isSales)
+                            @endcan
+                            @can('sales.returns.view')
                             <a href="{{ route('sales.returns.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.returns.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Retur Penjualan</a>
-                            @endif
+                            @endcan
                         </div>
                     </div>
+                    @endcanany
 
                     <!-- Sub-Dropdown Laporan -->
-                    @if($isAdmin || $isSales || $isFinance)
+                    @canany(['sales.reports.recap-by-product.view', 'sales.reports.fulfillment.view'])
                     <div x-data="{ subOpen: {{ $isSalesReportRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Laporan</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isSalesReportRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isSalesReportRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            @can('sales.reports.recap-by-product.view')
                             <a href="{{ route('sales.reports.recap-by-product') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.reports.recap-by-product') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Rekap Jual per Barang</a>
+                            @endcan
+                            @can('sales.reports.fulfillment.view')
                             <a href="{{ route('sales.reports.fulfillment') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.reports.fulfillment') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Status Pemenuhan SO</a>
+                            @endcan
                         </div>
                     </div>
-                    @endif
+                    @endcanany
                 </div>
             </div>
-            @endif
+            @endcanany
 
             <!-- SECTION 2: FINANCE & ACCOUNTING (Hanya Admin & Finance) -->
-            @if($isAdmin || $isFinance)
+            @canany(['accounting.opening-balance.view', 'accounting.interfaces.view', 'accounting.journals.view', 'sales.payments.view', 'purchase.payments.view', 'accounting.debit-notes.view', 'accounting.credit-notes.view', 'accounting.cash-bank-receipts.view', 'accounting.cash-bank-expenses.view', 'accounting.periods.view', 'accounting.unpost-logs.view', 'accounting.reports.general-journal.view', 'accounting.reports.receivables-upcoming.view', 'accounting.reports.receivables-by-customer.view', 'accounting.reports.receivables.view', 'accounting.reports.payables-upcoming.view', 'accounting.reports.payables-by-vendor.view', 'accounting.reports.payables.view', 'accounting.reports.profit-loss.view', 'accounting.reports.balance-sheet.view', 'accounting.reports.cash-flow.view', 'accounting.reports.cash-forecast.view', 'accounting.reports.gross-profit.view', 'accounting.reports.stock-valuation.view', 'accounting.fixed-asset-types.view', 'accounting.fixed-assets.view', 'accounting.asset-confirmations.view', 'accounting.asset-disposals.view'])
             <div class="sidebar-section-title">Finance & Akuntansi</div>
 
             @php 
@@ -1604,6 +1632,7 @@
                 $isAccTransRoute = request()->routeIs('accounting.journals.*') || request()->routeIs('sales.payments.*') || request()->routeIs('purchase.payments.*') || request()->routeIs('accounting.cash-bank-receipts.*') || request()->routeIs('accounting.cash-bank-expenses.*') || request()->routeIs('accounting.debit-notes.*') || request()->routeIs('accounting.credit-notes.*') || request()->routeIs('accounting.periods.*') || request()->routeIs('accounting.unpost-logs.*');
                 $isAccountingRoute = $isAccMasterRoute || $isAccReportRoute || $isAccTransRoute;
             @endphp
+            @canany(['accounting.opening-balance.view', 'accounting.interfaces.view', 'accounting.journals.view', 'sales.payments.view', 'purchase.payments.view', 'accounting.debit-notes.view', 'accounting.credit-notes.view', 'accounting.cash-bank-receipts.view', 'accounting.cash-bank-expenses.view', 'accounting.periods.view', 'accounting.unpost-logs.view', 'accounting.reports.general-journal.view', 'accounting.reports.receivables-upcoming.view', 'accounting.reports.receivables-by-customer.view', 'accounting.reports.receivables.view', 'accounting.reports.payables-upcoming.view', 'accounting.reports.payables-by-vendor.view', 'accounting.reports.payables.view', 'accounting.reports.profit-loss.view', 'accounting.reports.balance-sheet.view', 'accounting.reports.cash-flow.view', 'accounting.reports.cash-forecast.view', 'accounting.reports.gross-profit.view', 'accounting.reports.stock-valuation.view'])
             <div x-data="{ open: {{ $isAccountingRoute ? 'true' : 'false' }} }" class="group">
                 <button @click="open = !open" type="button" class="w-full flex items-center justify-between px-4 py-2 rounded text-white/70 hover:bg-[#1b2e52] hover:text-white">
                     <div class="flex items-center">
@@ -1614,60 +1643,113 @@
                 </button>
                 <div x-show="open" @if(!$isAccountingRoute) x-cloak style="display: none;" @endif class="pl-6 pr-2 py-1 flex flex-col gap-1">
                     <!-- Sub-Dropdown Master Data -->
+                    @canany(['accounting.opening-balance.view', 'accounting.interfaces.view'])
                     <div x-data="{ subOpen: {{ $isAccMasterRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Master Data</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isAccMasterRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isAccMasterRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            @can('accounting.opening-balance.view')
                             <a href="{{ route('accounting.opening-balance.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.opening-balance.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Saldo Awal Neraca</a>
+                            @endcan
+                            @can('accounting.interfaces.view')
                             <a href="{{ route('accounting.interfaces.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.interfaces.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Interface Akun (COA)</a>
+                            @endcan
                         </div>
                     </div>
+                    @endcanany
 
                     <!-- Sub-Dropdown Transaksi -->
+                    @canany(['accounting.journals.view', 'sales.payments.view', 'purchase.payments.view', 'accounting.debit-notes.view', 'accounting.credit-notes.view', 'accounting.cash-bank-receipts.view', 'accounting.cash-bank-expenses.view', 'accounting.periods.view', 'accounting.unpost-logs.view'])
                     <div x-data="{ subOpen: {{ $isAccTransRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Transaksi</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isAccTransRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isAccTransRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            @can('accounting.journals.view')
                             <a href="{{ route('accounting.journals.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.journals.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Memorial Jurnal</a>
+                            @endcan
+                            @can('sales.payments.view')
                             <a href="{{ route('sales.payments.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.payments.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Pembayaran Piutang</a>
+                            @endcan
+                            @can('purchase.payments.view')
                             <a href="{{ route('purchase.payments.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('purchase.payments.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Pembayaran Hutang</a>
+                            @endcan
+                            @can('accounting.debit-notes.view')
                             <a href="{{ route('accounting.debit-notes.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.debit-notes.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Debet Note</a>
+                            @endcan
+                            @can('accounting.credit-notes.view')
                             <a href="{{ route('accounting.credit-notes.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.credit-notes.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Kredit Note</a>
+                            @endcan
+                            @can('accounting.cash-bank-receipts.view')
                             <a href="{{ route('accounting.cash-bank-receipts.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.cash-bank-receipts.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Cash Bank Receipt</a>
+                            @endcan
+                            @can('accounting.cash-bank-expenses.view')
                             <a href="{{ route('accounting.cash-bank-expenses.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.cash-bank-expenses.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Cash Bank Expense</a>
+                            @endcan
+                            @can('accounting.periods.view')
                             <a href="{{ route('accounting.periods.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.periods.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Periode & Closing</a>
-                            @if($u && $u->isSuperAdmin())
+                            @endcan
+                            @can('accounting.unpost-logs.view')
                             <a href="{{ route('accounting.unpost-logs.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.unpost-logs.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Riwayat Unpost</a>
-                            @endif
+                            @endcan
                         </div>
                     </div>
+                    @endcanany
 
                     <!-- Sub-Dropdown Laporan -->
+                    @canany(['accounting.reports.general-journal.view', 'accounting.reports.receivables-upcoming.view', 'accounting.reports.receivables-by-customer.view', 'accounting.reports.receivables.view', 'accounting.reports.payables-upcoming.view', 'accounting.reports.payables-by-vendor.view', 'accounting.reports.payables.view', 'accounting.reports.profit-loss.view', 'accounting.reports.balance-sheet.view', 'accounting.reports.cash-flow.view', 'accounting.reports.cash-forecast.view', 'accounting.reports.gross-profit.view', 'accounting.reports.stock-valuation.view'])
                     <div x-data="{ subOpen: {{ $isAccReportRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Laporan</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isAccReportRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isAccReportRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            @can('accounting.reports.general-journal.view')
                             <a href="{{ route('accounting.reports.general-journal') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.general-journal*') || request()->routeIs('accounting.reports.ledger') || request()->routeIs('accounting.reports.trial-balance') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">General Journal</a>
+                            @endcan
+                            @can('accounting.reports.receivables-upcoming.view')
                             <a href="{{ route('accounting.reports.receivables-upcoming') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.receivables-upcoming') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Piutang Jatuh Tempo</a>
+                            @endcan
+                            @can('accounting.reports.receivables-by-customer.view')
                             <a href="{{ route('accounting.reports.receivables-by-customer') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.receivables-by-customer') || request()->routeIs('accounting.reports.ledger-receivable') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Rekap Piutang per Customer</a>
+                            @endcan
+                            @can('accounting.reports.receivables.view')
                             <a href="{{ route('accounting.reports.receivables') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.receivables') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Umur Piutang (AR Aging)</a>
+                            @endcan
+                            @can('accounting.reports.payables-upcoming.view')
                             <a href="{{ route('accounting.reports.payables-upcoming') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.payables-upcoming') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Hutang Jatuh Tempo</a>
+                            @endcan
+                            @can('accounting.reports.payables-by-vendor.view')
                             <a href="{{ route('accounting.reports.payables-by-vendor') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.payables-by-vendor') || request()->routeIs('accounting.reports.ledger-payable') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Rekap Hutang per Vendor</a>
+                            @endcan
+                            @can('accounting.reports.payables.view')
                             <a href="{{ route('accounting.reports.payables') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.payables') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Umur Hutang (AP Aging)</a>
+                            @endcan
+                            @can('accounting.reports.profit-loss.view')
                             <a href="{{ route('accounting.reports.profit-loss') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.profit-loss') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Laba Rugi</a>
+                            @endcan
+                            @can('accounting.reports.balance-sheet.view')
                             <a href="{{ route('accounting.reports.balance-sheet') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.balance-sheet') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Neraca Keuangan</a>
+                            @endcan
+                            @can('accounting.reports.cash-flow.view')
                             <a href="{{ route('accounting.reports.cash-flow') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.cash-flow') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Laporan Arus Kas</a>
+                            @endcan
+                            @can('accounting.reports.cash-forecast.view')
                             <a href="{{ route('accounting.reports.cash-forecast') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.cash-forecast') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Proyeksi Kas</a>
+                            @endcan
+                            @can('accounting.reports.gross-profit.view')
                             <a href="{{ route('accounting.reports.gross-profit') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.gross-profit') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Tren Laba Kotor</a>
+                            @endcan
+                            @can('accounting.reports.stock-valuation.view')
                             <a href="{{ route('accounting.reports.stock-valuation') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.reports.stock-valuation') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Valuasi Persediaan</a>
+            @endcanany
+                            @endcan
                         </div>
                     </div>
+                    @endcanany
                 </div>
             </div>
 
@@ -1677,6 +1759,7 @@
                 $isFixedAssetTransRoute = request()->routeIs('accounting.asset-confirmations.*') || request()->routeIs('accounting.asset-disposals.*');
                 $isFixedAssetRoute = $isFixedAssetMasterRoute || $isFixedAssetTransRoute;
             @endphp
+            @canany(['accounting.fixed-asset-types.view', 'accounting.fixed-assets.view', 'accounting.asset-confirmations.view', 'accounting.asset-disposals.view'])
             <div x-data="{ open: {{ $isFixedAssetRoute ? 'true' : 'false' }} }" class="group">
                 <button @click="open = !open" type="button" class="w-full flex items-center justify-between px-4 py-2 rounded text-white/70 hover:bg-[#1b2e52] hover:text-white">
                     <div class="flex items-center">
@@ -1686,37 +1769,50 @@
                     <span class="material-symbols-outlined text-sm" :style="open ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isFixedAssetRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                 </button>
                 <div x-show="open" @if(!$isFixedAssetRoute) x-cloak style="display: none;" @endif class="pl-6 pr-2 py-1 flex flex-col gap-1">
+                    @canany(['accounting.fixed-asset-types.view', 'accounting.fixed-assets.view'])
                     <div x-data="{ subOpen: {{ $isFixedAssetMasterRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Master</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isFixedAssetMasterRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isFixedAssetMasterRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            @can('accounting.fixed-asset-types.view')
                             <a href="{{ route('accounting.fixed-asset-types.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.fixed-asset-types.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Tipe Asset</a>
+                            @endcan
+                            @can('accounting.fixed-assets.view')
                             <a href="{{ route('accounting.fixed-assets.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.fixed-assets.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Asset</a>
+                            @endcan
                         </div>
                     </div>
+                    @endcanany
+                    @canany(['accounting.asset-confirmations.view', 'accounting.asset-disposals.view'])
                     <div x-data="{ subOpen: {{ $isFixedAssetTransRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Transaksi</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isFixedAssetTransRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isFixedAssetTransRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            @can('accounting.asset-confirmations.view')
                             <a href="{{ route('accounting.asset-confirmations.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.asset-confirmations.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Asset Confirmation</a>
+                            @endcan
+                            @can('accounting.asset-disposals.view')
                             <a href="{{ route('accounting.asset-disposals.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('accounting.asset-disposals.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Asset Disposal</a>
+                            @endcan
                         </div>
+            @endcanany
                     </div>
+                    @endcanany
                 </div>
             </div>
-            @endif
+            @endcanany
 
-            <!-- SECTION 3: APPROVALS (HANYA ADMIN) -->
-            @if($isAdmin)
+            <!-- SECTION 3: APPROVALS (hak akses approvals.view) -->
+            @can('approvals.view')
             @php
                 $pendingApprovalCount = \App\Models\ApprovalRequest::where('status', 'pending')->count();
             @endphp
             <div class="sidebar-section-title">Otorisasi</div>
-            <a href="{{ route('approvals.index') }}" 
+            <a href="{{ route('approvals.index') }}"
                class="flex items-center justify-between px-4 py-2 rounded {{ request()->routeIs('approvals.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/70 hover:bg-[#1b2e52] hover:text-white' }}">
                 <div class="flex items-center">
                     <span class="material-symbols-outlined mr-3">verified_user</span>
@@ -1726,7 +1822,7 @@
                 <span class="bg-[#FBEBD2] text-[#92640B] px-2 py-0.5 rounded text-[10px] font-bold">{{ $pendingApprovalCount }} PENDING</span>
                 @endif
             </a>
-            @endif
+            @endcan
 
             <div id="erp-sidebar-search-empty" style="display: none; padding: 20px 12px; text-align: center; color: rgba(255,255,255,0.45); font-size: 12px;">
                 <i class="fa-solid fa-magnifying-glass" style="display: block; font-size: 18px; margin-bottom: 6px; opacity: 0.5;"></i>

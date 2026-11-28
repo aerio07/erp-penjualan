@@ -210,9 +210,11 @@
 
         {{-- Action Buttons --}}
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; margin-bottom:32px;">
+            @can('accounting.cash-bank-receipts.view')
             <a href="{{ route('accounting.cash-bank-receipts.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-arrow-left"></i> Kembali
             </a>
+            @endcan
             <div>
                 <button type="submit" class="btn btn-primary" style="padding: 9px 20px; font-weight: 600;">
                     <i class="fa-solid fa-floppy-disk"></i> Simpan Draft

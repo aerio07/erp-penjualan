@@ -53,9 +53,11 @@
                                 <span style="font-weight:700; color:var(--primary);">{{ $invoice->invoice_number }}</span>
                                 <span style="color:var(--text-secondary); font-size:13px; margin-left:6px;">— {{ $invoice->salesOrder->customer->name ?? '-' }}</span>
                             </div>
+                            @can('sales.invoices.view')
                             <a href="{{ route('sales.invoices.show', $invoice) }}" target="_blank" class="btn btn-secondary btn-sm" style="font-size:11px; padding:2px 8px;">
                                 <i class="fa-solid fa-arrow-up-right-from-square"></i> Lihat Invoice
                             </a>
+                            @endcan
                         </div>
                     </div>
 
@@ -126,7 +128,9 @@
                                 <i class="fa-solid fa-triangle-exclamation"></i>
                                 <span>
                                     Akun <strong x-text="paymentType === 'kas' ? 'Kas (var_kas)' : 'Bank (var_bank)'"></strong> belum di-setting pada Interface Akuntansi.
+                                    @can('accounting.interfaces.view')
                                     <a href="{{ route('accounting.interfaces.index') }}" style="color:#991b1b; font-weight:700; text-decoration:underline;">Atur di Interface</a>
+                                    @endcan
                                 </span>
                             </div>
                         </template>
@@ -218,9 +222,11 @@
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px;">
+            @can('sales.payments.view')
             <a href="{{ route('sales.payments.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-arrow-left"></i> Kembali
             </a>
+            @endcan
             <div>
                 <button type="submit" class="btn btn-primary" style="padding: 9px 20px; font-weight: 600;">
                     <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan

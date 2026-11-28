@@ -80,6 +80,7 @@
             <h3>Filter Laporan General Journal</h3>
         </div>
         <div class="card-body">
+            @can('accounting.reports.general-journal.view')
             <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.general-journal') }}" @submit="submitView($event)" novalidate>
                 <input type="hidden" name="view" value="1">
 
@@ -146,6 +147,7 @@
                     </a>
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
@@ -233,9 +235,11 @@
                             <tr style="background:#f8fafc;">
                                 <td style="font-weight:600; white-space:nowrap;">{{ $entry->entry_date ? $entry->entry_date->format('d/m/Y') : '-' }}</td>
                                 <td style="font-family:monospace; font-weight:700; white-space:nowrap;">
+                                    @can('accounting.journals.view')
                                     <a href="{{ route('accounting.journals.show', $entry->id) }}" style="color:var(--primary); text-decoration:none;">
                                         {{ $entry->entry_number }}
                                     </a>
+                                    @endcan
                                 </td>
                                 <td>
                                     <span class="badge {{ $entry->reference_type ? 'badge-confirmed' : 'badge-secondary' }}">
@@ -376,9 +380,11 @@
                         <tr>
                             <td>{{ $line->journalEntry->entry_date ? $line->journalEntry->entry_date->format('d/m/Y') : '-' }}</td>
                             <td style="font-family:monospace; font-weight:600;">
+                                @can('accounting.journals.view')
                                 <a href="{{ route('accounting.journals.show', $line->journalEntry->id) }}" style="color:var(--primary); text-decoration:none;">
                                     {{ $line->journalEntry->entry_number }}
                                 </a>
+                                @endcan
                             </td>
                             <td>{{ $line->description ?? $line->journalEntry->description }}</td>
                             <td style="text-align:right; font-weight:600; color:#059669;">
@@ -483,9 +489,11 @@
                         <tr {{ ($acc->total_debit == 0 && $acc->total_credit == 0) ? 'style=opacity:0.5;' : '' }}>
                             <td style="font-weight:700; font-family:monospace; color:var(--primary);">{{ $acc->code }}</td>
                             <td style="font-weight:500;">
+                                @can('accounting.reports.general-journal.view')
                                 <a href="{{ route('accounting.reports.general-journal', ['report_type' => 'general_ledger', 'chart_of_account_id' => $acc->id, 'date_from' => $dateFrom, 'date_to' => $dateTo, 'view' => 1]) }}" style="color:inherit; text-decoration:none;">
                                     {{ $acc->name }}
                                 </a>
+                                @endcan
                             </td>
                             <td><span class="badge badge-draft">{{ ucfirst($acc->type) }}</span></td>
                             <td style="text-align:right; font-weight:600; color:#059669;">

@@ -9,9 +9,11 @@
     @endphp
 
     @if($purchase_request->isDraft() || $purchase_request->isRevised() || $purchase_request->isRejected())
+    @can('purchase.requests.submit')
     <form id="form-submit-pr" method="POST" action="{{ route('purchase.requests.submit', $purchase_request) }}" style="display:none;">
         @csrf @method('PATCH')
     </form>
+    @endcan
     @endif
 
     <x-page-header 
@@ -21,6 +23,7 @@
     >
         @if($purchase_request->isDraft() || $purchase_request->isRevised() || $purchase_request->isRejected())
         <x-slot:actions>
+            @can('purchase.requests.submit')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-submit-pr"
                 data-swal-title="Ajukan Purchase Request"
@@ -33,6 +36,7 @@
             >
                 <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
             </button>
+            @endcan
         </x-slot:actions>
         @endif
     </x-page-header>
@@ -164,10 +168,12 @@
                     <div style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">Terkait Purchase Order:</div>
                     <div style="display:flex; flex-wrap:wrap; gap:6px;">
                         @foreach($purchase_request->purchaseOrders as $po)
+                        @can('purchase.orders.view')
                         <a href="{{ route('purchase.orders.show', $po) }}" class="btn btn-sm btn-secondary" style="display:inline-flex; gap:8px; align-items:center; text-decoration:none;">
                             <span><i class="fa-solid fa-file-invoice"></i> {{ $po->po_number }}</span>
                             <span class="badge {{ $po->status_badge }}" style="font-size:10px;">{{ $po->status_label }}</span>
                         </a>
+                        @endcan
                         @endforeach
                     </div>
                 </div>

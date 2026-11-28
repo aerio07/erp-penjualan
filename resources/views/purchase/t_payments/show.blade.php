@@ -6,9 +6,11 @@
 <div class="animate-in">
     {{-- Hidden Form for Post --}}
     @if($payment->isDraft())
+    @can('purchase.payments.post')
     <form id="form-post-payment" method="POST" action="{{ route('purchase.payments.post', $payment) }}" style="display:none;">
         @csrf
     </form>
+    @endcan
     @endif
 
     <x-detail-header 
@@ -20,6 +22,7 @@
         <x-slot:actions>
             <x-unpost-button :document="$payment" />
             @if($payment->isDraft())
+                @can('purchase.payments.post')
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-payment"
                     data-swal-title="Posting Pembayaran Hutang"
@@ -32,11 +35,14 @@
                 >
                     <i class="fa-solid fa-paper-plane"></i> Posting Pembayaran
                 </button>
+                @endcan
             @elseif($payment->isPosted())
                 {{-- Tombol Printout PDF: Hanya Muncul Setelah Status POSTED --}}
+                @can('purchase.payments.print')
                 <a href="{{ route('pdf.purchase-payment', $payment) }}" target="_blank" class="btn btn-secondary">
                     <i class="fa-solid fa-file-pdf"></i> PDF
                 </a>
+                @endcan
             @endif
         </x-slot:actions>
     </x-detail-header>
@@ -154,9 +160,11 @@
                     <div style="display:flex; gap:10px; align-items:center;">
                         <span style="font-size:13px; color:var(--text-secondary);">Status Invoice:</span>
                         <x-status-badge :status="$payment->purchaseInvoice->status" />
+                        @can('purchase.invoices.view')
                         <a href="{{ route('purchase.invoices.show', $payment->purchaseInvoice) }}" class="btn btn-secondary btn-sm" style="font-size:11px; padding:2px 8px;">
                             <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Invoice
                         </a>
+                        @endcan
                     </div>
                 </div>
             </div>

@@ -10,6 +10,7 @@
         :back-url="route('sales.invoices.index')"
     />
 
+    @can('sales.invoices.create')
     <form method="POST" action="{{ route('sales.invoices.store') }}" @submit="validateForm($event)">
         @csrf
 
@@ -181,6 +182,7 @@
             submit-label="Simpan sebagai Draft Invoice" 
         />
     </form>
+    @endcan
 </div>
 @endsection
 

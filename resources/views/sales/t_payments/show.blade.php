@@ -6,13 +6,17 @@
 <div class="animate-in">
     {{-- Hidden Form for Post & Delete --}}
     @if($payment->isDraft())
+    @can('sales.payments.post')
     <form id="form-post-payment" method="POST" action="{{ route('sales.payments.post', $payment) }}" style="display:none;">
         @csrf
     </form>
+    @endcan
+    @can('sales.payments.delete')
     <form id="form-delete-payment" method="POST" action="{{ route('sales.payments.destroy', $payment) }}" style="display:none;">
         @csrf
         @method('DELETE')
     </form>
+    @endcan
     @endif
 
     <x-detail-header 
@@ -25,6 +29,7 @@
             <x-unpost-button :document="$payment" />
             @if($payment->isDraft())
                 
+                @can('sales.payments.post')
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-payment"
                     data-swal-title="Posting Penerimaan Piutang"
@@ -37,7 +42,9 @@
                 >
                     <i class="fa-solid fa-paper-plane"></i> Posting Pembayaran
                 </button>
+                @endcan
 
+                @can('sales.payments.delete')
                 <button type="button" class="btn btn-danger"
                     data-confirm-swal="form-delete-payment"
                     data-swal-title="Hapus Draft Penerimaan"
@@ -49,11 +56,14 @@
                 >
                     <i class="fa-solid fa-trash"></i> Hapus Draft
                 </button>
+                @endcan
             @elseif($payment->isPosted())
                 {{-- Tombol Printout PDF: Hanya Muncul Setelah Status POSTED --}}
+                @can('sales.payments.print')
                 <a href="{{ route('pdf.sales-payment', $payment) }}" target="_blank" class="btn btn-secondary">
                     <i class="fa-solid fa-file-pdf"></i> PDF
                 </a>
+                @endcan
             @endif
         </x-slot:actions>
     </x-detail-header>
@@ -153,9 +163,11 @@
                     <div style="display:flex; gap:10px; align-items:center;">
                         <span style="font-size:13px; color:var(--text-secondary);">Status Invoice:</span>
                         <x-status-badge :status="$payment->salesInvoice->status" />
+                        @can('sales.invoices.view')
                         <a href="{{ route('sales.invoices.show', $payment->salesInvoice) }}" class="btn btn-secondary btn-sm" style="font-size:11px; padding:2px 8px;">
                             <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Invoice
                         </a>
+                        @endcan
                     </div>
                 </div>
             </div>

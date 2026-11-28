@@ -24,7 +24,25 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'role_id',
     ];
+
+    protected static function booted(): void
+    {
+        // users.role (slug) & users.role_id selalu disinkronkan:
+        // kode lama / seeder / test yang mengisi 'role' tetap mendapat role_id yang benar.
+        static::saving(function (User $user) {
+            if (!$user->role && !$user->role_id) {
+                $user->role = 'sales'; // sama dengan default kolom users.role
+            }
+
+            if ($user->isDirty('role_id') && $user->role_id) {
+                $user->role = Role::whereKey($user->role_id)->value('slug') ?? $user->role;
+            } elseif ($user->isDirty('role') || (!$user->role_id && $user->role)) {
+                $user->role_id = Role::where('slug', $user->role)->value('id');
+            }
+        });
+    }
 
     /**
      * The attributes that should be hidden for serialization.
@@ -59,7 +77,23 @@ class User extends Authenticatable
         return $this->role === $roles;
     }
 
-    public function isSuperAdmin(): bool { return $this->role === 'superadmin'; }
+    public function assignedRole(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Role::class, 'role_id');
+    }
+
+    /**
+     * Cek hak akses dinamis (Role & Hak Akses). Super Admin selalu boleh.
+     */
+    public function hasPermission(string $permission): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+        return (bool) $this->assignedRole?->hasPermission($permission);
+    }
+
+    public function isSuperAdmin(): bool { return $this->role === Role::SUPERADMIN; }
     // Superadmin juga dianggap admin supaya semua menu & approval admin tetap terbuka
     public function isAdmin(): bool    { return in_array($this->role, ['admin', 'superadmin'], true); }
     public function isPurchasing(): bool { return $this->role === 'purchasing'; }
@@ -79,7 +113,7 @@ class User extends Authenticatable
             'gudang'     => 'Gudang / Inventory',
             'sales'      => 'Sales & Marketing',
             'finance'    => 'Finance & Accounting',
-            default      => ucfirst($this->role ?? 'Umum'),
+            default      => $this->assignedRole?->name ?? ucfirst($this->role ?? 'Umum'),
         };
     }
 

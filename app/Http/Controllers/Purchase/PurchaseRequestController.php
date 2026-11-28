@@ -136,7 +136,7 @@ class PurchaseRequestController extends Controller
         $status = 'draft';
 
         // Jika admin, izinkan pilih divisi manual; selain admin, kunci sesuai role user yang login
-        $division = (auth()->user()->isAdmin() && $request->filled('division'))
+        $division = (auth()->user()->can('purchase.requests.approve') && $request->filled('division'))
             ? $request->division
             : (auth()->user()->division_name ?? 'Umum');
 
@@ -268,7 +268,7 @@ class PurchaseRequestController extends Controller
         ]);
 
         // Jika admin, izinkan update divisi; selain admin, pertahankan divisi dokumen / role user
-        $division = (auth()->user()->isAdmin() && $request->filled('division'))
+        $division = (auth()->user()->can('purchase.requests.approve') && $request->filled('division'))
             ? $request->division
             : ($purchase_request->division ?? auth()->user()->division_name ?? 'Umum');
 
@@ -356,7 +356,7 @@ class PurchaseRequestController extends Controller
      */
     public function approve(PurchaseRequest $purchase_request): RedirectResponse
     {
-        abort_if(!auth()->user()->isAdmin(), 403, 'Hanya Admin yang dapat menyetujui Purchase Request.');
+        abort_if(!auth()->user()->can('purchase.requests.approve'), 403, 'Anda tidak memiliki hak menyetujui Purchase Request.');
 
         if ($purchase_request->status !== PurchaseRequestStatus::WaitingApproval) {
             return back()->with('error', 'Hanya PR yang sedang menunggu approval yang dapat disetujui.');
@@ -383,7 +383,7 @@ class PurchaseRequestController extends Controller
      */
     public function revise(Request $request, PurchaseRequest $purchase_request): RedirectResponse
     {
-        abort_if(!auth()->user()->isAdmin(), 403, 'Hanya Admin yang dapat meminta revisi Purchase Request.');
+        abort_if(!auth()->user()->can('purchase.requests.revise'), 403, 'Anda tidak memiliki hak meminta revisi Purchase Request.');
 
         if ($purchase_request->status !== PurchaseRequestStatus::WaitingApproval) {
             return back()->with('error', 'Hanya PR yang sedang menunggu approval yang dapat diminta revisi.');
@@ -415,7 +415,7 @@ class PurchaseRequestController extends Controller
      */
     public function reject(Request $request, PurchaseRequest $purchase_request): RedirectResponse
     {
-        abort_if(!auth()->user()->isAdmin(), 403, 'Hanya Admin yang dapat menolak Purchase Request.');
+        abort_if(!auth()->user()->can('purchase.requests.reject'), 403, 'Anda tidak memiliki hak menolak Purchase Request.');
 
         if ($purchase_request->status !== PurchaseRequestStatus::WaitingApproval) {
             return back()->with('error', 'Hanya PR yang sedang menunggu approval yang dapat ditolak.');

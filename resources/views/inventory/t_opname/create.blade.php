@@ -13,6 +13,7 @@
     <div class="card" style="margin-bottom:20px;">
         <div class="card-header"><h3>Pilih Gudang</h3></div>
         <div class="card-body">
+            @can('inventory.opname.create')
             <form method="GET" action="{{ route('inventory.opname.create') }}" style="display:flex; gap:12px; align-items:flex-end;">
                 <div style="flex:1; max-width:320px;">
                     <label class="form-label">Gudang yang Di-opname <span style="color:#ef4444; font-weight:700;">*</span></label>
@@ -26,10 +27,12 @@
                     />
                 </div>
             </form>
+            @endcan
         </div>
     </div>
 
     @if($selectedWarehouseId)
+    @can('inventory.opname.create')
     <form method="POST" action="{{ route('inventory.opname.store') }}" id="opnameForm" novalidate>
         @csrf
         <input type="hidden" name="warehouse_id" value="{{ $selectedWarehouseId }}">
@@ -141,6 +144,7 @@
             submit-label="Simpan Draft Opname" 
         />
     </form>
+    @endcan
     @endif
 </div>
 
