@@ -370,6 +370,7 @@ class ReportController extends Controller
             SalesPayment::class      => 'Pembayaran Piutang',
             SalesReturn::class       => 'Retur Penjualan',
             PurchaseInvoice::class   => 'Faktur Pembelian',
+            \App\Models\GoodsReceipt::class => 'Penerimaan Barang',
             PurchasePayment::class   => 'Pembayaran Hutang',
             PurchaseReturn::class    => 'Retur Pembelian',
             CashBankReceipt::class   => 'Cash Bank Receipt',

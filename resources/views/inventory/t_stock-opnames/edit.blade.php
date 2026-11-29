@@ -7,7 +7,7 @@
     <x-page-header
         :title="'Edit ' . $stockOpname->opname_number"
         :subtitle="'Gudang: ' . ($stockOpname->warehouse->name ?? '-')"
-        :back-url="route('inventory.stock-opnames.show', $stockOpname)"
+        :back-url="route('inventory.stock-opnames.index')"
     />
 
     @php
@@ -120,7 +120,7 @@
         @endif
 
         <div style="display:flex; justify-content:flex-end; gap:12px;">
-            <a href="{{ route('inventory.stock-opnames.show', $stockOpname) }}" class="btn btn-secondary">Batal</a>
+            <a href="{{ route('inventory.stock-opnames.index') }}" class="btn btn-secondary">Batal</a>
             <button type="submit" class="btn btn-primary" :disabled="rows.length === 0">
                 <i class="fa-solid fa-save"></i> Simpan Perubahan Draft
             </button>

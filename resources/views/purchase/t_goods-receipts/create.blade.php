@@ -581,5 +581,27 @@ function grnForm() {
         }
     }
 }
+
+@if(count($missingInterfaces ?? []) > 0)
+document.addEventListener('DOMContentLoaded', function () {
+    const missingList = @json($missingInterfaces).join(', ');
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Interface Akuntansi Belum Diatur',
+            html: 'Variabel Interface berikut belum di-setting atau belum aktif:<br><strong style="color:#b91c1c;">' + missingList + '</strong><br><br>Silakan atur terlebih dahulu pada menu <b>Interface Akuntansi</b>.',
+            confirmButtonColor: '#03193c',
+            confirmButtonText: 'Oke',
+            allowOutsideClick: false,
+            allowEscapeKey: false
+        }).then(() => {
+            window.location.href = "{{ route('purchase.goods-receipts.index') }}";
+        });
+    } else {
+        alert('Interface Akuntansi belum diatur (' + missingList + '). Silakan atur terlebih dahulu di menu Interface Akuntansi.');
+        window.location.href = "{{ route('purchase.goods-receipts.index') }}";
+    }
+});
+@endif
 </script>
 @endpush

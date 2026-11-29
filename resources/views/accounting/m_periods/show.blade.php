@@ -232,7 +232,7 @@
                                 </span>
                             </div>
                             <p class="text-xs text-slate-500 mt-1">
-                                Seluruh memorial jurnal, faktur, penerimaan/pengiriman, kas/bank, nota, stock opname, konfirmasi asset, dan jadwal penyusutan bulan ini harus sudah diposting/diselesaikan.
+                                Seluruh memorial jurnal, faktur, penerimaan/pengiriman, cash bank receipt, cash bank expense, nota, stock opname, stock adjustment, konfirmasi asset, disposal asset, dan jadwal penyusutan bulan ini harus sudah diposting/diselesaikan.
                             </p>
 
                             <div class="mt-3 bg-white rounded-lg border border-slate-200 overflow-hidden">

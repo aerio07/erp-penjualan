@@ -24,6 +24,7 @@ use App\Models\SalesInvoice;
 use App\Models\SalesPayment;
 use App\Models\SalesReturn;
 use App\Models\StockOpname;
+use App\Models\StockOpnameCount;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -163,8 +164,17 @@ class AccountingPeriodService
                 'url'   => route('sales.returns.index'),
             ],
             [
-                'key'   => 'stock_opnames',
-                'label' => 'Stock Opname (Draft)',
+                'key'   => 'stock_opname_counts',
+                'label' => 'Stock Opname (Belum Selesai)',
+                'count' => StockOpnameCount::whereIn('status', ['draft', 'waiting_approval', 'revised'])
+                    ->whereDate('opname_date', '>=', $startDate)
+                    ->whereDate('opname_date', '<=', $endDate)
+                    ->count(),
+                'url'   => route('inventory.stock-opnames.index'),
+            ],
+            [
+                'key'   => 'stock_adjustments',
+                'label' => 'Stock Adjustment (Draft)',
                 'count' => StockOpname::where('status', 'draft')
                     ->whereDate('opname_date', '>=', $startDate)
                     ->whereDate('opname_date', '<=', $endDate)
@@ -191,7 +201,7 @@ class AccountingPeriodService
             ],
             [
                 'key'   => 'cash_bank_receipts',
-                'label' => 'Kas / Bank Masuk (Draft)',
+                'label' => 'Cash Bank Receipt (Draft)',
                 'count' => CashBankReceipt::where('status', 'draft')
                     ->whereDate('transaction_date', '>=', $startDate)
                     ->whereDate('transaction_date', '<=', $endDate)
@@ -200,7 +210,7 @@ class AccountingPeriodService
             ],
             [
                 'key'   => 'cash_bank_expenses',
-                'label' => 'Kas / Bank Keluar (Draft)',
+                'label' => 'Cash Bank Expense (Draft)',
                 'count' => CashBankExpense::where('status', 'draft')
                     ->whereDate('transaction_date', '>=', $startDate)
                     ->whereDate('transaction_date', '<=', $endDate)

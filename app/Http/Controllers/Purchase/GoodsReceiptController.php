@@ -7,8 +7,10 @@ use App\Enums\PurchaseOrderStatus;
 use App\Enums\PurchaseReturnStatus;
 use App\Exceptions\PeriodClosedException;
 use App\Http\Controllers\Controller;
+use App\Models\AppInterface;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
+use App\Models\JournalEntry;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseReturn;
@@ -16,6 +18,7 @@ use App\Models\PurchaseReturnItem;
 use App\Models\Warehouse;
 use App\Services\AccountingPeriodService;
 use App\Services\ApprovalService;
+use App\Services\JournalService;
 use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,7 +36,8 @@ class GoodsReceiptController extends Controller
     public function __construct(
         private StockService $stockService,
         private \App\Services\PurchaseInvoiceService $purchaseInvoiceService,
-        private ApprovalService $approvalService
+        private ApprovalService $approvalService,
+        private JournalService $journalService
     ) {}
 
     public function index(Request $request): View
@@ -74,7 +78,15 @@ class GoodsReceiptController extends Controller
 
         $warehouses = Warehouse::where('is_active', true)->orderBy('name')->get();
 
-        return view('purchase.goods-receipts.create', compact('confirmedPos', 'warehouses', 'selectedPoId'));
+        $missingInterfaces = [];
+        if (!$this->hasInterfaceAccount('var_persediaan')) {
+            $missingInterfaces[] = 'var_persediaan';
+        }
+        if (!$this->hasInterfaceAccount('var_belumtertagih')) {
+            $missingInterfaces[] = 'var_belumtertagih';
+        }
+
+        return view('purchase.t_goods-receipts.create', compact('confirmedPos', 'warehouses', 'selectedPoId', 'missingInterfaces'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -454,6 +466,9 @@ class GoodsReceiptController extends Controller
                     );
                 }
             }
+
+            // 1b. Jurnal Penerimaan Barang (Persediaan vs Pembelian Belum Tertagih)
+            $this->journalService->createFromGoodsReceipt($goodsReceipt);
         }
 
         // 2. Auto-generate Draft Retur jika ada barang rusak/reject (khusus Non-Asset)
@@ -528,7 +543,36 @@ class GoodsReceiptController extends Controller
             'purchaseInvoice',
         ]);
 
-        return view('purchase.goods-receipts.show', compact('goodsReceipt'));
+        $journal = JournalEntry::with('lines.chartOfAccount')
+            ->where('reference_type', GoodsReceipt::class)
+            ->where('reference_id', $goodsReceipt->id)
+            ->first();
+
+        return view('purchase.t_goods-receipts.show', compact('goodsReceipt', 'journal'));
+    }
+
+    private function hasInterfaceAccount(string $variableName): bool
+    {
+        $lower = strtolower($variableName);
+
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($lower) {
+                $q->where('status', true)
+                    ->where(function ($sub) use ($lower) {
+                        $sub->whereRaw('LOWER(value1) = ?', [$lower])
+                            ->orWhereRaw('LOWER(code) = ?', [$lower]);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
+
+        if (!$interface) {
+            return false;
+        }
+
+        return $interface->details->contains(fn ($d) => $d->chartOfAccount && $d->chartOfAccount->is_active);
     }
 
     private function generateNumber(): string

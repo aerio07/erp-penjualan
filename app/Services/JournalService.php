@@ -8,6 +8,7 @@ use App\Models\AssetDisposal;
 use App\Models\ChartOfAccount;
 use App\Models\FixedAsset;
 use App\Models\FixedAssetCategory;
+use App\Models\GoodsReceipt;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\PurchaseInvoice;
@@ -77,7 +78,21 @@ class JournalService
             );
         }
 
-        $persediaan = $this->findAccount('1-1400'); // Persediaan Barang
+        $hasGrnJournal = $invoice->goods_receipt_id && JournalEntry::where('reference_type', GoodsReceipt::class)
+            ->where('reference_id', $invoice->goods_receipt_id)
+            ->where('status', 'posted')
+            ->exists();
+
+        if ($hasGrnJournal) {
+            $debitAccount = $this->findTopInterfaceAccount(['var_belumtertagih']);
+            if (!$debitAccount) {
+                throw new \RuntimeException('Akun Pembelian Belum Tertagih (var_belumtertagih) belum diatur di Interface Akuntansi.');
+            }
+            $debitDescription = 'Penyelesaian Pembelian Belum Tertagih';
+        } else {
+            $debitAccount = $this->findTopInterfaceAccount(['var_persediaan']) ?? $this->findAccount('1-1400');
+            $debitDescription = 'Nilai Persediaan';
+        }
 
         return $this->createEntry(
             date: $invoice->invoice_date->toDateString(),
@@ -85,11 +100,66 @@ class JournalService
             referenceType: PurchaseInvoice::class,
             referenceId: $invoice->id,
             lines: [
-                ['account_id' => $persediaan->id, 'debit' => $invoice->amount,     'credit' => 0, 'description' => 'Nilai Persediaan'],
-                ['account_id' => $ppnMasukan->id, 'debit' => $invoice->tax_amount, 'credit' => 0, 'description' => 'PPN Masukan'],
-                ['account_id' => $hutang->id,     'debit' => 0,                    'credit' => $invoice->total_amount, 'description' => 'Hutang ke Supplier'],
+                ['account_id' => $debitAccount->id, 'debit' => $invoice->amount,     'credit' => 0, 'description' => $debitDescription],
+                ['account_id' => $ppnMasukan->id,   'debit' => $invoice->tax_amount, 'credit' => 0, 'description' => 'PPN Masukan'],
+                ['account_id' => $hutang->id,       'debit' => 0,                    'credit' => $invoice->total_amount, 'description' => 'Hutang ke Supplier'],
             ]
         );
+    }
+
+    /**
+     * Buat journal entry dari Penerimaan Barang (LPB / GoodsReceipt) Non-Asset.
+     * Debit: Persediaan (var_persediaan) | Credit: Pembelian Belum Tertagih (var_belumtertagih)
+     */
+    public function createFromGoodsReceipt(GoodsReceipt $goodsReceipt): ?JournalEntry
+    {
+        $existing = JournalEntry::where('reference_type', GoodsReceipt::class)
+            ->where('reference_id', $goodsReceipt->id)
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $goodsReceipt->loadMissing(['purchaseOrder', 'items']);
+        if ($goodsReceipt->purchaseOrder?->isAsset()) {
+            return null;
+        }
+
+        $totalValue = round((float) $goodsReceipt->items->sum(
+            fn ($item) => (float) $item->qty_received * (float) $item->unit_cost
+        ), 2);
+
+        if ($totalValue <= 0) {
+            return null;
+        }
+
+        $persediaan = $this->findTopInterfaceAccount(['var_persediaan']);
+        if (!$persediaan) {
+            throw new \RuntimeException('Akun Persediaan (var_persediaan) belum diatur di Interface Akuntansi.');
+        }
+
+        $belumTertagih = $this->findTopInterfaceAccount(['var_belumtertagih']);
+        if (!$belumTertagih) {
+            throw new \RuntimeException('Akun Pembelian Belum Tertagih (var_belumtertagih) belum diatur di Interface Akuntansi.');
+        }
+
+        $entryDate = $goodsReceipt->received_date
+            ? Carbon::parse($goodsReceipt->received_date)->toDateString()
+            : now()->toDateString();
+
+        $entry = $this->createEntry(
+            date: $entryDate,
+            description: "Penerimaan Barang #{$goodsReceipt->receipt_number}" . ($goodsReceipt->purchaseOrder ? " (PO #{$goodsReceipt->purchaseOrder->po_number})" : ''),
+            referenceType: GoodsReceipt::class,
+            referenceId: $goodsReceipt->id,
+            lines: [
+                ['account_id' => $persediaan->id,    'debit' => $totalValue, 'credit' => 0,           'description' => 'Nilai Persediaan Barang Diterima'],
+                ['account_id' => $belumTertagih->id, 'debit' => 0,           'credit' => $totalValue, 'description' => 'Pembelian Belum Tertagih'],
+            ]
+        );
+
+        return $this->postEntry($entry);
     }
 
     /**
