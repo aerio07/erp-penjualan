@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Purchase;
 
+use App\Enums\GoodsReceiptStatus;
 use App\Enums\PurchaseInvoiceStatus;
 use App\Enums\PurchaseReturnStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AppInterface;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
+use App\Models\JournalEntry;
 use App\Models\Product;
 use App\Models\PurchaseInvoice;
+use App\Models\PurchaseInvoiceItem;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseReturn;
 use App\Models\PurchaseReturnItem;
@@ -55,6 +59,15 @@ class PurchaseReturnController extends Controller
         $selectedGrnId = $request->query('grn_id');
         $selectedPoId  = $request->query('po_id');
 
+        $invoicedGrnIds = PurchaseInvoice::whereNotNull('goods_receipt_id')
+            ->pluck('goods_receipt_id')
+            ->merge(
+                PurchaseInvoiceItem::join('goods_receipt_items', 'purchase_invoice_items.goods_receipt_item_id', '=', 'goods_receipt_items.id')
+                    ->pluck('goods_receipt_items.goods_receipt_id')
+            )
+            ->unique()
+            ->filter();
+
         $receipts = GoodsReceipt::with([
             'purchaseOrder.supplier',
             'warehouse',
@@ -64,6 +77,10 @@ class PurchaseReturnController extends Controller
             'purchaseInvoice.items',
             'purchaseInvoice.payments',
         ])
+            ->where('status', GoodsReceiptStatus::Confirmed)
+            ->where('is_invoiced', false)
+            ->whereNull('purchase_invoice_id')
+            ->whereNotIn('id', $invoicedGrnIds)
             ->whereIn('qc_status', ['passed', 'partial'])
             ->orderByDesc('id')
             ->get();
@@ -107,7 +124,15 @@ class PurchaseReturnController extends Controller
             }
         }
 
-        return view('purchase.returns.create', compact('receipts', 'purchaseOrders', 'selectedGrnId', 'selectedPoId'));
+        $missingInterfaces = [];
+        if (!$this->hasInterfaceAccount('var_persediaan')) {
+            $missingInterfaces[] = 'var_persediaan';
+        }
+        if (!$this->hasInterfaceAccount('var_belumtertagih')) {
+            $missingInterfaces[] = 'var_belumtertagih';
+        }
+
+        return view('purchase.returns.create', compact('receipts', 'purchaseOrders', 'selectedGrnId', 'selectedPoId', 'missingInterfaces'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -142,19 +167,23 @@ class PurchaseReturnController extends Controller
             'purchaseInvoice.payments',
         ])->findOrFail($request->goods_receipt_id);
 
-        $invoice = $grn->purchaseInvoice ?? PurchaseInvoice::with(['items', 'payments'])->where('goods_receipt_id', $grn->id)->first();
-
-        // Tolak retur jika invoice LPB masih berstatus Draft
-        if ($invoice && $invoice->isDraft()) {
-            $msg = "LPB terkait masih memiliki Invoice Pembelian berstatus Draft ({$invoice->invoice_number}). Silakan hapus draft invoice atau posting invoice terlebih dahulu sebelum mengajukan retur.";
-            return back()->with('error', $msg)->withErrors(['items' => $msg])->withInput();
+        if (!$this->hasInterfaceAccount('var_persediaan') || !$this->hasInterfaceAccount('var_belumtertagih')) {
+            return back()->with('error', 'Variabel Interface Akuntansi (var_persediaan / var_belumtertagih) belum diatur atau belum aktif.')->withInput();
         }
 
-        $sisaBelumBayar = $invoice ? round((float) $invoice->effective_total_amount - (float) $invoice->total_paid, 2) : null;
+        $invoice = $grn->purchaseInvoice
+            ?? PurchaseInvoice::with(['items', 'payments'])->where('goods_receipt_id', $grn->id)->first()
+            ?? PurchaseInvoice::whereHas('items.goodsReceiptItem', fn ($q) => $q->where('goods_receipt_id', $grn->id))->first();
 
-        // Jika invoice sudah lunas penuh (outstanding <= 0.01), tolak retur otomatis untuk mencegah overpayment
-        if ($invoice && $sisaBelumBayar !== null && $sisaBelumBayar <= 0.01) {
-            $msg = "Invoice pembelian {$invoice->invoice_number} sudah lunas dibayar penuh ke supplier. Retur tidak dapat diproses otomatis karena akan menyebabkan kelebihan pembayaran dari sisi kita. Silakan koordinasikan dengan supplier untuk penanganan manual.";
+        if ($grn->status !== GoodsReceiptStatus::Confirmed) {
+            $msg = "Retur Pembelian hanya dapat dibuat untuk LPB yang sudah selesai (Confirmed).";
+            return back()->with('error', $msg)->withErrors(['goods_receipt_id' => $msg])->withInput();
+        }
+
+        // Tolak retur jika LPB sudah dibuatkan Purchase Invoice (PI)
+        if ($grn->is_invoiced || $invoice) {
+            $invNum = $invoice?->invoice_number ?? '-';
+            $msg = "LPB {$grn->receipt_number} sudah dibuatkan Faktur Pembelian ({$invNum}) sehingga tidak dapat diretur.";
             return back()->with('error', $msg)->withErrors(['items' => $msg])->withInput();
         }
 
@@ -269,7 +298,36 @@ class PurchaseReturnController extends Controller
     {
         $return->load(['goodsReceipt.warehouse', 'supplier', 'items.product', 'items.goodsReceiptItem']);
 
-        return view('purchase.returns.show', compact('return'));
+        $journal = JournalEntry::with('lines.chartOfAccount')
+            ->where('reference_type', PurchaseReturn::class)
+            ->where('reference_id', $return->id)
+            ->first();
+
+        return view('purchase.returns.show', compact('return', 'journal'));
+    }
+
+    private function hasInterfaceAccount(string $variableName): bool
+    {
+        $lower = strtolower($variableName);
+
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($lower) {
+                $q->where('status', true)
+                    ->where(function ($sub) use ($lower) {
+                        $sub->whereRaw('LOWER(value1) = ?', [$lower])
+                            ->orWhereRaw('LOWER(code) = ?', [$lower]);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
+
+        if (!$interface) {
+            return false;
+        }
+
+        return $interface->details->contains(fn ($d) => $d->chartOfAccount && $d->chartOfAccount->is_active);
     }
 
     public function send(PurchaseReturn $return): RedirectResponse
@@ -347,7 +405,8 @@ class PurchaseReturnController extends Controller
             $return->update(['status' => PurchaseReturnStatus::Completed]);
             $this->refreshAffectedInvoiceStatuses($return);
 
-            return back()->with('success', 'Retur Pembelian berhasil diselesaikan dan jurnal akuntansi otomatis diposting (jika sudah pernah di-invoice).');
+            return redirect()->route('purchase.returns.index')
+                ->with('success', 'Retur Pembelian berhasil diselesaikan dan jurnal akuntansi otomatis diposting.');
         });
     }
 

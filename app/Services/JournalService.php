@@ -451,102 +451,58 @@ class JournalService
      * Kredit: Persediaan (1-1400) — jika source_type='accepted'
      * Kredit: Retur Pembelian (5-1200) — jika source_type='rejected'
      */
+    /**
+     * Buat journal entry dari Retur Pembelian (PurchaseReturn) untuk barang yang sudah masuk stok.
+     *
+     * Debit: Pembelian Belum Tertagih (var_belumtertagih)
+     * Kredit: Persediaan (var_persediaan)
+     */
     public function createFromPurchaseReturn(PurchaseReturn $return): ?JournalEntry
     {
-        // Idempotency guard — cegah jurnal dobel jika complete() ke-trigger dua kali
-        if (JournalEntry::where('reference_type', PurchaseReturn::class)
-            ->where('reference_id', $return->id)->exists()) {
+        $existing = JournalEntry::where('reference_type', PurchaseReturn::class)
+            ->where('reference_id', $return->id)
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $return->loadMissing(['items', 'goodsReceipt']);
+
+        $totalReturnValue = round((float) $return->items
+            ->where('source_type', 'accepted')
+            ->sum(fn ($item) => (float) $item->qty * (float) $item->unit_cost), 2);
+
+        if ($totalReturnValue <= 0) {
             return null;
         }
 
-        $return->load('items');
-
-        $totalHutang     = 0;
-        $totalPpnMasukan = 0;
-        $totalPersediaan = 0;
-        $totalReturBeli  = 0;
-
-        foreach ($return->items as $item) {
-            // Aggregate SEMUA invoice items yang merujuk goods_receipt_item_id ini
-            $invoiceItems = PurchaseInvoiceItem::where('goods_receipt_item_id', $item->goods_receipt_item_id)
-                ->get();
-
-            if ($invoiceItems->isEmpty()) {
-                continue; // Belum pernah di-invoice — tidak ada hutang untuk dibalik
-            }
-
-            $totalInvoicedQty = $invoiceItems->sum('qty_invoiced');
-            $totalReversedQty = $invoiceItems->sum('reversed_qty');
-
-            // Cap ke sisa yang belum pernah dibalik jurnalnya
-            $qtyToReverse = min($item->qty, $totalInvoicedQty - $totalReversedQty);
-            if ($qtyToReverse <= 0) {
-                continue;
-            }
-
-            // Weighted average dari stored subtotal & tax_amount
-            // (sudah termasuk diskon item + prorate diskon header + rounding)
-            $totalSubtotalAll = (float) $invoiceItems->sum('subtotal');
-            $totalTaxAll      = (float) $invoiceItems->sum('tax_amount');
-            $totalQtyAll      = $totalInvoicedQty;
-
-            $unitNet = $totalQtyAll > 0 ? ($totalSubtotalAll / $totalQtyAll) : 0;
-            $unitTax = $totalQtyAll > 0 ? ($totalTaxAll / $totalQtyAll) : 0;
-
-            $netLine   = round($qtyToReverse * $unitNet, 2);
-            $lineTax   = round($qtyToReverse * $unitTax, 2);
-            $lineTotal = round($netLine + $lineTax, 2);
-
-            // Increment reversed_qty secara FIFO di tiap invoice item
-            $remaining = $qtyToReverse;
-            foreach ($invoiceItems as $invItem) {
-                $canReverse = $invItem->qty_invoiced - $invItem->reversed_qty;
-                if ($canReverse <= 0) continue;
-                $reverseThis = min($remaining, $canReverse);
-                $invItem->increment('reversed_qty', $reverseThis);
-                $remaining -= $reverseThis;
-                if ($remaining <= 0) break;
-            }
-
-            // Akumulasi per source_type
-            $totalHutang     += $lineTotal;
-            $totalPpnMasukan += $lineTax;
-
-            if ($item->source_type === 'accepted') {
-                $totalPersediaan += $netLine; // Barang pernah masuk stok → kredit Persediaan
-            } else {
-                $totalReturBeli += $netLine;  // Barang reject → kredit Retur Pembelian
-            }
+        $persediaan = $this->findTopInterfaceAccount(['var_persediaan']);
+        if (!$persediaan) {
+            throw new \RuntimeException('Akun Persediaan (var_persediaan) belum diatur di Interface Akuntansi.');
         }
 
-        if ($totalHutang == 0) {
-            return null; // Semua baris di-skip (belum di-invoice atau sudah dibalik penuh)
+        $belumTertagih = $this->findTopInterfaceAccount(['var_belumtertagih']);
+        if (!$belumTertagih) {
+            throw new \RuntimeException('Akun Pembelian Belum Tertagih (var_belumtertagih) belum diatur di Interface Akuntansi.');
         }
 
-        $hutang     = $this->findAccount('2-1100');
-        $ppnMasukan = $this->findAccount('1-1500');
-        $persediaan = $this->findAccount('1-1400');
-        $returBeli  = $this->findAccount('5-1200');
+        $entryDate = $return->return_date
+            ? Carbon::parse($return->return_date)->toDateString()
+            : now()->toDateString();
 
-        $lines = [
-            ['account_id' => $hutang->id, 'debit' => $totalHutang, 'credit' => 0, 'description' => 'Pembalikan Hutang Usaha (Retur Pembelian)'],
-            ['account_id' => $ppnMasukan->id, 'debit' => 0, 'credit' => $totalPpnMasukan, 'description' => 'Pembalikan PPN Masukan'],
-        ];
-
-        if ($totalPersediaan > 0) {
-            $lines[] = ['account_id' => $persediaan->id, 'debit' => 0, 'credit' => $totalPersediaan, 'description' => 'Pengurangan Persediaan (Barang Keluar via Retur)'];
-        }
-        if ($totalReturBeli > 0) {
-            $lines[] = ['account_id' => $returBeli->id, 'debit' => 0, 'credit' => $totalReturBeli, 'description' => 'Retur Pembelian (Barang Reject)'];
-        }
-
-        return $this->createEntry(
-            date: $return->return_date->toDateString(),
-            description: "Retur Pembelian #{$return->return_number}",
+        $entry = $this->createEntry(
+            date: $entryDate,
+            description: "Retur Pembelian #{$return->return_number}" . ($return->goodsReceipt ? " (LPB #{$return->goodsReceipt->receipt_number})" : ''),
             referenceType: PurchaseReturn::class,
             referenceId: $return->id,
-            lines: $lines
+            lines: [
+                ['account_id' => $belumTertagih->id, 'debit' => $totalReturnValue, 'credit' => 0,                 'description' => 'Pengurangan Pembelian Belum Tertagih'],
+                ['account_id' => $persediaan->id,    'debit' => 0,                 'credit' => $totalReturnValue, 'description' => 'Pengurangan Persediaan Retur Pembelian'],
+            ]
         );
+
+        return $this->postEntry($entry);
     }
 
     /**

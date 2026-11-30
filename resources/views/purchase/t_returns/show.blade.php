@@ -3,8 +3,8 @@
 @section('page-title', 'Detail Retur Pembelian')
 
 @section('content')
-<div class="animate-in">
-    @if($return->isDraft())
+<div class="animate-in" x-data="{ showJournalModal: false }">
+    @if($return->status !== \App\Enums\PurchaseReturnStatus::Completed)
     @can('purchase.returns.complete')
     <form id="form-complete-return" method="POST" action="{{ route('purchase.returns.complete', $return) }}" style="display:none;">
         @csrf @method('PATCH')
@@ -17,13 +17,13 @@
         :subtitle="'Supplier: ' . ($return->supplier->name ?? '-') . ' · Ref LPB: ' . ($return->goodsReceipt->receipt_number ?? '-')"
         :back-url="route('purchase.returns.index')"
     >
-        @if($return->isDraft())
+        @if($return->status !== \App\Enums\PurchaseReturnStatus::Completed)
         <x-slot:actions>
             @can('purchase.returns.complete')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-complete-return"
                 data-swal-title="Selesaikan Retur Pembelian"
-                data-swal-html="Selesaikan retur <strong>{{ $return->return_number }}</strong> dan kurangi stok barang di gudang?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi pembalik akan otomatis diterbitkan jika LPB sudah di-invoice.</span>"
+                data-swal-html="Selesaikan retur <strong>{{ $return->return_number }}</strong> dan kurangi stok barang di gudang?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal pembalik Pembelian Belum Tertagih vs Persediaan akan otomatis diterbitkan.</span>"
                 data-swal-icon="question"
                 data-swal-icon-color="#2563eb"
                 data-swal-btn-text="Ya, Selesaikan Retur"
@@ -33,6 +33,12 @@
                 <i class="fa-solid fa-check"></i> Selesaikan Retur & Potong Stok
             </button>
             @endcan
+        </x-slot:actions>
+        @elseif($return->status === \App\Enums\PurchaseReturnStatus::Completed && $journal)
+        <x-slot:actions>
+            <button type="button" @click="showJournalModal = true" class="btn btn-secondary">
+                <i class="fa-solid fa-book"></i> Show Jurnal
+            </button>
         </x-slot:actions>
         @endif
     </x-page-header>
@@ -115,5 +121,76 @@
             </table>
         </div>
     </div>
+
+    @if($return->status === \App\Enums\PurchaseReturnStatus::Completed && $journal)
+    @php
+        $totalDebit = (float) $journal->lines->sum('debit');
+        $totalCredit = (float) $journal->lines->sum('credit');
+        $isBalanced = abs($totalDebit - $totalCredit) < 0.01;
+    @endphp
+    <template x-teleport="body">
+        <div x-show="showJournalModal"
+             x-cloak
+             @keydown.escape.window="showJournalModal = false"
+             style="position: fixed; inset: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px); z-index: 99999; padding: 20px; box-sizing: border-box;">
+            <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+            <div @click.outside="showJournalModal = false"
+                 style="background: #ffffff; border-radius: 14px; max-width: 820px; width: 100%; max-height: 90vh; overflow-y: auto; margin: auto; padding: 24px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3); border: 1px solid #e2e8f0; position: relative;">
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px;">
+                    <div>
+                        <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #0f172a;">Journal Entries</h3>
+                        <div style="font-size: 12.5px; color: #64748b; margin-top: 2px;">
+                            No. Transaksi: {{ $return->return_number }} | Date: {{ $return->return_date ? \Carbon\Carbon::parse($return->return_date)->format('Y-m-d') : '-' }}
+                        </div>
+                    </div>
+                    <button type="button" @click="showJournalModal = false"
+                            style="width: 34px; height: 34px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 15px;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div style="border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                        <thead>
+                            <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 11px; text-transform: uppercase;">
+                                <th style="padding: 12px 16px; text-align: left; font-weight: 700;">COA CODE</th>
+                                <th style="padding: 12px 16px; text-align: right; font-weight: 700; width: 170px;">DEBIT</th>
+                                <th style="padding: 12px 16px; text-align: right; font-weight: 700; width: 170px;">CREDIT</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($journal->lines as $line)
+                            <tr style="border-bottom: 1px solid #f1f5f9;">
+                                <td style="padding: 12px 16px; font-family: monospace; color: #1e293b;">
+                                    {{ $line->chartOfAccount?->code ?? '-' }} - {{ strtoupper($line->chartOfAccount?->name ?? '-') }}
+                                </td>
+                                <td style="padding: 12px 16px; text-align: right; font-weight: 600; color: #0f172a;">
+                                    Rp {{ number_format((float) $line->debit, 2, ',', '.') }}
+                                </td>
+                                <td style="padding: 12px 16px; text-align: right; font-weight: 600; color: #0f172a;">
+                                    Rp {{ number_format((float) $line->credit, 2, ',', '.') }}
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr style="background: #f8fafc; border-top: 1px solid #e2e8f0;">
+                                <td style="padding: 12px 16px; text-align: right; font-weight: 700; color: #0f172a;">TOTAL</td>
+                                <td style="padding: 12px 16px; text-align: right; font-weight: 700; color: #0f172a;">Rp {{ number_format($totalDebit, 2, ',', '.') }}</td>
+                                <td style="padding: 12px 16px; text-align: right; font-weight: 700; color: #0f172a;">Rp {{ number_format($totalCredit, 2, ',', '.') }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div style="margin-top: 16px; padding: 14px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
+                    <span style="font-weight: 700; color: #0f172a;">Balance:</span>
+                    <span style="font-weight: 600; color: {{ $isBalanced ? '#16a34a' : '#dc2626' }};">{{ $isBalanced ? 'Balanced' : 'Unbalanced' }}</span>
+                </div>
+            </div>
+            </div>
+        </div>
+    </template>
+    @endif
 </div>
 @endsection
