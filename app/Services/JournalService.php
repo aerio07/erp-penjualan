@@ -47,8 +47,15 @@ class JournalService
 
         $invoice->loadMissing(['purchaseOrder', 'items.fixedAsset.category.account']);
 
-        $ppnMasukan = $this->findAccount('1-1500'); // PPN Masukan
-        $hutang     = $this->findAccount('2-1100'); // Hutang Usaha
+        $ppnMasukan = $this->findTopInterfaceAccount(['var_ppn_masukkan', 'var_ppn_masukan']);
+        if (!$ppnMasukan) {
+            throw new \RuntimeException('Akun PPN Masukan (var_ppn_masukkan) belum diatur di Interface Akuntansi.');
+        }
+
+        $hutang = $this->findTopInterfaceAccount(['var_ap']);
+        if (!$hutang) {
+            throw new \RuntimeException('Akun Hutang Usaha (var_ap) belum diatur di Interface Akuntansi.');
+        }
 
         if ($invoice->purchaseOrder?->isAsset()) {
             $lines = [];
@@ -90,7 +97,10 @@ class JournalService
             }
             $debitDescription = 'Penyelesaian Pembelian Belum Tertagih';
         } else {
-            $debitAccount = $this->findTopInterfaceAccount(['var_persediaan']) ?? $this->findAccount('1-1400');
+            $debitAccount = $this->findTopInterfaceAccount(['var_persediaan']);
+            if (!$debitAccount) {
+                throw new \RuntimeException('Akun Persediaan (var_persediaan) belum diatur di Interface Akuntansi.');
+            }
             $debitDescription = 'Nilai Persediaan';
         }
 

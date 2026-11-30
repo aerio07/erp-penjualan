@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Purchase;
 use App\Enums\PurchaseInvoiceStatus;
 use App\Enums\PurchaseOrderStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AppInterface;
 use App\Models\GoodsReceipt;
+use App\Models\JournalEntry;
 use App\Models\PurchaseInvoice;
 use App\Models\PurchaseInvoiceItem;
 use App\Models\PurchaseOrder;
@@ -103,11 +105,26 @@ class PurchaseInvoiceController extends Controller
             })
             ->keyBy('id');
 
-        return view('purchase.invoices.create', compact('orders', 'availableReceipts', 'selectedPoId', 'selectedGrnId', 'ordersData'));
+        $missingInterfaces = [];
+        if (!$this->hasInterfaceAccount(['var_ap'])) {
+            $missingInterfaces[] = 'var_ap';
+        }
+        if (!$this->hasInterfaceAccount(['var_ppn_masukkan', 'var_ppn_masukan'])) {
+            $missingInterfaces[] = 'var_ppn_masukkan';
+        }
+        if (!$this->hasInterfaceAccount(['var_belumtertagih'])) {
+            $missingInterfaces[] = 'var_belumtertagih';
+        }
+
+        return view('purchase.invoices.create', compact('orders', 'availableReceipts', 'selectedPoId', 'selectedGrnId', 'ordersData', 'missingInterfaces'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        if (!$this->hasInterfaceAccount(['var_ap']) || !$this->hasInterfaceAccount(['var_ppn_masukkan', 'var_ppn_masukan'])) {
+            return back()->with('error', 'Variabel Interface Akuntansi (var_ap / var_ppn_masukkan) belum diatur atau belum aktif.')->withInput();
+        }
+
         // Auto-resolve goods_receipt_id jika hanya ada 1 LPB yang belum di-invoice
         if (!$request->filled('goods_receipt_id') && $request->filled('purchase_order_id')) {
             $singleReceipt = GoodsReceipt::where('purchase_order_id', $request->purchase_order_id)
@@ -172,7 +189,36 @@ class PurchaseInvoiceController extends Controller
     {
         $invoice->load(['purchaseOrder.supplier', 'goodsReceipt', 'items.product', 'items.fixedAsset', 'items.goodsReceiptItem.goodsReceipt', 'payments']);
 
-        return view('purchase.invoices.show', compact('invoice'));
+        $journal = JournalEntry::with('lines.chartOfAccount')
+            ->where('reference_type', PurchaseInvoice::class)
+            ->where('reference_id', $invoice->id)
+            ->first();
+
+        return view('purchase.invoices.show', compact('invoice', 'journal'));
+    }
+
+    private function hasInterfaceAccount(array $variableNames): bool
+    {
+        $lowerNames = array_map('strtolower', $variableNames);
+
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($lowerNames) {
+                $q->where('status', true)
+                    ->where(function ($sub) use ($lowerNames) {
+                        $sub->whereIn(DB::raw('LOWER(value1)'), $lowerNames)
+                            ->orWhereIn(DB::raw('LOWER(code)'), $lowerNames);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
+
+        if (!$interface) {
+            return false;
+        }
+
+        return $interface->details->contains(fn ($d) => $d->chartOfAccount && $d->chartOfAccount->is_active);
     }
 
     public function edit(PurchaseInvoice $invoice): View|RedirectResponse
