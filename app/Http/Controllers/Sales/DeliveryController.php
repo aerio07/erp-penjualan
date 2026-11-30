@@ -6,13 +6,16 @@ use App\Enums\DeliveryStatus;
 use App\Enums\SalesOrderStatus;
 use App\Exceptions\PeriodClosedException;
 use App\Http\Controllers\Controller;
+use App\Models\AppInterface;
 use App\Models\Delivery;
 use App\Models\DeliveryItem;
+use App\Models\JournalEntry;
 use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\Warehouse;
 use App\Services\AccountingPeriodService;
+use App\Services\JournalService;
 use App\Services\StockService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -31,7 +34,8 @@ class DeliveryController extends Controller
 
     public function __construct(
         private StockService $stockService,
-        private \App\Services\SalesInvoiceService $salesInvoiceService
+        private \App\Services\SalesInvoiceService $salesInvoiceService,
+        private JournalService $journalService
     ) {}
 
     public function index(Request $request): View
@@ -68,7 +72,15 @@ class DeliveryController extends Controller
             $stockMatrixBySo[$so->id] = $this->stockService->getWarehouseStockMatrixForOrder($so);
         }
 
-        return view('sales.deliveries.create', compact('confirmedSos', 'warehouses', 'selectedSoId', 'stockMatrixBySo'));
+        $missingInterfaces = [];
+        if (!$this->hasInterfaceAccount('var_barang_terkirim')) {
+            $missingInterfaces[] = 'var_barang_terkirim';
+        }
+        if (!$this->hasInterfaceAccount('var_persediaan')) {
+            $missingInterfaces[] = 'var_persediaan';
+        }
+
+        return view('sales.deliveries.create', compact('confirmedSos', 'warehouses', 'selectedSoId', 'stockMatrixBySo', 'missingInterfaces'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -232,6 +244,9 @@ class DeliveryController extends Controller
                 'status' => $allDone ? SalesOrderStatus::Done : SalesOrderStatus::PartiallyDelivered
             ]);
 
+            // Jurnal Surat Jalan (HPP vs Persediaan)
+            $this->journalService->createFromDelivery($delivery);
+
             if ($isAutoInvoice) {
                 $delivery->loadMissing(['salesOrder.customer']);
                 $invDate = $request->invoice_date ?? $receivedDate;
@@ -307,7 +322,36 @@ class DeliveryController extends Controller
     {
         $delivery->load(['salesOrder.customer', 'warehouse', 'user', 'items.salesOrderItem.product', 'salesInvoice']);
 
-        return view('sales.deliveries.show', compact('delivery'));
+        $journal = JournalEntry::with('lines.chartOfAccount')
+            ->where('reference_type', Delivery::class)
+            ->where('reference_id', $delivery->id)
+            ->first();
+
+        return view('sales.deliveries.show', compact('delivery', 'journal'));
+    }
+
+    private function hasInterfaceAccount(string $variableName): bool
+    {
+        $lower = strtolower($variableName);
+
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($lower) {
+                $q->where('status', true)
+                    ->where(function ($sub) use ($lower) {
+                        $sub->whereRaw('LOWER(value1) = ?', [$lower])
+                            ->orWhereRaw('LOWER(code) = ?', [$lower]);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
+
+        if (!$interface) {
+            return false;
+        }
+
+        return $interface->details->contains(fn ($d) => $d->chartOfAccount && $d->chartOfAccount->is_active);
     }
 
     public function exportPdf(Delivery $delivery)

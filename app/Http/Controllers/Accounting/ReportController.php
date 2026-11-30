@@ -367,6 +367,7 @@ class ReportController extends Controller
 
         return match ($referenceType) {
             SalesInvoice::class      => 'Faktur Penjualan',
+            \App\Models\Delivery::class => 'Surat Jalan',
             SalesPayment::class      => 'Pembayaran Piutang',
             SalesReturn::class       => 'Retur Penjualan',
             PurchaseInvoice::class   => 'Faktur Pembelian',

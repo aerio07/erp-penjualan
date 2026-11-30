@@ -6,9 +6,12 @@ use App\Enums\DeliveryStatus;
 use App\Enums\SalesInvoiceStatus;
 use App\Enums\SalesReturnStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AppInterface;
 use App\Models\Delivery;
 use App\Models\DeliveryItem;
+use App\Models\JournalEntry;
 use App\Models\SalesInvoice;
+use App\Models\SalesInvoiceItem;
 use App\Models\SalesOrder;
 use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
@@ -55,6 +58,15 @@ class SalesReturnController extends Controller
         $selectedDeliveryId = $request->query('delivery_id');
         $selectedSoId       = $request->query('so_id');
 
+        $invoicedDeliveryIds = SalesInvoice::whereNotNull('delivery_id')
+            ->pluck('delivery_id')
+            ->merge(
+                SalesInvoiceItem::join('delivery_items', 'sales_invoice_items.delivery_item_id', '=', 'delivery_items.id')
+                    ->pluck('delivery_items.delivery_id')
+            )
+            ->unique()
+            ->filter();
+
         $deliveries = Delivery::with([
             'salesOrder.customer',
             'items.salesOrderItem.product',
@@ -67,20 +79,12 @@ class SalesReturnController extends Controller
             'warehouse'
         ])
             ->where('status', DeliveryStatus::Delivered->value)
+            ->where('is_invoiced', false)
+            ->whereNull('sales_invoice_id')
+            ->whereNotIn('id', $invoicedDeliveryIds)
             ->orderByDesc('id')
             ->get()
             ->filter(function (Delivery $delivery) {
-                $invoice = $delivery->salesInvoice;
-
-                // Sembunyikan surat jalan yang invoice-nya sudah lunas
-                if ($invoice) {
-                    if ($invoice->status === SalesInvoiceStatus::Paid || $invoice->outstanding_amount <= 0.01) {
-                        return false;
-                    }
-
-                    return $delivery->items->contains(fn(DeliveryItem $di) => $invoice->calculateMaxReturnQty($di) > 0);
-                }
-
                 // Belum di-invoice: pastikan masih ada sisa qty fisik yang bisa diretur
                 return $delivery->items->contains(fn(DeliveryItem $di) => $di->qty_available_for_return > 0);
             })
@@ -101,11 +105,22 @@ class SalesReturnController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        return view('sales.returns.create', compact('deliveries', 'salesOrders', 'selectedDeliveryId', 'selectedSoId'));
+        $missingInterfaces = [];
+        if (!$this->hasInterfaceAccount(['var_persediaan'])) {
+            $missingInterfaces[] = 'var_persediaan';
+        }
+        if (!$this->hasInterfaceAccount(['var_barang_terkirim', 'var_barangterkirim'])) {
+            $missingInterfaces[] = 'var_barang_terkirim';
+        }
+
+        return view('sales.returns.create', compact('deliveries', 'salesOrders', 'selectedDeliveryId', 'selectedSoId', 'missingInterfaces'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        if (!$this->hasInterfaceAccount(['var_persediaan']) || !$this->hasInterfaceAccount(['var_barang_terkirim', 'var_barangterkirim'])) {
+            return back()->with('error', 'Variabel Interface Akuntansi (var_persediaan / var_barang_terkirim) belum diatur atau belum aktif.')->withInput();
+        }
         $request->validate([
             'sales_order_id'           => 'nullable|exists:sales_orders,id',
             'delivery_id'              => 'required|exists:deliveries,id',
@@ -129,11 +144,14 @@ class SalesReturnController extends Controller
             'salesInvoice.payments',
         ])->findOrFail($request->delivery_id);
 
-        $invoice = $delivery->salesInvoice ?? SalesInvoice::with(['items', 'payments'])->where('delivery_id', $delivery->id)->first();
+        $invoice = $delivery->salesInvoice
+            ?? SalesInvoice::with(['items', 'payments'])->where('delivery_id', $delivery->id)->first()
+            ?? SalesInvoice::whereHas('items.deliveryItem', fn ($q) => $q->where('delivery_id', $delivery->id))->first();
 
-        // Tolak retur jika invoice Surat Jalan masih berstatus Draft
-        if ($invoice && $invoice->isDraft()) {
-            $msg = "Surat Jalan terkait masih memiliki Invoice Penjualan berstatus Draft ({$invoice->invoice_number}). Silakan hapus draft invoice atau posting invoice terlebih dahulu sebelum mengajukan retur.";
+        // Tolak retur jika Surat Jalan sudah dibuatkan Sales Invoice (SI)
+        if ($delivery->is_invoiced || $invoice) {
+            $invNum = $invoice?->invoice_number ?? '-';
+            $msg = "Surat Jalan {$delivery->delivery_number} sudah dibuatkan Faktur Penjualan ({$invNum}) sehingga tidak dapat diretur.";
             return back()->with('error', $msg)->withErrors(['items' => $msg])->withInput();
         }
 
@@ -236,7 +254,36 @@ class SalesReturnController extends Controller
     {
         $return->load(['delivery.warehouse', 'customer', 'items.product', 'items.deliveryItem']);
 
-        return view('sales.returns.show', compact('return'));
+        $journal = JournalEntry::with('lines.chartOfAccount')
+            ->where('reference_type', SalesReturn::class)
+            ->where('reference_id', $return->id)
+            ->first();
+
+        return view('sales.returns.show', compact('return', 'journal'));
+    }
+
+    private function hasInterfaceAccount(array $variableNames): bool
+    {
+        $lowerNames = array_map('strtolower', $variableNames);
+
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($lowerNames) {
+                $q->where('status', true)
+                    ->where(function ($sub) use ($lowerNames) {
+                        $sub->whereIn(DB::raw('LOWER(value1)'), $lowerNames)
+                            ->orWhereIn(DB::raw('LOWER(code)'), $lowerNames);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
+
+        if (!$interface) {
+            return false;
+        }
+
+        return $interface->details->contains(fn ($d) => $d->chartOfAccount && $d->chartOfAccount->is_active);
     }
 
     /**
@@ -304,7 +351,8 @@ class SalesReturnController extends Controller
             $return->update(['status' => SalesReturnStatus::Completed]);
             $this->refreshAffectedInvoiceStatuses($return);
 
-            return back()->with('success', 'Proses Retur Penjualan telah diselesaikan dan jurnal akuntansi otomatis diposting (jika sudah pernah di-invoice).');
+            return redirect()->route('sales.returns.index')
+                ->with('success', 'Proses Retur Penjualan telah diselesaikan dan jurnal akuntansi otomatis diposting.');
         });
     }
 

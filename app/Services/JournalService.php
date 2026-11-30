@@ -6,6 +6,7 @@ use App\Models\AppInterface;
 use App\Models\AssetDepreciationSchedule;
 use App\Models\AssetDisposal;
 use App\Models\ChartOfAccount;
+use App\Models\Delivery;
 use App\Models\FixedAsset;
 use App\Models\FixedAssetCategory;
 use App\Models\GoodsReceipt;
@@ -295,6 +296,63 @@ class JournalService
      * Debit: Piutang Usaha | Credit: Penjualan
      * Debit: HPP          | Credit: Persediaan
      */
+    /**
+     * Buat journal entry dari Surat Jalan (Delivery Order).
+     * Debit: Barang Terkirim (var_barang_terkirim) | Credit: Persediaan (var_persediaan)
+     */
+    public function createFromDelivery(Delivery $delivery): ?JournalEntry
+    {
+        $existing = JournalEntry::where('reference_type', Delivery::class)
+            ->where('reference_id', $delivery->id)
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $delivery->loadMissing(['salesOrder', 'items.salesOrderItem.product']);
+
+        $cogs = round((float) $delivery->items->sum(
+            fn ($item) => (float) $item->qty_delivered * (float) ($item->salesOrderItem?->product?->purchase_price ?? 0)
+        ), 2);
+
+        if ($cogs <= 0) {
+            return null;
+        }
+
+        $barangTerkirim = $this->findTopInterfaceAccount(['var_barang_terkirim', 'var_barangterkirim']);
+        if (!$barangTerkirim) {
+            throw new \RuntimeException('Akun Barang Terkirim (var_barang_terkirim) belum diatur di Interface Akuntansi.');
+        }
+
+        $persediaan = $this->findTopInterfaceAccount(['var_persediaan']);
+        if (!$persediaan) {
+            throw new \RuntimeException('Akun Persediaan (var_persediaan) belum diatur di Interface Akuntansi.');
+        }
+
+        $entryDate = $delivery->delivery_date
+            ? Carbon::parse($delivery->delivery_date)->toDateString()
+            : now()->toDateString();
+
+        $entry = $this->createEntry(
+            date: $entryDate,
+            description: "Surat Jalan #{$delivery->delivery_number}" . ($delivery->salesOrder ? " (SO #{$delivery->salesOrder->so_number})" : ''),
+            referenceType: Delivery::class,
+            referenceId: $delivery->id,
+            lines: [
+                ['account_id' => $barangTerkirim->id, 'debit' => $cogs, 'credit' => 0,     'description' => 'Barang Terkirim (Pengiriman)'],
+                ['account_id' => $persediaan->id,     'debit' => 0,     'credit' => $cogs, 'description' => 'Pengurangan Persediaan Pengiriman'],
+            ]
+        );
+
+        return $this->postEntry($entry);
+    }
+
+    /**
+     * Buat journal entry dari Sales Invoice.
+     * Debit: Piutang Usaha (var_ar) | Credit: Penjualan (var_penjualan) + PPN Keluaran (var_ppn_keluaran)
+     * Debit: HPP (var_hpp)          | Credit: Barang Terkirim (var_barang_terkirim) [atau Persediaan jika SJ lama]
+     */
     public function createFromSalesInvoice(SalesInvoice $invoice, float $cogs): JournalEntry
     {
         $existing = JournalEntry::where('reference_type', SalesInvoice::class)
@@ -305,24 +363,70 @@ class JournalService
             return $existing;
         }
 
-        $piutang    = $this->findAccount('1-1200'); // Piutang Usaha
-        $penjualan  = $this->findAccount('4-1100'); // Penjualan
-        $ppnKeluaran = $this->findAccount('2-1400'); // PPN Keluaran
-        $hpp        = $this->findAccount('5-1100'); // HPP / COGS
-        $persediaan = $this->findAccount('1-1400');
+        $piutang = $this->findTopInterfaceAccount(['var_ar']);
+        if (!$piutang) {
+            throw new \RuntimeException('Akun Piutang Usaha (var_ar) belum diatur di Interface Akuntansi.');
+        }
+
+        $penjualan = $this->findTopInterfaceAccount(['var_penjualan']);
+        if (!$penjualan) {
+            throw new \RuntimeException('Akun Penjualan (var_penjualan) belum diatur di Interface Akuntansi.');
+        }
+
+        $ppnKeluaran = $this->findTopInterfaceAccount(['var_ppn_keluaran']);
+        if (!$ppnKeluaran) {
+            throw new \RuntimeException('Akun PPN Keluaran (var_ppn_keluaran) belum diatur di Interface Akuntansi.');
+        }
+
+        $lines = [
+            ['account_id' => $piutang->id, 'debit' => $invoice->total_amount, 'credit' => 0, 'description' => 'Piutang Customer'],
+        ];
+
+        $creditInventoryAccount = null;
+        $creditInventoryDesc = null;
+
+        if ($cogs > 0) {
+            $hpp = $this->findTopInterfaceAccount(['var_hpp']);
+            if (!$hpp) {
+                throw new \RuntimeException('Akun HPP (var_hpp) belum diatur di Interface Akuntansi.');
+            }
+
+            $hasDeliveryJournal = $invoice->delivery_id && JournalEntry::where('reference_type', Delivery::class)
+                ->where('reference_id', $invoice->delivery_id)
+                ->where('status', 'posted')
+                ->exists();
+
+            if ($hasDeliveryJournal) {
+                $barangTerkirim = $this->findTopInterfaceAccount(['var_barang_terkirim', 'var_barangterkirim']);
+                if (!$barangTerkirim) {
+                    throw new \RuntimeException('Akun Barang Terkirim (var_barang_terkirim) belum diatur di Interface Akuntansi.');
+                }
+                $creditInventoryAccount = $barangTerkirim;
+                $creditInventoryDesc = 'Penyelesaian Barang Terkirim';
+            } else {
+                $creditInventoryAccount = $this->findTopInterfaceAccount(['var_persediaan']) ?? $this->findAccount('1-1400');
+                $creditInventoryDesc = 'Pengurangan Persediaan';
+            }
+
+            $lines[] = ['account_id' => $hpp->id, 'debit' => $cogs, 'credit' => 0, 'description' => 'Harga Pokok Penjualan'];
+        }
+
+        $lines[] = ['account_id' => $penjualan->id, 'debit' => 0, 'credit' => $invoice->amount, 'description' => 'Pendapatan Penjualan'];
+
+        if ((float) $invoice->tax_amount > 0) {
+            $lines[] = ['account_id' => $ppnKeluaran->id, 'debit' => 0, 'credit' => $invoice->tax_amount, 'description' => 'PPN Keluaran'];
+        }
+
+        if ($creditInventoryAccount && $cogs > 0) {
+            $lines[] = ['account_id' => $creditInventoryAccount->id, 'debit' => 0, 'credit' => $cogs, 'description' => $creditInventoryDesc];
+        }
 
         return $this->createEntry(
             date: $invoice->invoice_date->toDateString(),
             description: "Invoice Penjualan #{$invoice->invoice_number}",
             referenceType: SalesInvoice::class,
             referenceId: $invoice->id,
-            lines: [
-                ['account_id' => $piutang->id,    'debit' => $invoice->total_amount, 'credit' => 0,                      'description' => 'Piutang Customer'],
-                ['account_id' => $penjualan->id,  'debit' => 0,                      'credit' => $invoice->amount,        'description' => 'Pendapatan Penjualan'],
-                ['account_id' => $ppnKeluaran->id, 'debit' => 0,                     'credit' => $invoice->tax_amount,    'description' => 'PPN Keluaran'],
-                ['account_id' => $hpp->id,        'debit' => $cogs,                  'credit' => 0,                      'description' => 'Harga Pokok Penjualan'],
-                ['account_id' => $persediaan->id, 'debit' => 0,                      'credit' => $cogs,                  'description' => 'Pengurangan Persediaan'],
-            ]
+            lines: $lines
         );
     }
 
@@ -530,109 +634,58 @@ class JournalService
      * Debit : Retur Penjualan (4-1200) + PPN Keluaran (2-1400) [+ Persediaan jika baik]
      * Kredit: Piutang Usaha (1-1200) [+ HPP jika baik]
      */
+    /**
+     * Buat journal entry dari Retur Penjualan (SalesReturn) untuk barang kondisi baik yang kembali ke stok.
+     *
+     * Debit: Persediaan (var_persediaan)
+     * Kredit: Barang Terkirim (var_barang_terkirim)
+     */
     public function createFromSalesReturn(SalesReturn $return): ?JournalEntry
     {
-        // Idempotency guard
-        if (JournalEntry::where('reference_type', SalesReturn::class)
-            ->where('reference_id', $return->id)->exists()) {
+        $existing = JournalEntry::where('reference_type', SalesReturn::class)
+            ->where('reference_id', $return->id)
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $return->loadMissing(['items.product', 'delivery']);
+
+        $totalReturnCost = round((float) $return->items
+            ->where('condition', 'baik')
+            ->sum(fn ($item) => (float) $item->qty * (float) ($item->product?->purchase_price ?? 0)), 2);
+
+        if ($totalReturnCost <= 0) {
             return null;
         }
 
-        $return->load('items.product');
-
-        $totalReturJual   = 0;
-        $totalPpnKeluaran = 0;
-        $totalPiutang     = 0;
-        $totalPersediaan  = 0;
-        $totalHpp         = 0;
-
-        foreach ($return->items as $item) {
-            // Aggregate SEMUA invoice items yang merujuk delivery_item_id ini
-            $invoiceItems = SalesInvoiceItem::where('delivery_item_id', $item->delivery_item_id)
-                ->get();
-
-            if ($invoiceItems->isEmpty()) {
-                continue; // Belum pernah di-invoice
-            }
-
-            $totalInvoicedQty = $invoiceItems->sum('qty_invoiced');
-            $totalReversedQty = $invoiceItems->sum('reversed_qty');
-
-            $qtyToReverse = min($item->qty, $totalInvoicedQty - $totalReversedQty);
-            if ($qtyToReverse <= 0) {
-                continue;
-            }
-
-            // Weighted average dari stored subtotal & tax_amount
-            $totalSubtotalAll = (float) $invoiceItems->sum('subtotal');
-            $totalTaxAll      = (float) $invoiceItems->sum('tax_amount');
-            $totalQtyAll      = $totalInvoicedQty;
-
-            $unitNet = $totalQtyAll > 0 ? ($totalSubtotalAll / $totalQtyAll) : 0;
-            $unitTax = $totalQtyAll > 0 ? ($totalTaxAll / $totalQtyAll) : 0;
-
-            $netLine   = round($qtyToReverse * $unitNet, 2);
-            $lineTax   = round($qtyToReverse * $unitTax, 2);
-            $lineTotal = round($netLine + $lineTax, 2);
-
-            // COGS dari snapshot (proporsional)
-            $totalCogsSnapshot = (float) $invoiceItems->sum('cogs_amount');
-            $cogsPerUnit       = $totalQtyAll > 0 ? ($totalCogsSnapshot / $totalQtyAll) : 0;
-            $cogsLine          = round($qtyToReverse * $cogsPerUnit, 2);
-
-            // Increment reversed_qty FIFO
-            $remaining = $qtyToReverse;
-            foreach ($invoiceItems as $invItem) {
-                $canReverse = $invItem->qty_invoiced - $invItem->reversed_qty;
-                if ($canReverse <= 0) continue;
-                $reverseThis = min($remaining, $canReverse);
-                $invItem->increment('reversed_qty', $reverseThis);
-                $remaining -= $reverseThis;
-                if ($remaining <= 0) break;
-            }
-
-            // Akumulasi
-            $totalReturJual   += $netLine;
-            $totalPpnKeluaran += $lineTax;
-            $totalPiutang     += $lineTotal;
-
-            if ($item->condition === 'baik') {
-                $totalPersediaan += $cogsLine; // Barang masuk kembali stok sellable
-                $totalHpp        += $cogsLine; // Membalik beban HPP
-            }
-            // Kondisi 'rusak' → barang masuk karantina, TIDAK ada pembalikan Persediaan/HPP
+        $persediaan = $this->findTopInterfaceAccount(['var_persediaan']);
+        if (!$persediaan) {
+            throw new \RuntimeException('Akun Persediaan (var_persediaan) belum diatur di Interface Akuntansi.');
         }
 
-        if ($totalPiutang == 0) {
-            return null;
+        $barangTerkirim = $this->findTopInterfaceAccount(['var_barang_terkirim', 'var_barangterkirim']);
+        if (!$barangTerkirim) {
+            throw new \RuntimeException('Akun Barang Terkirim (var_barang_terkirim) belum diatur di Interface Akuntansi.');
         }
 
-        $returJual   = $this->findAccount('4-1200');
-        $ppnKeluaran = $this->findAccount('2-1400');
-        $piutang     = $this->findAccount('1-1200');
-        $persediaan  = $this->findAccount('1-1400');
-        $hpp         = $this->findAccount('5-1100');
+        $entryDate = $return->return_date
+            ? Carbon::parse($return->return_date)->toDateString()
+            : now()->toDateString();
 
-        $lines = [
-            ['account_id' => $returJual->id,   'debit' => $totalReturJual,   'credit' => 0, 'description' => 'Retur Penjualan'],
-            ['account_id' => $ppnKeluaran->id, 'debit' => $totalPpnKeluaran, 'credit' => 0, 'description' => 'Pembalikan PPN Keluaran'],
-            ['account_id' => $piutang->id,     'debit' => 0, 'credit' => $totalPiutang,     'description' => 'Pengurangan Piutang Usaha'],
-        ];
-
-        if ($totalPersediaan > 0) {
-            $lines[] = ['account_id' => $persediaan->id, 'debit' => $totalPersediaan, 'credit' => 0, 'description' => 'Pengembalian Persediaan (Barang Baik)'];
-        }
-        if ($totalHpp > 0) {
-            $lines[] = ['account_id' => $hpp->id, 'debit' => 0, 'credit' => $totalHpp, 'description' => 'Pembalikan HPP'];
-        }
-
-        return $this->createEntry(
-            date: $return->return_date->toDateString(),
-            description: "Retur Penjualan #{$return->return_number}",
+        $entry = $this->createEntry(
+            date: $entryDate,
+            description: "Retur Penjualan #{$return->return_number}" . ($return->delivery ? " (SJ #{$return->delivery->delivery_number})" : ''),
             referenceType: SalesReturn::class,
             referenceId: $return->id,
-            lines: $lines
+            lines: [
+                ['account_id' => $persediaan->id,     'debit' => $totalReturnCost, 'credit' => 0,                'description' => 'Pengembalian Persediaan (Barang Baik)'],
+                ['account_id' => $barangTerkirim->id, 'debit' => 0,                'credit' => $totalReturnCost, 'description' => 'Pengurangan Barang Terkirim Retur Penjualan'],
+            ]
         );
+
+        return $this->postEntry($entry);
     }
 
     /**

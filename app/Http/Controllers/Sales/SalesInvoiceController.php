@@ -6,8 +6,10 @@ use App\Enums\DeliveryStatus;
 use App\Enums\SalesInvoiceStatus;
 use App\Enums\SalesOrderStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AppInterface;
 use App\Models\Customer;
 use App\Models\Delivery;
+use App\Models\JournalEntry;
 use App\Models\SalesInvoice;
 use App\Models\SalesInvoiceItem;
 use App\Models\SalesOrder;
@@ -103,11 +105,32 @@ class SalesInvoiceController extends Controller
             })
             ->keyBy('id');
 
-        return view('sales.invoices.create', compact('orders', 'availableDeliveries', 'selectedSoId', 'selectedDeliveryId', 'ordersData'));
+        $missingInterfaces = [];
+        if (!$this->hasInterfaceAccount('var_ar')) {
+            $missingInterfaces[] = 'var_ar';
+        }
+        if (!$this->hasInterfaceAccount('var_penjualan')) {
+            $missingInterfaces[] = 'var_penjualan';
+        }
+        if (!$this->hasInterfaceAccount('var_ppn_keluaran')) {
+            $missingInterfaces[] = 'var_ppn_keluaran';
+        }
+        if (!$this->hasInterfaceAccount('var_hpp')) {
+            $missingInterfaces[] = 'var_hpp';
+        }
+        if (!$this->hasInterfaceAccount('var_barang_terkirim')) {
+            $missingInterfaces[] = 'var_barang_terkirim';
+        }
+
+        return view('sales.invoices.create', compact('orders', 'availableDeliveries', 'selectedSoId', 'selectedDeliveryId', 'ordersData', 'missingInterfaces'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        if (!$this->hasInterfaceAccount('var_ar') || !$this->hasInterfaceAccount('var_penjualan') || !$this->hasInterfaceAccount('var_ppn_keluaran') || !$this->hasInterfaceAccount('var_hpp') || !$this->hasInterfaceAccount('var_barang_terkirim')) {
+            return back()->with('error', 'Variabel Interface Akuntansi (var_ar / var_penjualan / var_ppn_keluaran / var_hpp / var_barang_terkirim) belum diatur atau belum aktif.')->withInput();
+        }
+
         // Auto-resolve delivery_id jika hanya ada 1 delivery yang belum di-invoice
         if (!$request->filled('delivery_id') && $request->filled('sales_order_id')) {
             $singleDelivery = Delivery::where('sales_order_id', $request->sales_order_id)
@@ -171,7 +194,36 @@ class SalesInvoiceController extends Controller
     {
         $invoice->load(['salesOrder.customer', 'delivery.warehouse', 'items.product', 'items.deliveryItem.delivery', 'payments']);
 
-        return view('sales.invoices.show', compact('invoice'));
+        $journal = JournalEntry::with('lines.chartOfAccount')
+            ->where('reference_type', SalesInvoice::class)
+            ->where('reference_id', $invoice->id)
+            ->first();
+
+        return view('sales.invoices.show', compact('invoice', 'journal'));
+    }
+
+    private function hasInterfaceAccount(string $variableName): bool
+    {
+        $lower = strtolower($variableName);
+
+        $interface = AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) use ($lower) {
+                $q->where('status', true)
+                    ->where(function ($sub) use ($lower) {
+                        $sub->whereRaw('LOWER(value1) = ?', [$lower])
+                            ->orWhereRaw('LOWER(code) = ?', [$lower]);
+                    });
+            })
+            ->with(['details' => function ($q) {
+                $q->where('status', true)->with('chartOfAccount');
+            }])
+            ->first();
+
+        if (!$interface) {
+            return false;
+        }
+
+        return $interface->details->contains(fn ($d) => $d->chartOfAccount && $d->chartOfAccount->is_active);
     }
 
     public function edit(SalesInvoice $invoice): View|RedirectResponse
