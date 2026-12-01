@@ -14,14 +14,13 @@
 <body>
     @if($reportType === 'summary')
     <table>
-        <tr><td colspan="27" class="font-bold text-left" style="font-size:13px; border:none;">{{ $companyName }}</td></tr>
-        <tr><td colspan="27" class="font-bold text-left" style="font-size:14px; border:none;">REPORT REKAP STOK - SUMMARY</td></tr>
-        <tr><td colspan="27" class="text-left" style="border:none;">Periode : {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</td></tr>
-        <tr><td colspan="27" style="border:none;"></td></tr>
+        <tr><td colspan="26" class="font-bold text-left" style="font-size:13px; border:none;">{{ $companyName }}</td></tr>
+        <tr><td colspan="26" class="font-bold text-left" style="font-size:14px; border:none;">REPORT REKAP STOK - SUMMARY</td></tr>
+        <tr><td colspan="26" class="text-left" style="border:none;">Periode : {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</td></tr>
+        <tr><td colspan="26" style="border:none;"></td></tr>
         <thead>
             <tr>
                 <th rowspan="3">No</th>
-                <th rowspan="3">Company</th>
                 <th rowspan="3">Warehouse</th>
                 <th rowspan="3">Item Code</th>
                 <th rowspan="3">Item Name</th>
@@ -61,7 +60,6 @@
             @foreach($summaryRows as $idx => $row)
             <tr>
                 <td class="text-center">{{ $idx + 1 }}</td>
-                <td>{{ $row->company }}</td>
                 <td>{{ $row->warehouse_code }}</td>
                 <td>{{ $row->item_code }}</td>
                 <td>{{ $row->item_name }}</td>
@@ -90,7 +88,7 @@
             </tr>
             @endforeach
             <tr class="font-bold" style="background-color:#f8fafc;">
-                <td colspan="5" class="text-right">TOTAL</td>
+                <td colspan="4" class="text-right">TOTAL</td>
                 <td class="text-right">{{ round($summaryRows->sum('opening_qty'), 2) }}</td>
                 <td class="text-right">{{ round($summaryRows->sum('opening_value'), 2) }}</td>
                 <td class="text-right">{{ round($summaryRows->sum('purchase_receipt_qty'), 2) }}</td>
@@ -118,14 +116,13 @@
     </table>
     @else
     <table>
-        <tr><td colspan="17" class="font-bold text-left" style="font-size:13px; border:none;">{{ $companyName }}</td></tr>
-        <tr><td colspan="17" class="font-bold text-left" style="font-size:14px; border:none;">REPORT REKAP STOK - DETAIL</td></tr>
-        <tr><td colspan="17" class="text-left" style="border:none;">Periode : {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</td></tr>
-        <tr><td colspan="17" style="border:none;"></td></tr>
+        <tr><td colspan="16" class="font-bold text-left" style="font-size:13px; border:none;">{{ $companyName }}</td></tr>
+        <tr><td colspan="16" class="font-bold text-left" style="font-size:14px; border:none;">REPORT REKAP STOK - DETAIL</td></tr>
+        <tr><td colspan="16" class="text-left" style="border:none;">Periode : {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</td></tr>
+        <tr><td colspan="16" style="border:none;"></td></tr>
         <thead>
             <tr>
                 <th rowspan="2">NO</th>
-                <th rowspan="2">COMPANY</th>
                 <th rowspan="2">DATE</th>
                 <th rowspan="2">WAREHOUSE</th>
                 <th rowspan="2">ITEM CODE</th>
@@ -147,7 +144,6 @@
             @foreach($detailRows as $idx => $row)
             <tr>
                 <td class="text-center">{{ $idx + 1 }}</td>
-                <td>{{ $row->company }}</td>
                 <td>{{ $row->date->format('d/m/Y') }}</td>
                 <td>{{ $row->warehouse_code }}</td>
                 <td>{{ $row->item_code }}</td>
@@ -166,7 +162,7 @@
             </tr>
             @endforeach
             <tr class="font-bold" style="background-color:#f8fafc;">
-                <td colspan="9" class="text-right">TOTAL</td>
+                <td colspan="8" class="text-right">TOTAL</td>
                 <td class="text-right">{{ round($detailRows->sum('transaction_value'), 2) }}</td>
                 <td class="text-right">{{ round($detailRows->sum('qty_in'), 2) }}</td>
                 <td class="text-right">{{ round($detailRows->sum('qty_out'), 2) }}</td>

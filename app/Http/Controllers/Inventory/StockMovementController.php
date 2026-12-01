@@ -35,7 +35,12 @@ class StockMovementController extends Controller
 
     public function summaryPdf(Request $request)
     {
-        $data = $this->buildStockRecapData($request);
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route('inventory.stock-summary')
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->buildStockRecapData($request, true);
         $typeLabel = $data['reportType'] === 'detail' ? 'detail' : 'summary';
         $filename = "rekap-stock-{$typeLabel}-{$data['dateFrom']}-sd-{$data['dateTo']}.pdf";
 
@@ -44,13 +49,18 @@ class StockMovementController extends Controller
 
     public function summaryExcel(Request $request)
     {
-        $data = $this->buildStockRecapData($request);
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route('inventory.stock-summary')
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->buildStockRecapData($request, true);
         $typeLabel = $data['reportType'] === 'detail' ? 'detail' : 'summary';
         $filename = "rekap-stock-{$typeLabel}-{$data['dateFrom']}-sd-{$data['dateTo']}.xls";
 
         $html = view('inventory.reports.stock-summary-excel', $data)->render();
 
-        return response($html, 200, [
+        return response("\xEF\xBB\xBF" . $html, 200, [
             'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",
             'Pragma'              => 'no-cache',
@@ -61,16 +71,17 @@ class StockMovementController extends Controller
     /**
      * Bangun data Rekap Stock (Summary atau Detail) berdasarkan periode, gudang, dan item.
      */
-    private function buildStockRecapData(Request $request): array
+    private function buildStockRecapData(Request $request, bool $forceLoad = false): array
     {
         $reportType  = in_array($request->query('report_type'), ['summary', 'detail'], true)
             ? $request->query('report_type')
             : 'summary';
-        $dateFrom    = $request->query('date_from') ?: now()->startOfMonth()->toDateString();
-        $dateTo      = $request->query('date_to') ?: now()->toDateString();
+        $dateFrom    = (string) $request->query('date_from', '');
+        $dateTo      = (string) $request->query('date_to', '');
         $warehouseId = $request->query('warehouse_id') ? (int) $request->query('warehouse_id') : null;
         $productId   = $request->query('product_id') ? (int) $request->query('product_id') : null;
         $search      = trim((string) $request->query('q', ''));
+        $hasViewed   = $forceLoad || ($request->boolean('view') && $dateFrom !== '' && $dateTo !== '');
 
         $warehouses  = Warehouse::where('is_active', true)->orderBy('name')->get();
         $products    = Product::where('is_active', true)->orderBy('name')->get();
@@ -78,6 +89,28 @@ class StockMovementController extends Controller
 
         $selectedWarehouse = $warehouseId ? $warehouses->firstWhere('id', $warehouseId) : null;
         $selectedProduct   = $productId ? $products->firstWhere('id', $productId) : null;
+
+        $summaryRows = collect();
+        $detailRows  = collect();
+
+        if (!$hasViewed) {
+            return compact(
+                'hasViewed',
+                'reportType',
+                'dateFrom',
+                'dateTo',
+                'warehouseId',
+                'productId',
+                'search',
+                'warehouses',
+                'products',
+                'companyName',
+                'selectedWarehouse',
+                'selectedProduct',
+                'summaryRows',
+                'detailRows'
+            );
+        }
 
         $onHandTypes = ['in', 'return_in', 'transfer_in', 'opening_balance', 'out', 'return_out', 'transfer_out', 'adjustment'];
 
@@ -123,6 +156,7 @@ class StockMovementController extends Controller
         }
 
         return compact(
+            'hasViewed',
             'reportType',
             'dateFrom',
             'dateTo',

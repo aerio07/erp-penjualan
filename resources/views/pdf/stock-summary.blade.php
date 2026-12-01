@@ -119,11 +119,10 @@
 <table class="ledger-table">
     <thead>
         <tr>
-            <th class="text-center" style="width:3%;">No</th>
-            <th style="width:10%;">Company</th>
-            <th style="width:6%;">Warehouse</th>
-            <th style="width:8%;">Item Code</th>
-            <th style="width:17%;">Item Name</th>
+            <th class="text-center" style="width:4%;">No</th>
+            <th style="width:8%;">Warehouse</th>
+            <th style="width:10%;">Item Code</th>
+            <th style="width:22%;">Item Name</th>
             <th class="text-right" style="width:6%;">Opening Qty</th>
             <th class="text-right" style="width:8%;">Opening Value</th>
             <th class="text-right" style="width:6%;">Mutation In Qty</th>
@@ -138,7 +137,6 @@
         @forelse($summaryRows as $idx => $row)
         <tr>
             <td class="text-center">{{ $idx + 1 }}</td>
-            <td>{{ $row->company }}</td>
             <td>{{ $row->warehouse_code }}</td>
             <td>{{ $row->item_code }}</td>
             <td>{{ $row->item_name }}</td>
@@ -153,14 +151,14 @@
         </tr>
         @empty
         <tr>
-            <td colspan="13" class="text-center" style="padding:18px;">Tidak ada data mutasi stok pada periode yang dipilih.</td>
+            <td colspan="12" class="text-center" style="padding:18px;">Tidak ada data mutasi stok pada periode yang dipilih.</td>
         </tr>
         @endforelse
     </tbody>
     @if($summaryRows->isNotEmpty())
     <tfoot>
         <tr>
-            <td colspan="5" class="text-right">TOTAL</td>
+            <td colspan="4" class="text-right">TOTAL</td>
             <td class="text-right">{{ number_format($summaryRows->sum('opening_qty'), 2, ',', '.') }}</td>
             <td class="text-right">{{ number_format($summaryRows->sum('opening_value'), 2, ',', '.') }}</td>
             <td class="text-right">{{ number_format($summaryRows->sum('total_in_qty'), 2, ',', '.') }}</td>

@@ -75,11 +75,30 @@ class RekapStockReportTest extends TestCase
         return compact('user', 'wh1', 'wh2', 'p1');
     }
 
+    public function test_rekap_stock_requires_form_submission_and_dates_before_showing_data(): void
+    {
+        $ctx = $this->createTestMovements();
+
+        $res = $this->actingAs($ctx['user'])->get(route('inventory.stock-summary'));
+        $res->assertOk();
+        $res->assertSee('Filter Rekap Stock');
+        $res->assertDontSee('Report Rekap Stock — Summary');
+
+        $pdf = $this->actingAs($ctx['user'])->get(route('inventory.stock-summary.pdf'));
+        $pdf->assertRedirect(route('inventory.stock-summary'));
+        $pdf->assertSessionHas('error');
+
+        $excel = $this->actingAs($ctx['user'])->get(route('inventory.stock-summary.excel'));
+        $excel->assertRedirect(route('inventory.stock-summary'));
+        $excel->assertSessionHas('error');
+    }
+
     public function test_rekap_stock_summary_view_and_filters(): void
     {
         $ctx = $this->createTestMovements();
 
         $res = $this->actingAs($ctx['user'])->get(route('inventory.stock-summary', [
+            'view'         => 1,
             'report_type'  => 'summary',
             'date_from'    => '2026-10-01',
             'date_to'      => '2026-10-31',
@@ -101,6 +120,7 @@ class RekapStockReportTest extends TestCase
         $ctx = $this->createTestMovements();
 
         $res = $this->actingAs($ctx['user'])->get(route('inventory.stock-summary', [
+            'view'         => 1,
             'report_type'  => 'detail',
             'date_from'    => '2026-10-01',
             'date_to'      => '2026-10-31',
