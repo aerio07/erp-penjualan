@@ -1534,7 +1534,7 @@
                     @endcanany
 
                     <!-- Sub-Dropdown Laporan -->
-                    @canany(['inventory.stock-summary.view', 'inventory.stock-card.view', 'inventory.movements.view', 'inventory.reports.returns-by-product.view'])
+                    @canany(['inventory.stock-summary.view', 'inventory.stock-card.view', 'inventory.reports.returns-by-product.view'])
                     <div x-data="{ subOpen: {{ $isInventoryReportRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Laporan</span>
@@ -1544,12 +1544,9 @@
                             @can('inventory.stock-summary.view')
                             <a href="{{ route('inventory.stock-summary') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.stock-summary*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Rekap Stock</a>
                             @endcan
-                            @canany(['inventory.stock-card.view', 'inventory.movements.view', 'inventory.reports.returns-by-product.view'])
+                            @canany(['inventory.stock-card.view', 'inventory.reports.returns-by-product.view'])
                             @can('inventory.stock-card.view')
-                            <a href="{{ route('inventory.stock-card') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.stock-card') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Kartu Stok</a>
-                            @endcan
-                            @can('inventory.movements.view')
-                            <a href="{{ route('inventory.movements.index') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.movements.*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Mutasi Stok</a>
+                            <a href="{{ route('inventory.stock-card') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.stock-card*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Kartu Stok</a>
                             @endcan
                             @can('inventory.reports.returns-by-product.view')
                             <a href="{{ route('inventory.reports.returns-by-product') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.reports.returns-by-product') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Rekap Retur Barang</a>
