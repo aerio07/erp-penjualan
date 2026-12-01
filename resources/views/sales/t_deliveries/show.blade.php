@@ -28,37 +28,16 @@
         this.dueDate = `${yyyy}-${mm}-${dd}`;
     }
 }">
-    <x-detail-header 
+    <x-page-header
         :title="$delivery->delivery_number"
+        :subtitle="'Pengiriman untuk SO: ' . ($delivery->salesOrder->so_number ?? '-')"
         :back-url="route('sales.deliveries.index')"
     >
-        <x-slot:badge>
-            @if($delivery->isDelivered())
-                <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Diterima (Delivered)</span>
-            @elseif($delivery->isInTransit())
-                <span class="badge badge-warning"><i class="fa-solid fa-truck-fast"></i> Dalam Pengiriman (In Transit)</span>
-            @else
-                <span class="badge">{{ $delivery->status_label }}</span>
-            @endif
-
-            @if($delivery->is_invoiced)
-                <span class="badge badge-info"><i class="fa-solid fa-receipt"></i> Invoiced</span>
-            @endif
-        </x-slot:badge>
-        <x-slot:subtitle>
-            Pengiriman untuk SO: <a href="{{ route('sales.orders.show', $delivery->salesOrder) }}" style="color:var(--primary); font-weight:600;">{{ $delivery->salesOrder->so_number }}</a>
-        </x-slot:subtitle>
         <x-slot:actions>
             @if($delivery->isInTransit())
             <button type="button" @click="showConfirmModal = true" class="btn btn-primary">
                 <i class="fa-solid fa-clipboard-check"></i> Konfirmasi Penerimaan Barang
             </button>
-            @elseif($delivery->isDelivered() && !$delivery->is_invoiced)
-            @can('sales.invoices.create')
-            <a href="{{ route('sales.invoices.create', ['so_id' => $delivery->sales_order_id, 'delivery_id' => $delivery->id]) }}" class="btn btn-primary">
-                <i class="fa-solid fa-file-invoice-dollar"></i> Terbitkan Invoice Penjualan
-            </a>
-            @endcan
             @endif
 
             @if(!$delivery->isCancelled() && $journal)
@@ -75,134 +54,67 @@
             @endcan
             @endif
         </x-slot:actions>
-    </x-detail-header>
+    </x-page-header>
 
-    <div class="grid grid-3" style="margin-bottom:20px;">
-        {{-- Card Informasi Pengiriman --}}
-        <div class="card" style="grid-column:span 2;">
-            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
-                <h3>Informasi Pengiriman & Penerimaan</h3>
+    {{-- Card Informasi Pengiriman (Full Width seperti PB) --}}
+    <div class="card" style="margin-bottom:20px;">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>Informasi Pengiriman & Penerimaan</h3>
+            <div style="display:flex; gap:8px; align-items:center;">
                 @if($delivery->isDelivered())
-                    <span class="badge badge-success"><i class="fa-solid fa-check"></i> Barang Sampai</span>
+                    <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Diterima (Delivered)</span>
+                @elseif($delivery->isInTransit())
+                    <span class="badge badge-warning"><i class="fa-solid fa-truck-fast"></i> Dalam Pengiriman (In Transit)</span>
                 @else
-                    <span class="badge badge-warning"><i class="fa-solid fa-clock"></i> Belum Sampai</span>
-                @endif
-            </div>
-            <div class="card-body">
-                <div class="form-row form-row-2">
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Customer & Lokasi Pengiriman</div>
-                        <div style="font-weight:600;">{{ $delivery->recipient_name ?? $delivery->salesOrder->customer->name }}</div>
-                        <div style="font-size:13px; color:var(--text-secondary); margin-top:2px;">{{ $delivery->shipping_address ?? '-' }}</div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Gudang Asal Barang</div>
-                        <div style="font-weight:600; color:var(--primary);">
-                            <i class="fa-solid fa-warehouse"></i> {{ $delivery->warehouse->name ?? '-' }}
-                        </div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Tanggal Pengiriman (Kirim)</div>
-                        <div style="font-weight:600;">{{ $delivery->delivery_date ? $delivery->delivery_date->format('d/m/Y') : '-' }}</div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Tanggal Diterima Customer</div>
-                        <div style="font-weight:600; {{ $delivery->received_date ? 'color:#059669;' : 'color:var(--text-secondary);' }}">
-                            {{ $delivery->received_date ? $delivery->received_date->format('d/m/Y') : 'Belum Diterima' }}
-                        </div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Disiapkan / Dikirim Oleh</div>
-                        <div style="font-weight:600;">{{ $delivery->user->name ?? '-' }}</div>
-                    </div>
-                    <div>
-                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Kondisi Barang</div>
-                        <span class="badge badge-done">{{ ucfirst($delivery->condition_status) }}</span>
-                    </div>
-                </div>
-
-                @if($delivery->receipt_notes)
-                <div style="margin-top:14px; padding:12px 14px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; font-size:13px; color:#065f46;">
-                    <strong><i class="fa-solid fa-clipboard-check"></i> Catatan Tanda Terima Customer:</strong>
-                    <div style="margin-top:4px;">{{ $delivery->receipt_notes }}</div>
-                </div>
-                @endif
-
-                @if($delivery->notes)
-                <div style="margin-top:12px; padding:12px 14px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; font-size:13px; color:var(--text-secondary);">
-                    <i class="fa-solid fa-note-sticky" style="margin-right:6px;"></i> <strong>Catatan Pengiriman:</strong> {{ $delivery->notes }}
-                </div>
+                    <span class="badge">{{ $delivery->status_label }}</span>
                 @endif
             </div>
         </div>
-
-        {{-- Card Status Faktur & Statistik --}}
-        <div style="display:flex; flex-direction:column; gap:16px;">
-            <div class="card">
-                <div class="card-header"><h3>Status Faktur (Invoice)</h3></div>
-                <div class="card-body">
-                    @if($delivery->is_invoiced && $delivery->salesInvoice)
-                        <div style="padding:14px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px;">
-                            <div style="font-size:12px; color:#1e40af; font-weight:600; text-transform:uppercase;">Telah Di-Invoice</div>
-                            <div style="margin-top:6px;">
-                                @can('sales.invoices.view')
-                                <a href="{{ route('sales.invoices.show', $delivery->salesInvoice) }}" style="font-size:16px; font-weight:700; color:var(--primary); text-decoration:none;">
-                                    #{{ $delivery->salesInvoice->invoice_number }}
-                                </a>
-                                @endcan
-                            </div>
-                            <div style="font-size:13px; margin-top:4px; color:var(--text-secondary);">
-                                Total Tagihan: <strong>Rp {{ number_format($delivery->salesInvoice->total_amount, 0, ',', '.') }}</strong>
-                            </div>
-                            <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
-                                Jatuh Tempo: {{ $delivery->salesInvoice->due_date ? $delivery->salesInvoice->due_date->format('d/m/Y') : '-' }}
-                            </div>
-                            <div style="margin-top:10px;">
-                                <span class="badge {{ $delivery->salesInvoice->isPaid() ? 'badge-success' : 'badge-warning' }}">
-                                    {{ $delivery->salesInvoice->status_label }}
-                                </span>
-                            </div>
-                        </div>
-                    @elseif($delivery->isDelivered())
-                        <div style="padding:14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px;">
-                            <div style="font-size:13px; color:#166534; font-weight:600;">
-                                <i class="fa-solid fa-circle-check"></i> Siap Diterbitkan Invoice
-                            </div>
-                            <p style="font-size:12.5px; color:var(--text-secondary); margin:6px 0 12px 0;">
-                                Barang telah sampai dan diterima. Anda dapat menerbitkan invoice tagihan sekarang.
-                            </p>
-                            @can('sales.invoices.create')
-                            <a href="{{ route('sales.invoices.create', ['so_id' => $delivery->sales_order_id, 'delivery_id' => $delivery->id]) }}" class="btn btn-primary btn-sm" style="width:100%; justify-content:center;">
-                                <i class="fa-solid fa-file-invoice-dollar"></i> Terbitkan Invoice Sekarang
-                            </a>
-                            @endcan
-                        </div>
-                    @else
-                        <div style="padding:14px; background:#f8fafc; border:1px solid var(--border); border-radius:8px;">
-                            <div style="font-size:13px; color:var(--text-secondary); font-weight:600;">
-                                <i class="fa-solid fa-hourglass-half"></i> Menunggu Konfirmasi Penerimaan
-                            </div>
-                            <p style="font-size:12.5px; color:var(--text-secondary); margin:6px 0 0 0;">
-                                Invoice dapat diterbitkan setelah konfirmasi penerimaan barang oleh customer.
-                            </p>
-                        </div>
-                    @endif
+        <div class="card-body">
+            <div class="form-row form-row-2">
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Customer & Lokasi Pengiriman</div>
+                    <div style="font-weight:600;">{{ $delivery->recipient_name ?? $delivery->salesOrder->customer->name }}</div>
+                    <div style="font-size:13px; color:var(--text-secondary); margin-top:2px;">{{ $delivery->shipping_address ?? '-' }}</div>
+                </div>
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Gudang Asal Barang</div>
+                    <div style="font-weight:600; color:var(--primary);">
+                        <i class="fa-solid fa-warehouse"></i> {{ $delivery->warehouse->name ?? '-' }}
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Tanggal Pengiriman (Kirim)</div>
+                    <div style="font-weight:600;">{{ $delivery->delivery_date ? $delivery->delivery_date->format('d/m/Y') : '-' }}</div>
+                </div>
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Tanggal Diterima Customer</div>
+                    <div style="font-weight:600; {{ $delivery->received_date ? 'color:#059669;' : 'color:var(--text-secondary);' }}">
+                        {{ $delivery->received_date ? $delivery->received_date->format('d/m/Y') : 'Belum Diterima' }}
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Disiapkan / Dikirim Oleh</div>
+                    <div style="font-weight:600;">{{ $delivery->user->name ?? '-' }}</div>
+                </div>
+                <div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Kondisi Barang</div>
+                    <span class="badge badge-done">{{ ucfirst($delivery->condition_status) }}</span>
                 </div>
             </div>
 
-            <div class="card">
-                <div class="card-header"><h3>Statistik Pengiriman</h3></div>
-                <div class="card-body">
-                    <div style="font-size:12px; color:var(--text-secondary);">Total Kuantitas Dikirim</div>
-                    <div style="font-size:24px; font-weight:700; color:var(--primary); margin-top:4px;">
-                        {{ number_format($delivery->items->sum('qty_delivered')) }} pcs
-                    </div>
-                    <div style="font-size:12px; color:var(--text-secondary); margin-top:10px;">Total Baris Item</div>
-                    <div style="font-size:16px; font-weight:600; margin-top:2px;">
-                        {{ $delivery->items->count() }} Jenis Produk
-                    </div>
-                </div>
+            @if($delivery->receipt_notes)
+            <div style="margin-top:14px; padding:12px 14px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; font-size:13px; color:#065f46;">
+                <strong><i class="fa-solid fa-clipboard-check"></i> Catatan Tanda Terima Customer:</strong>
+                <div style="margin-top:4px;">{{ $delivery->receipt_notes }}</div>
             </div>
+            @endif
+
+            @if($delivery->notes)
+            <div style="margin-top:12px; padding:12px 14px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; font-size:13px; color:var(--text-secondary);">
+                <i class="fa-solid fa-note-sticky" style="margin-right:6px;"></i> <strong>Catatan Pengiriman:</strong> {{ $delivery->notes }}
+            </div>
+            @endif
         </div>
     </div>
 

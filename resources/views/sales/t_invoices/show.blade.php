@@ -3,31 +3,41 @@
 @section('page-title', 'Detail Invoice Penjualan')
 
 @section('content')
+@php
+    $invoiceItemsShown = $invoice->items->isNotEmpty() ? $invoice->items : ($invoice->salesOrder->items ?? collect());
+    $itemsRawSubtotal = 0;
+    foreach ($invoiceItemsShown as $item) {
+        $qty = $item->qty_invoiced ?? $item->qty_ordered ?? 0;
+        $price = (float) ($item->unit_price ?? 0);
+        $discPercent = (float) ($item->discount_percent ?? 0);
+        $lineBase = $qty * $price;
+        $itemsRawSubtotal += $lineBase - ($lineBase * ($discPercent / 100));
+    }
+    $headerDiscountShown = max(0, round($itemsRawSubtotal - (float) $invoice->amount, 2));
+    $hasSoHeaderDiscount = (float) ($invoice->salesOrder->discount_amount ?? 0) > 0;
+@endphp
 <div class="animate-in" x-data="{ showJournalModal: false }">
-    <x-detail-header 
+    <x-page-header
         :title="$invoice->invoice_number"
-        :subtitle="'Ref SO: ' . ($invoice->salesOrder->so_number ?? '-') . ($invoice->delivery ? ' · Ref Surat Jalan: ' . $invoice->delivery->delivery_number : '') . ' · ' . ($invoice->salesOrder->customer->name ?? '-')"
-        :status="$invoice->status"
+        :subtitle="'Ref SO: ' . ($invoice->salesOrder->so_number ?? '-') . ($invoice->delivery ? ' · Ref SJ: ' . $invoice->delivery->delivery_number : '') . ' · ' . ($invoice->salesOrder->customer->name ?? '-')"
         :back-url="route('sales.invoices.index')"
     >
         <x-slot:actions>
-<x-unpost-button :document="$invoice" />
-
-
+            <x-unpost-button :document="$invoice" />
             @if(in_array($invoice->status, [\App\Enums\SalesInvoiceStatus::Unpaid, \App\Enums\SalesInvoiceStatus::Partial, \App\Enums\SalesInvoiceStatus::Paid]))
-            @if($journal)
-            <button type="button" @click="showJournalModal = true" class="btn btn-secondary">
-                <i class="fa-solid fa-book"></i> Show Jurnal
-            </button>
-            @endif
-            @can('sales.invoices.print')
-            <a href="{{ route('pdf.sales-invoice', $invoice) }}" class="btn btn-secondary" target="_blank">
-                <i class="fa-solid fa-file-pdf"></i> PDF
-            </a>
-            @endcan
+                @if($journal)
+                <button type="button" @click="showJournalModal = true" class="btn btn-secondary">
+                    <i class="fa-solid fa-book"></i> Show Jurnal
+                </button>
+                @endif
+                @can('sales.invoices.print')
+                <a href="{{ route('pdf.sales-invoice', $invoice) }}" class="btn btn-secondary" target="_blank">
+                    <i class="fa-solid fa-file-pdf"></i> PDF
+                </a>
+                @endcan
             @endif
         </x-slot:actions>
-    </x-detail-header>
+    </x-page-header>
 
     <div class="grid grid-3" style="margin-bottom:20px;">
         <div class="card" style="grid-column:span 2;">
@@ -137,47 +147,25 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><h3>Ringkasan Piutang</h3></div>
+            <div class="card-header"><h3>Ringkasan Pembayaran</h3></div>
             <div class="card-body">
-                @php
-                    $invoiceItems = $invoice->items->isNotEmpty() ? $invoice->items : ($invoice->salesOrder->items ?? collect());
-                    $grossSubtotal = $invoiceItems->sum(function($item) {
-                        $qty = $item->qty_invoiced ?? $item->qty_ordered ?? 0;
-                        return $qty * ($item->unit_price ?? 0);
-                    });
-                    $itemDiscountSum = $invoiceItems->sum(function($item) {
-                        $qty = $item->qty_invoiced ?? $item->qty_ordered ?? 0;
-                        $price = $item->unit_price ?? 0;
-                        return ($qty * $price) * (($item->discount_percent ?? 0) / 100);
-                    });
-                    $storedDiscountSum = $invoiceItems->sum(function($item) {
-                        return (float) ($item->discount_amount ?? 0);
-                    });
-                    $netItemSubtotal = $grossSubtotal - $itemDiscountSum;
-                    $headerDiscount = max(0, round($storedDiscountSum - $itemDiscountSum, 2));
-                    if ($headerDiscount <= 0) {
-                        $headerDiscount = max(0, round($netItemSubtotal - (float) $invoice->amount, 2));
-                    }
-                @endphp
                 <div style="display:flex; flex-direction:column; gap:10px; font-size:14px;">
                     <div style="display:flex; justify-content:space-between;">
-                        <span style="color:var(--text-secondary);">Subtotal Item</span>
-                        <span>Rp {{ number_format($grossSubtotal, 0, ',', '.') }}</span>
+                        <span style="color:var(--text-secondary);">Subtotal</span>
+                        <span>Rp {{ number_format($itemsRawSubtotal, 0, ',', '.') }}</span>
                     </div>
-                    @if($itemDiscountSum > 0)
-                    <div style="display:flex; justify-content:space-between; color:var(--danger);">
-                        <span>Diskon Item</span>
-                        <span>- Rp {{ number_format($itemDiscountSum, 0, ',', '.') }}</span>
-                    </div>
-                    @endif
-                    @if($headerDiscount > 0)
+                    @if($headerDiscountShown > 0 && $hasSoHeaderDiscount)
                     <div style="display:flex; justify-content:space-between; color:var(--danger);">
                         <span>Diskon Header</span>
-                        <span>- Rp {{ number_format($headerDiscount, 0, ',', '.') }}</span>
+                        <span>- Rp {{ number_format($headerDiscountShown, 0, ',', '.') }}</span>
                     </div>
                     @endif
                     <div style="display:flex; justify-content:space-between;">
-                        <span style="color:var(--text-secondary);">PPN ({{ $invoice->tax_rate }}%)</span>
+                        <span style="color:var(--text-secondary);">DPP</span>
+                        <span>Rp {{ number_format($invoice->amount, 0, ',', '.') }}</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between;">
+                        <span style="color:var(--text-secondary);">PPN ({{ fmt_pct($invoice->tax_rate) }}%)</span>
                         <span>Rp {{ number_format($invoice->tax_amount, 0, ',', '.') }}</span>
                     </div>
                     <hr style="border:none; border-top:1px solid var(--border);">
@@ -191,7 +179,7 @@
                         <span>- Rp {{ number_format($invoice->total_reversed_amount, 0, ',', '.') }}</span>
                     </div>
                     <div style="display:flex; justify-content:space-between; font-weight:700;">
-                        <span>Total Nilai Tagihan</span>
+                        <span>Nominal Tagihan</span>
                         <span style="color:var(--primary);">Rp {{ number_format($invoice->effective_total_amount, 0, ',', '.') }}</span>
                     </div>
                     @endif
@@ -225,15 +213,14 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @php
-                        $invoiceItems = $invoice->items->isNotEmpty() ? $invoice->items : $invoice->salesOrder->items;
-                    @endphp
-                    @foreach($invoiceItems as $item)
+                    @foreach($invoiceItemsShown as $item)
                     @php
                         $qty = $item->qty_invoiced ?? $item->qty_ordered ?? 0;
                         $price = $item->unit_price;
                         $discPercent = $item->discount_percent ?? 0;
-                        $subtotal = $item->subtotal ?? (($qty * $price) - (($qty * $price) * ($discPercent / 100)));
+                        $lineBase = $qty * $price;
+                        $lineDisc = $lineBase * ($discPercent / 100);
+                        $subtotal = $lineBase - $lineDisc;
                     @endphp
                     <tr>
                         <td>
@@ -254,7 +241,7 @@
                             Rp {{ number_format($price, 0, ',', '.') }}
                         </td>
                         <td style="text-align:center;">
-                            {{ $discPercent > 0 ? $discPercent . '%' : '-' }}
+                            {{ $discPercent > 0 ? fmt_pct($discPercent) . '%' : '-' }}
                         </td>
                         <td style="text-align:right; font-weight:600; color:var(--primary);">
                             Rp {{ number_format($subtotal, 0, ',', '.') }}
