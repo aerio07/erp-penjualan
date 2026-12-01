@@ -170,6 +170,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware('permission')->prefix('inventory')->name('inventory.')->group(function () {
         Route::get('stock-summary', [StockMovementController::class, 'summary'])->name('stock-summary');
+        Route::get('stock-summary/pdf', [StockMovementController::class, 'summaryPdf'])->name('stock-summary.pdf');
+        Route::get('stock-summary/excel', [StockMovementController::class, 'summaryExcel'])->name('stock-summary.excel');
         Route::get('reports/returns-by-product', [InventoryReportController::class, 'returnsByProduct'])->name('reports.returns-by-product');
     });
 

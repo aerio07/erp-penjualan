@@ -40,6 +40,8 @@ class PermissionRegistry
     private const OVERRIDES = [
         'accounting.unpost.store'              => 'accounting.unpost.unpost',
         'sales.invoices.tax-invoice.update'    => 'sales.invoices.edit',
+        'inventory.stock-summary.pdf'          => 'inventory.stock-summary.view',
+        'inventory.stock-summary.excel'        => 'inventory.stock-summary.view',
     ];
 
     public static function forRoute(?string $routeName): ?string
@@ -134,7 +136,7 @@ class PermissionRegistry
         'inventory.transfers'                  => 'Transfer Gudang',
         'inventory.opname'                     => 'Stock Opname',
         'inventory.dispositions'               => 'Disposisi Stok',
-        'inventory.stock-summary'              => 'Ringkasan Stok',
+        'inventory.stock-summary'              => 'Rekap Stock',
         'inventory.reports.returns-by-product' => 'Laporan Retur per Produk',
 
         'sales.orders'                   => 'Sales Order',

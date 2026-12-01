@@ -1542,7 +1542,7 @@
                         </button>
                         <div x-show="subOpen" @if(!$isInventoryReportRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
                             @can('inventory.stock-summary.view')
-                            <a href="{{ route('inventory.stock-summary') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.stock-summary') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Ringkasan Stok</a>
+                            <a href="{{ route('inventory.stock-summary') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('inventory.stock-summary*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Rekap Stock</a>
                             @endcan
                             @canany(['inventory.stock-card.view', 'inventory.movements.view', 'inventory.reports.returns-by-product.view'])
                             @can('inventory.stock-card.view')
