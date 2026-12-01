@@ -167,7 +167,6 @@
                     <div style="color: var(--text-secondary);">Item Name: <span style="color:var(--text-primary);">{{ $card->item_name }}</span></div>
                 </div>
                 <div style="font-size: 12.5px; line-height: 1.65; text-align:right; color: var(--text-secondary);">
-                    <div>Company: <strong style="color:var(--text-primary);">{{ $card->company }}</strong></div>
                     <div>Periode: <strong style="color:var(--text-primary);">{{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</strong></div>
                 </div>
             </div>

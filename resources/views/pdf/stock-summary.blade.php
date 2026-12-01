@@ -28,7 +28,7 @@
     }
 
     .ledger-summary td {
-        width: 25%;
+        width: 33.33%;
         padding: 5px 8px;
         border-right: 1px solid #d6d6d6;
         vertical-align: top;
@@ -91,10 +91,6 @@
 @section('content')
 <table class="ledger-summary">
     <tr>
-        <td>
-            <span class="summary-label">Perusahaan</span>
-            <span class="summary-value">{{ $companyName }}</span>
-        </td>
         <td>
             <span class="summary-label">Gudang</span>
             <span class="summary-value">{{ $selectedWarehouse ? $selectedWarehouse->name : 'Semua Gudang' }}</span>

@@ -14,7 +14,6 @@
 <body>
     @if($reportType === 'summary')
     <table>
-        <tr><td colspan="26" class="font-bold text-left" style="font-size:13px; border:none;">{{ $companyName }}</td></tr>
         <tr><td colspan="26" class="font-bold text-left" style="font-size:14px; border:none;">REPORT REKAP STOK - SUMMARY</td></tr>
         <tr><td colspan="26" class="text-left" style="border:none;">Periode : {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</td></tr>
         <tr><td colspan="26" style="border:none;"></td></tr>
@@ -116,7 +115,6 @@
     </table>
     @else
     <table>
-        <tr><td colspan="16" class="font-bold text-left" style="font-size:13px; border:none;">{{ $companyName }}</td></tr>
         <tr><td colspan="16" class="font-bold text-left" style="font-size:14px; border:none;">REPORT REKAP STOK - DETAIL</td></tr>
         <tr><td colspan="16" class="text-left" style="border:none;">Periode : {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</td></tr>
         <tr><td colspan="16" style="border:none;"></td></tr>

@@ -13,18 +13,14 @@
 </head>
 <body>
     <table>
-        <tr><td colspan="7" class="font-bold text-left" style="font-size:13px; border:none;">{{ $companyName }}</td></tr>
         <tr><td colspan="7" class="font-bold text-left" style="font-size:14px; border:none;">KARTU STOK</td></tr>
         <tr><td colspan="7" class="text-left" style="border:none;">Periode : {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</td></tr>
         <tr><td colspan="7" style="border:none;"></td></tr>
 
         @foreach($cards as $card)
         <tr>
-            <td colspan="4" class="font-bold text-left" style="background-color:#f8fafc;">
+            <td colspan="7" class="font-bold text-left" style="background-color:#f8fafc;">
                 Gudang: {{ $card->warehouse_code }} | Item Code: {{ $card->item_code }} | Item Name: {{ $card->item_name }}
-            </td>
-            <td colspan="3" class="text-right" style="background-color:#f8fafc;">
-                Company: {{ $card->company }}
             </td>
         </tr>
         <tr>

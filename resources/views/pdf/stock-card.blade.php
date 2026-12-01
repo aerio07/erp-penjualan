@@ -28,7 +28,7 @@
     }
 
     .ledger-summary td {
-        width: 33.33%;
+        width: 50%;
         padding: 5px 8px;
         border-right: 1px solid #d6d6d6;
         vertical-align: top;
@@ -108,10 +108,6 @@
 <table class="ledger-summary">
     <tr>
         <td>
-            <span class="summary-label">Perusahaan</span>
-            <span class="summary-value">{{ $companyName }}</span>
-        </td>
-        <td>
             <span class="summary-label">Gudang</span>
             <span class="summary-value">{{ $selectedWarehouse ? $selectedWarehouse->name : 'Semua Gudang' }}</span>
         </td>
@@ -132,7 +128,6 @@
                 Item Name: {{ $card->item_name }}
             </td>
             <td style="width:35%; text-align:right;">
-                Company: <strong>{{ $card->company }}</strong><br>
                 Periode: <strong>{{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</strong>
             </td>
         </tr>
