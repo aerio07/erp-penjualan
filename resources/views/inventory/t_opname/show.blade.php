@@ -91,7 +91,8 @@
                         <th style="text-align:right;">Stok Sistem</th>
                         <th style="text-align:right;">Stok Fisik</th>
                         <th style="text-align:right;">Selisih</th>
-                        <th>Alasan & Catatan</th>
+                        <th>Alasan</th>
+                        <th>Catatan</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -109,17 +110,15 @@
                         </td>
                         <td>
                             @if($item->difference !== 0)
-                                <div style="font-weight:600; color:var(--primary);">
+                                <span style="font-weight:600; color:var(--primary);">
                                     <i class="fa-solid fa-tag" style="font-size:11px;"></i> {{ $item->reason_label }}
-                                </div>
-                                @if($item->adjustment_note)
-                                    <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
-                                        {{ $item->adjustment_note }}
-                                    </div>
-                                @endif
+                                </span>
                             @else
                                 <span style="color:var(--text-secondary); font-size:12.5px;">- Cocok -</span>
                             @endif
+                        </td>
+                        <td style="font-size:13px; color:var(--text-secondary);">
+                            {{ $item->adjustment_note ?: '-' }}
                         </td>
                     </tr>
                     @endforeach
