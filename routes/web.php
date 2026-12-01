@@ -155,6 +155,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // =========================================================
     Route::middleware('permission')->prefix('inventory')->name('inventory.')->group(function () {
         Route::get('stock-card', [StockMovementController::class, 'stockCard'])->name('stock-card');
+        Route::get('stock-card/pdf', [StockMovementController::class, 'stockCardPdf'])->name('stock-card.pdf');
+        Route::get('stock-card/excel', [StockMovementController::class, 'stockCardExcel'])->name('stock-card.excel');
         Route::get('movements', [StockMovementController::class, 'index'])->name('movements.index');
         Route::resource('transfers', WarehouseTransferController::class)->except(['destroy']);
         Route::patch('transfers/{transfer}/ship', [WarehouseTransferController::class, 'ship'])->name('transfers.ship');

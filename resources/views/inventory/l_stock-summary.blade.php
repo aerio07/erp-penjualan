@@ -31,7 +31,6 @@
             productId: form?.querySelector('[name=product_id]')?.value || '',
             dateFrom: form?.querySelector('[name=date_from]')?.value || '',
             dateTo: form?.querySelector('[name=date_to]')?.value || '',
-            q: form?.querySelector('[name=q]')?.value || '',
         };
     },
     validateInputs() {
@@ -48,14 +47,13 @@
         return true;
     },
     get queryParams() {
-        const { reportType, warehouseId, productId, dateFrom, dateTo, q } = this.getValues();
+        const { reportType, warehouseId, productId, dateFrom, dateTo } = this.getValues();
         return new URLSearchParams({
             report_type: reportType,
             date_from: dateFrom,
             date_to: dateTo,
             warehouse_id: warehouseId,
-            product_id: productId,
-            q: q
+            product_id: productId
         }).toString();
     },
     submitView(e) {
@@ -105,7 +103,7 @@
             <form x-ref="filterForm" method="GET" action="{{ route('inventory.stock-summary') }}" @submit="submitView($event)">
                 <input type="hidden" name="view" value="1">
 
-                <div class="form-row form-row-3" style="margin-bottom: 16px; align-items: center;">
+                <div class="form-row form-row-2" style="margin-bottom: 16px; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
                         <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Tipe <span style="color:#ef4444; font-weight:700;">*</span></label>
                         <div style="flex: 1; min-width: 0;">
@@ -128,14 +126,6 @@
                             />
                         </div>
                     </div>
-
-                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Period <span style="color:#ef4444; font-weight:700;">*</span></label>
-                        <div style="flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
-                            <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Mulai">
-                            <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Akhir">
-                        </div>
-                    </div>
                 </div>
 
                 <div class="form-row form-row-2" style="margin-bottom: 18px; align-items: center;">
@@ -153,9 +143,10 @@
                     </div>
 
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Cari</label>
-                        <div style="flex: 1; min-width: 0;">
-                            <input type="text" name="q" value="{{ $search }}" class="form-control" style="height: 40px !important; width: 100% !important;" placeholder="Cari SKU atau nama barang (opsional)...">
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Period <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <div style="flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+                            <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Mulai">
+                            <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Akhir">
                         </div>
                     </div>
                 </div>

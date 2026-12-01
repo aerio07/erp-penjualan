@@ -2,203 +2,226 @@
 @section('title', 'Kartu Stok')
 @section('page-title', 'Kartu Stok')
 
+@php
+    $warehouseOptions = collect([['id' => '', 'name' => '-- Semua Gudang --']])->concat(
+        $warehouses->map(fn($w) => [
+            'id'   => (string) $w->id,
+            'name' => $w->name . ($w->code ? " ({$w->code})" : ''),
+        ])
+    );
+    $productOptions = collect([['id' => '', 'name' => '-- Semua Barang --']])->concat(
+        $products->map(fn($p) => [
+            'id'      => (string) $p->id,
+            'name'    => $p->name . ' (' . $p->sku . ')',
+            'subtext' => $p->sku,
+        ])
+    );
+@endphp
+
 @section('content')
-<div class="animate-in">
-    <x-page-header title="Kartu Stok" subtitle="Rincian mutasi masuk/keluar dan saldo berjalan per produk dan gudang">
-        <x-slot:actions>
-            @can('inventory.stock-summary.view')
-            <a href="{{ route('inventory.stock-summary') }}" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-boxes-stacked"></i> Ringkasan Stok
-            </a>
-            @endcan
-            @can('inventory.transfers.view')
-            <a href="{{ route('inventory.transfers.index') }}" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-right-left"></i> Transfer Stok
-            </a>
-            @endcan
-            <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-print"></i> Cetak
-            </button>
-        </x-slot:actions>
-    </x-page-header>
-
-    {{-- Filter Form --}}
-    <x-list-filter-bar 
-        :action="route('inventory.stock-card')"
-        :showSearch="false"
-        :showDateFilter="true"
-        dateFromParam="date_from"
-        dateToParam="date_to"
-        :showPerPage="false"
-    >
-        <div style="min-width: 280px;">
-            <x-searchable-select 
-                name="product_id" 
-                :options="$products" 
-                :value="$productId" 
-                placeholder="-- Pilih Produk * --" 
-                search-placeholder="Cari nama atau SKU produk..." 
-                required 
-            />
-        </div>
-
-        <div style="min-width: 220px;">
-            <x-searchable-select 
-                name="warehouse_id" 
-                :options="$warehouses" 
-                :value="$warehouseId" 
-                placeholder="-- Semua Gudang / Lokasi --" 
-                search-placeholder="Cari nama atau kode gudang..." 
-            />
-        </div>
-    </x-list-filter-bar>
-
-    @if($productId)
-    @php
-        $selectedProduct = $products->firstWhere('id', $productId);
-        $selectedWarehouse = $warehouseId ? $warehouses->firstWhere('id', $warehouseId) : null;
-        $totalIn = 0;
-        $totalOut = 0;
-        foreach($movements as $row) {
-            $m = $row['movement'];
-            $isDamaged = ($m->type === 'return_in_damaged');
-            $isAdjustmentSurplus = ($m->type === 'adjustment' && $m->quantity > 0);
-            $isAdjustmentDeficit = ($m->type === 'adjustment' && $m->quantity < 0);
-            $isIncoming = in_array($m->type, ['in', 'return_in', 'transfer_in', 'opening_balance']) || $isAdjustmentSurplus;
-            $isOutgoing = in_array($m->type, ['out', 'return_out', 'transfer_out']) || $isAdjustmentDeficit;
-            if ($isIncoming) $totalIn += abs($m->quantity);
-            if ($isOutgoing) $totalOut += abs($m->quantity);
+<div class="animate-in flex flex-col gap-6" x-data="{
+    errorMsg: '',
+    getValues() {
+        const form = this.$refs.filterForm;
+        return {
+            warehouseId: form?.querySelector('[name=warehouse_id]')?.value || '',
+            productId: form?.querySelector('[name=product_id]')?.value || '',
+            dateFrom: form?.querySelector('[name=date_from]')?.value || '',
+            dateTo: form?.querySelector('[name=date_to]')?.value || '',
+        };
+    },
+    validateInputs() {
+        const { dateFrom, dateTo } = this.getValues();
+        if (!dateFrom || !dateTo) {
+            this.errorMsg = 'Tanggal Mulai (Start) dan Tanggal Akhir (End) wajib diisi terlebih dahulu.';
+            return false;
         }
-        $finalBalance = $movements->last()['running_qty'] ?? 0;
-    @endphp
+        if (dateFrom > dateTo) {
+            this.errorMsg = 'Tanggal Mulai tidak boleh lebih besar dari Tanggal Akhir.';
+            return false;
+        }
+        this.errorMsg = '';
+        return true;
+    },
+    get queryParams() {
+        const { warehouseId, productId, dateFrom, dateTo } = this.getValues();
+        return new URLSearchParams({
+            date_from: dateFrom,
+            date_to: dateTo,
+            warehouse_id: warehouseId,
+            product_id: productId
+        }).toString();
+    },
+    submitView(e) {
+        if (!this.validateInputs()) {
+            e.preventDefault();
+            return false;
+        }
+        return true;
+    },
+    exportPdf() {
+        if (!this.validateInputs()) return;
+        window.open('{{ route('inventory.stock-card.pdf') }}?' + this.queryParams, '_blank');
+    },
+    exportExcel() {
+        if (!this.validateInputs()) return;
+        window.location.href = '{{ route('inventory.stock-card.excel') }}?' + this.queryParams;
+    }
+}">
+    <div class="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1>Kartu Stok</h1>
+            <p>Rincian mutasi masuk/keluar dan saldo berjalan per gudang dan barang</p>
+        </div>
+    </div>
 
-    <div class="grid grid-3" style="margin-bottom: 20px;">
-        <div class="card" style="padding: 16px; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-color: #bbf7d0;">
-            <div style="font-size: 12px; color: #166534; font-weight: 600; text-transform: uppercase;">Total Mutasi Masuk</div>
-            <div style="font-size: 24px; font-weight: 800; color: #15803d; margin-top: 4px;">
-                +{{ number_format($totalIn) }} <span style="font-size: 13px; font-weight: 500;">{{ $selectedProduct->unit ?? 'pcs' }}</span>
-            </div>
+    @if(session('error'))
+    <div class="alert alert-danger" style="margin-bottom: 0; display: flex; align-items: center; gap: 10px;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 18px;"></i>
+        <div>{{ session('error') }}</div>
+    </div>
+    @endif
+
+    {{-- Filter Card --}}
+    <div class="card mb-0">
+        <div class="card-header">
+            <h3>Filter Kartu Stok</h3>
         </div>
-        <div class="card" style="padding: 16px; background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); border-color: #fecaca;">
-            <div style="font-size: 12px; color: #991b1b; font-weight: 600; text-transform: uppercase;">Total Mutasi Keluar</div>
-            <div style="font-size: 24px; font-weight: 800; color: #b91c1c; margin-top: 4px;">
-                -{{ number_format($totalOut) }} <span style="font-size: 13px; font-weight: 500;">{{ $selectedProduct->unit ?? 'pcs' }}</span>
-            </div>
-        </div>
-        <div class="card" style="padding: 16px; background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border-color: #bfdbfe;">
-            <div style="font-size: 12px; color: #1e40af; font-weight: 600; text-transform: uppercase;">Saldo Akhir Persediaan</div>
-            <div style="font-size: 24px; font-weight: 800; color: #1d4ed8; margin-top: 4px;">
-                {{ number_format($finalBalance) }} <span style="font-size: 13px; font-weight: 500;">{{ $selectedProduct->unit ?? 'pcs' }}</span>
-            </div>
+        <div class="card-body">
+            @can('inventory.stock-card.view')
+            <form x-ref="filterForm" method="GET" action="{{ route('inventory.stock-card') }}" @submit="submitView($event)">
+                <input type="hidden" name="view" value="1">
+
+                <div class="form-row form-row-3" style="margin-bottom: 18px; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Period <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <div style="flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+                            <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Mulai">
+                            <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Akhir">
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Gudang</label>
+                        <div style="flex: 1; min-width: 0;">
+                            <x-searchable-select
+                                name="warehouse_id"
+                                :options="$warehouseOptions"
+                                :value="(string) ($warehouseId ?? '')"
+                                placeholder="-- Semua Gudang --"
+                                search-placeholder="Cari nama atau kode gudang..."
+                            />
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Barang</label>
+                        <div style="flex: 1; min-width: 0;">
+                            <x-searchable-select
+                                name="product_id"
+                                :options="$productOptions"
+                                :value="(string) ($productId ?? '')"
+                                placeholder="-- Semua Barang --"
+                                search-placeholder="Cari nama atau SKU barang..."
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <template x-if="errorMsg">
+                    <div style="margin-bottom: 14px; padding: 10px 14px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; color: #b91c1c; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span x-text="errorMsg"></span>
+                    </div>
+                </template>
+
+                <hr style="border:none; border-top:1px solid var(--border); margin: 0 0 18px 0;">
+
+                {{-- 4 Action Buttons Centered --}}
+                <div class="flex flex-wrap justify-center items-center gap-3">
+                    <button type="submit" class="btn btn-primary" style="height:40px; padding:0 18px; font-weight:600;">
+                        <i class="fa-solid fa-eye"></i> View Report
+                    </button>
+                    <button type="button" @click="exportPdf()" class="btn btn-danger" style="height:40px; padding:0 18px; font-weight:600;">
+                        <i class="fa-solid fa-file-pdf"></i> Export to PDF
+                    </button>
+                    <button type="button" @click="exportExcel()" class="btn btn-success" style="height:40px; padding:0 18px; font-weight:600; background:#16a34a; color:#fff; border-color:#16a34a;">
+                        <i class="fa-solid fa-file-excel"></i> Export to Excel
+                    </button>
+                    <a href="{{ route('inventory.stock-card') }}" class="btn btn-secondary" style="height:40px; padding:0 18px; font-weight:600; display:inline-flex; align-items:center;">
+                        <i class="fa-solid fa-rotate-left"></i> Clear
+                    </a>
+                </div>
+            </form>
+            @endcan
         </div>
     </div>
 
-    <div class="card">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-            <div>
-                <h3 style="margin-bottom: 2px;">Riwayat Mutasi Stok: {{ $selectedProduct->name ?? '-' }} ({{ $selectedProduct->sku ?? '-' }})</h3>
-                <span style="font-size: 12px; color: var(--text-secondary);">
-                    Lokasi: <strong>{{ $selectedWarehouse ? $selectedWarehouse->name : 'Semua Gudang / Konsolidasi' }}</strong>
-                </span>
+    @if($hasViewed)
+        @forelse($cards as $card)
+        <div class="card mb-0">
+            <div style="padding: 16px 20px; border-bottom: 1px solid var(--border); display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;">
+                <div style="font-size: 13px; line-height: 1.65;">
+                    <div><strong>Gudang: {{ $card->warehouse_code }}</strong></div>
+                    <div style="color: var(--text-secondary);">Item Code: <span class="mono" style="color:var(--text-primary);">{{ $card->item_code }}</span></div>
+                    <div style="color: var(--text-secondary);">Item Name: <span style="color:var(--text-primary);">{{ $card->item_name }}</span></div>
+                </div>
+                <div style="font-size: 12.5px; line-height: 1.65; text-align:right; color: var(--text-secondary);">
+                    <div>Company: <strong style="color:var(--text-primary);">{{ $card->company }}</strong></div>
+                    <div>Periode: <strong style="color:var(--text-primary);">{{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}</strong></div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="erp-table" style="font-size: 12.5px;">
+                    <thead>
+                        <tr>
+                            <th style="width:60px; text-align:center;">NO</th>
+                            <th style="width:120px; text-align:center;">DATE</th>
+                            <th>TRANSACTION TYPE</th>
+                            <th>TRANSACTION CODE</th>
+                            <th style="width:130px; text-align:right;">QTY IN</th>
+                            <th style="width:130px; text-align:right;">QTY OUT</th>
+                            <th style="width:130px; text-align:right;">BALANCE</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($card->rows as $row)
+                        <tr>
+                            <td style="text-align:center;">{{ $row->no }}</td>
+                            <td style="text-align:center;">{{ $row->date ? $row->date->format('d/m/Y') : '-' }}</td>
+                            <td>{{ $row->transaction_type }}</td>
+                            <td class="mono">
+                                @if($row->source_url)
+                                    <a href="{{ $row->source_url }}" class="link-primary">{{ $row->transaction_code }}</a>
+                                @else
+                                    {{ $row->transaction_code }}
+                                @endif
+                            </td>
+                            <td style="text-align:right;">{{ number_format($row->qty_in, 2, ',', '.') }}</td>
+                            <td style="text-align:right;">{{ number_format($row->qty_out, 2, ',', '.') }}</td>
+                            <td style="text-align:right; font-weight:600;">{{ number_format($row->balance, 2, ',', '.') }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        <tr style="font-weight:700; background:#f8fafc;">
+                            <td colspan="4" style="text-align:right;">TOTAL</td>
+                            <td style="text-align:right;">{{ number_format($card->total_in, 2, ',', '.') }}</td>
+                            <td style="text-align:right;">{{ number_format($card->total_out, 2, ',', '.') }}</td>
+                            <td style="text-align:right;">{{ number_format($card->ending_balance, 2, ',', '.') }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
             </div>
         </div>
-        <div class="table-responsive">
-            <table class="erp-table">
-                <thead>
-                    <tr>
-                        <th>Tgl Mutasi</th>
-                        <th>Gudang</th>
-                        <th>Jenis Mutasi</th>
-                        <th>Keterangan / Referensi</th>
-                        <th style="text-align:right;">Masuk</th>
-                        <th style="text-align:right;">Keluar</th>
-                        <th style="text-align:right;">Saldo Stok</th>
-                        <th>Petugas</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($movements as $row)
-                    @php
-                        $m = $row['movement'];
-                        $isDamaged = ($m->type === 'return_in_damaged');
-                        $isOpeningBalance = ($m->type === 'opening_balance');
-                        $isAdjustmentSurplus = ($m->type === 'adjustment' && $m->quantity > 0);
-                        $isAdjustmentDeficit = ($m->type === 'adjustment' && $m->quantity < 0);
-                        $isIncoming = in_array($m->type, ['in', 'return_in', 'transfer_in', 'opening_balance']) || $isAdjustmentSurplus;
-                        $isOutgoing = in_array($m->type, ['out', 'return_out', 'transfer_out']) || $isAdjustmentDeficit;
-                    @endphp
-                    <tr>
-                        <td>{{ $m->movement_date->format('d/m/Y') }}</td>
-                        <td>
-                            <span class="badge" style="background:#f1f5f9; color:#334155; font-weight:600;">
-                                <i class="fa-solid fa-warehouse"></i> {{ $m->warehouse->name ?? '-' }}
-                            </span>
-                        </td>
-                        <td>
-                            @if($isDamaged)
-                                <span class="badge badge-warning" style="background:#fef3c7; color:#92400e; font-weight:700;">
-                                    <i class="fa-solid fa-triangle-exclamation"></i> RETUR REJECT
-                                </span>
-                            @elseif($isOpeningBalance)
-                                <span class="badge badge-done" style="background:#e0e7ff; color:#3730a3; font-weight:700;">
-                                    <i class="fa-solid fa-flag"></i> SALDO AWAL
-                                </span>
-                            @elseif($isAdjustmentSurplus)
-                                <span class="badge badge-done" style="background:#dcfce7; color:#15803d; font-weight:700;">
-                                    <i class="fa-solid fa-arrow-trend-up"></i> OPNAME (SURPLUS)
-                                </span>
-                            @elseif($isAdjustmentDeficit)
-                                <span class="badge badge-cancelled" style="background:#fee2e2; color:#b91c1c; font-weight:700;">
-                                    <i class="fa-solid fa-arrow-trend-down"></i> OPNAME (DEFISIT)
-                                </span>
-                            @elseif($isIncoming)
-                                <span class="badge badge-done">
-                                    {{ strtoupper(str_replace('_', ' ', $m->type)) }}
-                                </span>
-                            @else
-                                <span class="badge badge-cancelled">
-                                    {{ strtoupper(str_replace('_', ' ', $m->type)) }}
-                                </span>
-                            @endif
-                        </td>
-                        <td>
-                            @if($m->source_url)
-                                <a href="{{ $m->source_url }}" style="color:var(--primary); font-weight:600; text-decoration:underline;" title="Buka Dokumen Sumber">
-                                    {{ $m->notes ?? 'Dokumen Sumber' }} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:11px;"></i>
-                                </a>
-                            @else
-                                {{ $m->notes ?? '-' }}
-                            @endif
-                        </td>
-                        <td style="text-align:right; font-weight:600; {{ $isDamaged ? 'color:#92400e;' : 'color:var(--success);' }}">
-                            {{ $isIncoming ? '+'.number_format(abs($m->quantity)) : ($isDamaged ? '+'.number_format(abs($m->quantity)).' (Gudang Reject)' : '-') }}
-                        </td>
-                        <td style="text-align:right; color:var(--danger); font-weight:600;">
-                            {{ $isOutgoing ? '-'.number_format(abs($m->quantity)) : '-' }}
-                        </td>
-                        <td style="text-align:right; font-weight:700; font-size:14.5px;">
-                            {{ number_format($row['running_qty']) }}
-                        </td>
-                        <td>{{ $m->user->name ?? '-' }}</td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="8" style="text-align:center; padding:48px; color:var(--text-secondary);">
-                            Tidak ada data mutasi stok pada periode ini
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
+        @empty
+        <div class="card mb-0">
+            <div class="card-body" style="text-align:center; padding:40px; color:var(--text-muted);">
+                <i class="fa-solid fa-box-open" style="font-size:32px; opacity:0.35; margin-bottom:10px;"></i>
+                <div>Tidak ada data mutasi maupun saldo awal pada periode &amp; filter yang dipilih.</div>
+            </div>
         </div>
-    </div>
-    @else
-    <div class="card">
-        <div class="card-body" style="text-align:center; padding:48px; color:var(--text-secondary);">
-            <i class="fa-solid fa-hand-pointer" style="font-size:32px; margin-bottom:12px; opacity:0.4; display:block;"></i>
-            Silakan pilih <strong>Produk</strong> di atas untuk melihat riwayat kartu stok.
-        </div>
-    </div>
+        @endforelse
     @endif
 </div>
 @endsection

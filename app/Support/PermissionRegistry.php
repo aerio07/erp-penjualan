@@ -42,6 +42,8 @@ class PermissionRegistry
         'sales.invoices.tax-invoice.update'    => 'sales.invoices.edit',
         'inventory.stock-summary.pdf'          => 'inventory.stock-summary.view',
         'inventory.stock-summary.excel'        => 'inventory.stock-summary.view',
+        'inventory.stock-card.pdf'             => 'inventory.stock-card.view',
+        'inventory.stock-card.excel'           => 'inventory.stock-card.view',
     ];
 
     public static function forRoute(?string $routeName): ?string
