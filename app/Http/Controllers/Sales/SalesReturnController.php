@@ -306,12 +306,13 @@ class SalesReturnController extends Controller
                 $conditionLabel = $isGood ? 'Kondisi Baik - Masuk Stok Siap Jual' : 'Kondisi Rusak - Masuk Gudang Reject';
 
                 // Record stock movement (return_in untuk baik, return_in_damaged untuk gudang reject)
+                $movingAvg = $this->stockService->getMovingAverageCost($item->product_id, $delivery->warehouse_id);
                 $this->stockService->recordMovement([
                     'product_id'     => $item->product_id,
                     'warehouse_id'   => $delivery->warehouse_id,
                     'type'           => $movementType,
                     'quantity'       => $item->qty,
-                    'unit_cost'      => $item->product->purchase_price,
+                    'unit_cost'      => $movingAvg,
                     'reference_type' => SalesReturn::class,
                     'reference_id'   => $return->id,
                     'movement_date'  => now()->toDateString(),

@@ -210,13 +210,14 @@ class DeliveryController extends Controller
                 // Konsumsi reservasi aktif dan seimbangkan lintas gudang jika memakai stok bebas
                 $this->stockService->consumeDeliveryReservations($soItem, $request->warehouse_id, $qtyDelivered);
 
-                // Record stock movement OUT pada gudang pengiriman terpilih
+                // Record stock movement OUT pada gudang pengiriman terpilih (Moving Average)
+                $movingAvgCost = $this->stockService->getMovingAverageCost($soItem->product_id, (int) $request->warehouse_id);
                 $this->stockService->recordMovement([
                     'product_id'     => $soItem->product_id,
                     'warehouse_id'   => $request->warehouse_id,
                     'type'           => 'out',
                     'quantity'       => $qtyDelivered,
-                    'unit_cost'      => $soItem->product->purchase_price,
+                    'unit_cost'      => $movingAvgCost,
                     'reference_type' => Delivery::class,
                     'reference_id'   => $delivery->id,
                     'movement_date'  => $request->delivery_date,

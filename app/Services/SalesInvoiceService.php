@@ -60,6 +60,13 @@ class SalesInvoiceService
         $dueDate = $data['due_date'] ?? \Carbon\Carbon::parse($invoiceDate)->addDays($termDays)->toDateString();
         $notes = !empty(trim($data['notes'] ?? '')) ? trim($data['notes']) : null;
 
+        $deliveryMovements = \App\Models\StockMovement::where('reference_type', Delivery::class)
+            ->where('reference_id', $delivery->id)
+            ->where('type', 'out')
+            ->get()
+            ->keyBy('product_id');
+        $stockService = app(StockService::class);
+
         $subtotalDelivery = 0;
         $cogs = 0;
         $itemsToCreate = [];
@@ -79,7 +86,10 @@ class SalesInvoiceService
             $netLine = $lineBase - $disc;
             $subtotalDelivery += $netLine;
 
-            $itemCogs = $qty * ($soItem->product->purchase_price ?? 0);
+            $unitCost = isset($deliveryMovements[$soItem->product_id])
+                ? (float) $deliveryMovements[$soItem->product_id]->unit_cost
+                : $stockService->getMovingAverageCost((int) $soItem->product_id, $delivery->warehouse_id ? (int) $delivery->warehouse_id : null);
+            $itemCogs = round($qty * $unitCost, 2);
             $cogs += $itemCogs;
 
             $itemsToCreate[] = [

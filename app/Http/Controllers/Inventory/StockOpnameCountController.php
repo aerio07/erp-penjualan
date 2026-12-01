@@ -261,12 +261,13 @@ class StockOpnameCountController extends Controller
 
             foreach ($stockOpname->items as $item) {
                 if ($item->physical_qty > 0) {
+                    $movingAvg = $this->stockService->getMovingAverageCost($item->product_id, $stockOpname->warehouse_id);
                     $this->stockService->recordMovement([
                         'product_id'     => $item->product_id,
                         'warehouse_id'   => $stockOpname->warehouse_id,
                         'type'           => 'opening_balance',
                         'quantity'       => $item->physical_qty,
-                        'unit_cost'      => $item->product->purchase_price ?? 0,
+                        'unit_cost'      => $movingAvg,
                         'reference_type' => StockOpnameCount::class,
                         'reference_id'   => $stockOpname->id,
                         'movement_date'  => $stockOpname->opname_date?->toDateString() ?? now()->toDateString(),

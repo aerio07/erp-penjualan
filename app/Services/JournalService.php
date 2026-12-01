@@ -312,9 +312,21 @@ class JournalService
 
         $delivery->loadMissing(['salesOrder', 'items.salesOrderItem.product']);
 
-        $cogs = round((float) $delivery->items->sum(
-            fn ($item) => (float) $item->qty_delivered * (float) ($item->salesOrderItem?->product?->purchase_price ?? 0)
-        ), 2);
+        $movementCogs = (float) \App\Models\StockMovement::where('reference_type', Delivery::class)
+            ->where('reference_id', $delivery->id)
+            ->where('type', 'out')
+            ->selectRaw('SUM(ABS(quantity) * unit_cost) as total_cogs')
+            ->value('total_cogs');
+
+        $stockService = app(StockService::class);
+        $cogs = $movementCogs > 0
+            ? round($movementCogs, 2)
+            : round((float) $delivery->items->sum(
+                fn ($item) => (float) $item->qty_delivered * $stockService->getMovingAverageCost(
+                    (int) ($item->salesOrderItem?->product_id ?? 0),
+                    $delivery->warehouse_id ? (int) $delivery->warehouse_id : null
+                )
+            ), 2);
 
         if ($cogs <= 0) {
             return null;

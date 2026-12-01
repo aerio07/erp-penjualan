@@ -66,6 +66,67 @@ class StockService
     }
 
     /**
+     * Hitung HPP Moving Average (Rata-rata Bergerak) per produk & gudang dari riwayat mutasi stok.
+     * Fallback ke rata-rata global produk, lalu ke purchase_price master produk jika belum ada mutasi.
+     */
+    public function getMovingAverageCost(int $productId, ?int $warehouseId = null): float
+    {
+        $onHandTypes = ['in', 'return_in', 'transfer_in', 'opening_balance', 'out', 'return_out', 'transfer_out', 'adjustment'];
+
+        $movements = StockMovement::where('product_id', $productId)
+            ->whereIn('type', $onHandTypes)
+            ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
+            ->orderBy('movement_date')
+            ->orderBy('id')
+            ->get(['type', 'quantity', 'unit_cost']);
+
+        $qty = 0.0;
+        $val = 0.0;
+        $avg = 0.0;
+
+        foreach ($movements as $m) {
+            $mQty = abs((float) $m->quantity);
+            if ($mQty <= 0) {
+                continue;
+            }
+
+            $isIn = in_array($m->type, ['in', 'return_in', 'transfer_in', 'opening_balance'], true)
+                || ($m->type === 'adjustment' && (float) $m->quantity > 0);
+
+            if ($isIn) {
+                $mCost = (float) $m->unit_cost;
+                if ($qty < 0) {
+                    $qty = $mQty;
+                    $val = $mQty * $mCost;
+                } else {
+                    $qty += $mQty;
+                    $val += $mQty * $mCost;
+                }
+                if ($qty > 0.0001 && $val >= 0) {
+                    $avg = $val / $qty;
+                }
+            } else {
+                $outCost = (float) $m->unit_cost > 0 ? (float) $m->unit_cost : $avg;
+                $qty -= $mQty;
+                $val -= $mQty * $outCost;
+                if ($qty <= 0.0001) {
+                    $val = 0.0;
+                }
+            }
+        }
+
+        if ($avg > 0) {
+            return round($avg, 4);
+        }
+
+        if ($warehouseId !== null) {
+            return $this->getMovingAverageCost($productId, null);
+        }
+
+        return (float) (Product::where('id', $productId)->value('purchase_price') ?? 0);
+    }
+
+    /**
      * Dimensi 2: RESERVED - Stok fisik yang benar-benar aktif dialokasikan / di-booking untuk SO pelanggan.
      */
     public function getReservedStock(int $productId, ?int $warehouseId = null): int

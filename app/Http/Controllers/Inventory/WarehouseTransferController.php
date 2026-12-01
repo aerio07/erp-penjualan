@@ -246,14 +246,15 @@ class WarehouseTransferController extends Controller
                 }
             }
 
-            // Record transfer_out movement
+            // Record transfer_out movement (Moving Average dari gudang asal)
             foreach ($transfer->items as $item) {
+                $movingAvg = $this->stockService->getMovingAverageCost($item->product_id, $transfer->from_warehouse_id);
                 $this->stockService->recordMovement([
                     'product_id'     => $item->product_id,
                     'warehouse_id'   => $transfer->from_warehouse_id,
                     'type'           => 'transfer_out',
                     'quantity'       => $item->qty,
-                    'unit_cost'      => $item->product->purchase_price,
+                    'unit_cost'      => $movingAvg,
                     'reference_type' => WarehouseTransfer::class,
                     'reference_id'   => $transfer->id,
                     'movement_date'  => now()->toDateString(),
@@ -278,14 +279,22 @@ class WarehouseTransferController extends Controller
             $transfer = WarehouseTransfer::with(['fromWarehouse', 'toWarehouse', 'items.product'])->lockForUpdate()->findOrFail($transfer->id);
             abort_if($transfer->status !== 'in_transit', 403, 'Hanya dokumen transfer berstatus Dalam Perjalanan (In Transit) yang dapat dikonfirmasi penerimaannya.');
 
+            $outCosts = \App\Models\StockMovement::where('reference_type', WarehouseTransfer::class)
+                ->where('reference_id', $transfer->id)
+                ->where('type', 'transfer_out')
+                ->pluck('unit_cost', 'product_id');
+
             // Record transfer_in movement and allocate to pending demands
             foreach ($transfer->items as $item) {
+                $unitCost = isset($outCosts[$item->product_id])
+                    ? (float) $outCosts[$item->product_id]
+                    : $this->stockService->getMovingAverageCost($item->product_id, $transfer->from_warehouse_id);
                 $this->stockService->recordMovement([
                     'product_id'     => $item->product_id,
                     'warehouse_id'   => $transfer->to_warehouse_id,
                     'type'           => 'transfer_in',
                     'quantity'       => $item->qty,
-                    'unit_cost'      => $item->product->purchase_price,
+                    'unit_cost'      => $unitCost,
                     'reference_type' => WarehouseTransfer::class,
                     'reference_id'   => $transfer->id,
                     'movement_date'  => now()->toDateString(),
