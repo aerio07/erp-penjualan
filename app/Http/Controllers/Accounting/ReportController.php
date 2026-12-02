@@ -181,12 +181,7 @@ class ReportController extends Controller
 
         $html = view('accounting.l_reports.general-journal-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'General Journal');
     }
 
     private function generalJournalData(Request $request, bool $forceLoad = false): array
@@ -495,12 +490,7 @@ class ReportController extends Controller
 
         $html = view('accounting.l_reports.cash-flow-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Cash Flow');
     }
 
     private function cashFlowData(Request $request, bool $forceLoad = false): array
@@ -666,12 +656,7 @@ class ReportController extends Controller
 
         $html = view('accounting.l_reports.cash-forecast-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Cash Forecast');
     }
 
     /**
@@ -816,12 +801,7 @@ class ReportController extends Controller
 
         $html = view('accounting.l_reports.receivables-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Piutang');
     }
 
     private function receivablesData(Request $request, bool $forceLoad = false): array
@@ -994,12 +974,7 @@ class ReportController extends Controller
 
         $html = view('accounting.l_reports.payables-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Hutang');
     }
 
     private function payablesData(Request $request, bool $forceLoad = false): array
@@ -1657,12 +1632,7 @@ class ReportController extends Controller
 
         $html = view('accounting.l_reports.payables-by-vendor-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Hutang per Supplier');
     }
 
     private function payablesByVendorData(Request $request, bool $forceLoad = false): array
@@ -1778,12 +1748,7 @@ class ReportController extends Controller
 
         $html = view('accounting.l_reports.receivables-by-customer-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Piutang per Customer');
     }
 
     private function receivablesByCustomerData(Request $request, bool $forceLoad = false): array
@@ -1903,12 +1868,7 @@ class ReportController extends Controller
 
         $html = view('accounting.l_reports.receivables-upcoming-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Piutang Jatuh Tempo');
     }
 
     private function receivablesUpcomingData(Request $request, bool $forceLoad = false): array
@@ -2029,12 +1989,7 @@ class ReportController extends Controller
 
         $html = view('accounting.l_reports.payables-upcoming-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Hutang Jatuh Tempo');
     }
 
     private function payablesUpcomingData(Request $request, bool $forceLoad = false): array

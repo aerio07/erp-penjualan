@@ -112,7 +112,7 @@ class RekapStockReportTest extends TestCase
         $res->assertDontSee('WH-RM');
         $res->assertSee('SKU-001');
         // Opening 10, In 5, Out 3 => Closing 12
-        $res->assertSee('12,00');
+        $res->assertSee('12');
     }
 
     public function test_rekap_stock_detail_view_shows_running_balance(): void
@@ -131,8 +131,8 @@ class RekapStockReportTest extends TestCase
         $res->assertSee('PURCHASE_RECEIPT');
         $res->assertSee('DELIVERY_ORDER');
         // Opening 10 + 5 = 15, lalu -3 = 12
-        $res->assertSee('15,00');
-        $res->assertSee('12,00');
+        $res->assertSee('15');
+        $res->assertSee('12');
     }
 
     public function test_rekap_stock_excel_and_pdf_exports_for_summary_and_detail(): void
@@ -146,7 +146,7 @@ class RekapStockReportTest extends TestCase
                 'date_to'     => '2026-10-31',
             ]));
             $excel->assertOk();
-            $this->assertStringContainsString('application/vnd.ms-excel', (string) $excel->headers->get('Content-Type'));
+            $this->assertStringContainsString('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', (string) $excel->headers->get('Content-Type'));
 
             $pdf = $this->actingAs($ctx['user'])->get(route('inventory.stock-summary.pdf', [
                 'report_type' => $type,

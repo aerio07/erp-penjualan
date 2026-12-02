@@ -62,54 +62,54 @@
                 <td>{{ $row->warehouse_code }}</td>
                 <td>{{ $row->item_code }}</td>
                 <td>{{ $row->item_name }}</td>
-                <td class="text-right">{{ round($row->opening_qty, 2) }}</td>
-                <td class="text-right">{{ round($row->opening_value, 2) }}</td>
-                <td class="text-right">{{ round($row->purchase_receipt_qty, 2) }}</td>
-                <td class="text-right">{{ round($row->purchase_receipt_val, 2) }}</td>
-                <td class="text-right">{{ round($row->return_in_qty, 2) }}</td>
-                <td class="text-right">{{ round($row->return_in_val, 2) }}</td>
-                <td class="text-right">{{ round($row->transfer_in_qty, 2) }}</td>
-                <td class="text-right">{{ round($row->transfer_in_val, 2) }}</td>
-                <td class="text-right">{{ round($row->adjustment_in_qty, 2) }}</td>
-                <td class="text-right">{{ round($row->adjustment_in_val, 2) }}</td>
-                <td class="text-right">{{ round($row->opening_in_qty, 2) }}</td>
-                <td class="text-right">{{ round($row->opening_in_val, 2) }}</td>
-                <td class="text-right">{{ round($row->sales_issue_qty, 2) }}</td>
-                <td class="text-right">{{ round($row->sales_issue_val, 2) }}</td>
-                <td class="text-right">{{ round($row->purchase_return_qty, 2) }}</td>
-                <td class="text-right">{{ round($row->purchase_return_val, 2) }}</td>
-                <td class="text-right">{{ round($row->transfer_out_qty, 2) }}</td>
-                <td class="text-right">{{ round($row->transfer_out_val, 2) }}</td>
-                <td class="text-right">{{ round($row->adjustment_out_qty, 2) }}</td>
-                <td class="text-right">{{ round($row->adjustment_out_val, 2) }}</td>
-                <td class="text-right font-bold">{{ round($row->closing_qty, 2) }}</td>
-                <td class="text-right font-bold">{{ round($row->closing_value, 2) }}</td>
+                <td class="text-right">{{ round($row->opening_qty, 0) }}</td>
+                <td class="text-right">{{ round($row->opening_value, 0) }}</td>
+                <td class="text-right">{{ round($row->purchase_receipt_qty, 0) }}</td>
+                <td class="text-right">{{ round($row->purchase_receipt_val, 0) }}</td>
+                <td class="text-right">{{ round($row->return_in_qty, 0) }}</td>
+                <td class="text-right">{{ round($row->return_in_val, 0) }}</td>
+                <td class="text-right">{{ round($row->transfer_in_qty, 0) }}</td>
+                <td class="text-right">{{ round($row->transfer_in_val, 0) }}</td>
+                <td class="text-right">{{ round($row->adjustment_in_qty, 0) }}</td>
+                <td class="text-right">{{ round($row->adjustment_in_val, 0) }}</td>
+                <td class="text-right">{{ round($row->opening_in_qty, 0) }}</td>
+                <td class="text-right">{{ round($row->opening_in_val, 0) }}</td>
+                <td class="text-right">{{ round($row->sales_issue_qty, 0) }}</td>
+                <td class="text-right">{{ round($row->sales_issue_val, 0) }}</td>
+                <td class="text-right">{{ round($row->purchase_return_qty, 0) }}</td>
+                <td class="text-right">{{ round($row->purchase_return_val, 0) }}</td>
+                <td class="text-right">{{ round($row->transfer_out_qty, 0) }}</td>
+                <td class="text-right">{{ round($row->transfer_out_val, 0) }}</td>
+                <td class="text-right">{{ round($row->adjustment_out_qty, 0) }}</td>
+                <td class="text-right">{{ round($row->adjustment_out_val, 0) }}</td>
+                <td class="text-right font-bold">{{ round($row->closing_qty, 0) }}</td>
+                <td class="text-right font-bold">{{ round($row->closing_value, 0) }}</td>
             </tr>
             @endforeach
             <tr class="font-bold" style="background-color:#f8fafc;">
                 <td colspan="4" class="text-right">TOTAL</td>
-                <td class="text-right">{{ round($summaryRows->sum('opening_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('opening_value'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('purchase_receipt_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('purchase_receipt_val'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('return_in_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('return_in_val'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('transfer_in_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('transfer_in_val'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('adjustment_in_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('adjustment_in_val'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('opening_in_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('opening_in_val'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('sales_issue_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('sales_issue_val'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('purchase_return_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('purchase_return_val'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('transfer_out_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('transfer_out_val'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('adjustment_out_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('adjustment_out_val'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('closing_qty'), 2) }}</td>
-                <td class="text-right">{{ round($summaryRows->sum('closing_value'), 2) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('opening_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('opening_value'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('purchase_receipt_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('purchase_receipt_val'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('return_in_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('return_in_val'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('transfer_in_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('transfer_in_val'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('adjustment_in_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('adjustment_in_val'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('opening_in_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('opening_in_val'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('sales_issue_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('sales_issue_val'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('purchase_return_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('purchase_return_val'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('transfer_out_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('transfer_out_val'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('adjustment_out_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('adjustment_out_val'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('closing_qty'), 0) }}</td>
+                <td class="text-right">{{ round($summaryRows->sum('closing_value'), 0) }}</td>
             </tr>
         </tbody>
     </table>
@@ -149,25 +149,25 @@
                 <td>{{ $row->transaction_type }}</td>
                 <td>{{ $row->transaction_code }}</td>
                 <td>{{ $row->party }}</td>
-                <td class="text-right">{{ round($row->transaction_value, 2) }}</td>
-                <td class="text-right">{{ round($row->qty_in, 2) }}</td>
-                <td class="text-right">{{ round($row->qty_out, 2) }}</td>
-                <td class="text-right font-bold">{{ round($row->qty_balance, 2) }}</td>
-                <td class="text-right">{{ round($row->cogs, 2) }}</td>
-                <td class="text-right">{{ round($row->amount_in, 2) }}</td>
-                <td class="text-right">{{ round($row->amount_out, 2) }}</td>
-                <td class="text-right font-bold">{{ round($row->amount_balance, 2) }}</td>
+                <td class="text-right">{{ round($row->transaction_value, 0) }}</td>
+                <td class="text-right">{{ round($row->qty_in, 0) }}</td>
+                <td class="text-right">{{ round($row->qty_out, 0) }}</td>
+                <td class="text-right font-bold">{{ round($row->qty_balance, 0) }}</td>
+                <td class="text-right">{{ round($row->cogs, 0) }}</td>
+                <td class="text-right">{{ round($row->amount_in, 0) }}</td>
+                <td class="text-right">{{ round($row->amount_out, 0) }}</td>
+                <td class="text-right font-bold">{{ round($row->amount_balance, 0) }}</td>
             </tr>
             @endforeach
             <tr class="font-bold" style="background-color:#f8fafc;">
                 <td colspan="8" class="text-right">TOTAL</td>
-                <td class="text-right">{{ round($detailRows->sum('transaction_value'), 2) }}</td>
-                <td class="text-right">{{ round($detailRows->sum('qty_in'), 2) }}</td>
-                <td class="text-right">{{ round($detailRows->sum('qty_out'), 2) }}</td>
+                <td class="text-right">{{ round($detailRows->sum('transaction_value'), 0) }}</td>
+                <td class="text-right">{{ round($detailRows->sum('qty_in'), 0) }}</td>
+                <td class="text-right">{{ round($detailRows->sum('qty_out'), 0) }}</td>
                 <td class="text-right">-</td>
                 <td class="text-right">-</td>
-                <td class="text-right">{{ round($detailRows->sum('amount_in'), 2) }}</td>
-                <td class="text-right">{{ round($detailRows->sum('amount_out'), 2) }}</td>
+                <td class="text-right">{{ round($detailRows->sum('amount_in'), 0) }}</td>
+                <td class="text-right">{{ round($detailRows->sum('amount_out'), 0) }}</td>
                 <td class="text-right">-</td>
             </tr>
         </tbody>

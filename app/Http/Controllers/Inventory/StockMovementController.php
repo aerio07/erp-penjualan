@@ -60,12 +60,7 @@ class StockMovementController extends Controller
 
         $html = view('inventory.reports.stock-summary-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Rekap Stock');
     }
 
     /**
@@ -454,12 +449,7 @@ class StockMovementController extends Controller
 
         $html = view('inventory.reports.stock-card-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Kartu Stok');
     }
 
     /**

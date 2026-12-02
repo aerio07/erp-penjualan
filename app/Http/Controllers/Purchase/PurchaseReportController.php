@@ -51,12 +51,7 @@ class PurchaseReportController extends Controller
 
         $html = view('purchase.reports.fulfillment-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Pemenuhan PO');
     }
 
     private function fulfillmentData(Request $request, bool $forceLoad = false): array
@@ -265,12 +260,7 @@ class PurchaseReportController extends Controller
 
         $html = view('purchase.reports.recap-by-product-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Rekap Beli Barang');
     }
 
     private function recapByProductData(Request $request, bool $forceLoad = false): array

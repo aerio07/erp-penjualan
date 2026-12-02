@@ -51,12 +51,7 @@ class SalesReportController extends Controller
 
         $html = view('sales.reports.fulfillment-excel', $data)->render();
 
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-        ]);
+        return app(\App\Services\XlsxExportService::class)->downloadFromHtml($html, $filename, 'Pemenuhan SO');
     }
 
     private function fulfillmentData(Request $request, bool $forceLoad = false): array

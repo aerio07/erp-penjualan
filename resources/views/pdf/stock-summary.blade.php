@@ -102,7 +102,7 @@
         <td>
             @if($reportType === 'summary')
                 <span class="summary-label">Total Closing Value</span>
-                <span class="summary-value">Rp {{ number_format($summaryRows->sum('closing_value'), 2, ',', '.') }}</span>
+                <span class="summary-value">Rp {{ number_format($summaryRows->sum('closing_value'), 0, ',', '.') }}</span>
             @else
                 <span class="summary-label">Total Transaksi</span>
                 <span class="summary-value">{{ number_format($detailRows->count()) }} Mutasi</span>
@@ -136,14 +136,14 @@
             <td>{{ $row->warehouse_code }}</td>
             <td>{{ $row->item_code }}</td>
             <td>{{ $row->item_name }}</td>
-            <td class="text-right">{{ number_format($row->opening_qty, 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($row->opening_value, 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($row->total_in_qty, 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($row->total_in_val, 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($row->total_out_qty, 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($row->total_out_val, 2, ',', '.') }}</td>
-            <td class="text-right" style="font-weight:700;">{{ number_format($row->closing_qty, 2, ',', '.') }}</td>
-            <td class="text-right" style="font-weight:700;">{{ number_format($row->closing_value, 2, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->opening_qty, 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->opening_value, 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->total_in_qty, 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->total_in_val, 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->total_out_qty, 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->total_out_val, 0, ',', '.') }}</td>
+            <td class="text-right" style="font-weight:700;">{{ number_format($row->closing_qty, 0, ',', '.') }}</td>
+            <td class="text-right" style="font-weight:700;">{{ number_format($row->closing_value, 0, ',', '.') }}</td>
         </tr>
         @empty
         <tr>
@@ -155,14 +155,14 @@
     <tfoot>
         <tr>
             <td colspan="4" class="text-right">TOTAL</td>
-            <td class="text-right">{{ number_format($summaryRows->sum('opening_qty'), 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($summaryRows->sum('opening_value'), 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($summaryRows->sum('total_in_qty'), 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($summaryRows->sum('total_in_val'), 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($summaryRows->sum('total_out_qty'), 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($summaryRows->sum('total_out_val'), 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($summaryRows->sum('closing_qty'), 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($summaryRows->sum('closing_value'), 2, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($summaryRows->sum('opening_qty'), 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($summaryRows->sum('opening_value'), 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($summaryRows->sum('total_in_qty'), 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($summaryRows->sum('total_in_val'), 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($summaryRows->sum('total_out_qty'), 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($summaryRows->sum('total_out_val'), 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($summaryRows->sum('closing_qty'), 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($summaryRows->sum('closing_value'), 0, ',', '.') }}</td>
         </tr>
     </tfoot>
     @endif
@@ -199,13 +199,13 @@
             <td>{{ $row->transaction_type }}</td>
             <td>{{ $row->transaction_code }}</td>
             <td>{{ $row->party }}</td>
-            <td class="text-right">{{ number_format($row->qty_in, 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($row->qty_out, 2, ',', '.') }}</td>
-            <td class="text-right" style="font-weight:700;">{{ number_format($row->qty_balance, 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($row->cogs, 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($row->amount_in, 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($row->amount_out, 2, ',', '.') }}</td>
-            <td class="text-right" style="font-weight:700;">{{ number_format($row->amount_balance, 2, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->qty_in, 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->qty_out, 0, ',', '.') }}</td>
+            <td class="text-right" style="font-weight:700;">{{ number_format($row->qty_balance, 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->cogs, 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->amount_in, 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($row->amount_out, 0, ',', '.') }}</td>
+            <td class="text-right" style="font-weight:700;">{{ number_format($row->amount_balance, 0, ',', '.') }}</td>
         </tr>
         @empty
         <tr>
@@ -217,12 +217,12 @@
     <tfoot>
         <tr>
             <td colspan="8" class="text-right">TOTAL</td>
-            <td class="text-right">{{ number_format($detailRows->sum('qty_in'), 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($detailRows->sum('qty_out'), 2, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($detailRows->sum('qty_in'), 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($detailRows->sum('qty_out'), 0, ',', '.') }}</td>
             <td class="text-right">-</td>
             <td class="text-right">-</td>
-            <td class="text-right">{{ number_format($detailRows->sum('amount_in'), 2, ',', '.') }}</td>
-            <td class="text-right">{{ number_format($detailRows->sum('amount_out'), 2, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($detailRows->sum('amount_in'), 0, ',', '.') }}</td>
+            <td class="text-right">{{ number_format($detailRows->sum('amount_out'), 0, ',', '.') }}</td>
             <td class="text-right">-</td>
         </tr>
     </tfoot>
