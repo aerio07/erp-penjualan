@@ -142,9 +142,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::middleware('permission')->prefix('purchase')->name('purchase.')->group(function () {
+        Route::get('reports/pr', [PurchaseReportController::class, 'prReport'])->name('reports.pr');
+        Route::get('reports/pr/pdf', [PurchaseReportController::class, 'prReportPdf'])->name('reports.pr.pdf');
+        Route::get('reports/pr/excel', [PurchaseReportController::class, 'prReportExcel'])->name('reports.pr.excel');
+        Route::get('reports/po', [PurchaseReportController::class, 'poReport'])->name('reports.po');
+        Route::get('reports/po/pdf', [PurchaseReportController::class, 'poReportPdf'])->name('reports.po.pdf');
+        Route::get('reports/po/excel', [PurchaseReportController::class, 'poReportExcel'])->name('reports.po.excel');
         Route::get('reports/fulfillment', [PurchaseReportController::class, 'fulfillment'])->name('reports.fulfillment');
         Route::get('reports/fulfillment/pdf', [PurchaseReportController::class, 'fulfillmentPdf'])->name('reports.fulfillment.pdf');
         Route::get('reports/fulfillment/excel', [PurchaseReportController::class, 'fulfillmentExcel'])->name('reports.fulfillment.excel');
+        Route::get('reports/pb', [PurchaseReportController::class, 'pbReport'])->name('reports.pb');
+        Route::get('reports/pb/pdf', [PurchaseReportController::class, 'pbReportPdf'])->name('reports.pb.pdf');
+        Route::get('reports/pb/excel', [PurchaseReportController::class, 'pbReportExcel'])->name('reports.pb.excel');
+        Route::get('reports/pi', [PurchaseReportController::class, 'piReport'])->name('reports.pi');
+        Route::get('reports/pi/pdf', [PurchaseReportController::class, 'piReportPdf'])->name('reports.pi.pdf');
+        Route::get('reports/pi/excel', [PurchaseReportController::class, 'piReportExcel'])->name('reports.pi.excel');
         Route::get('reports/recap-by-product', [PurchaseReportController::class, 'recapByProduct'])->name('reports.recap-by-product');
         Route::get('reports/recap-by-product/pdf', [PurchaseReportController::class, 'recapByProductPdf'])->name('reports.recap-by-product.pdf');
         Route::get('reports/recap-by-product/excel', [PurchaseReportController::class, 'recapByProductExcel'])->name('reports.recap-by-product.excel');

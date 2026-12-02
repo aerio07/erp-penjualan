@@ -114,6 +114,7 @@
         </tr>
     </table>
 
+    @if(($reportType ?? 'summary') === 'summary')
     <table class="ledger-table">
         <thead>
             <tr>
@@ -150,4 +151,46 @@
             @endforelse
         </tbody>
     </table>
+    @else
+    <table class="ledger-table">
+        <thead>
+            <tr>
+                <th style="width: 3%;" class="text-center">No</th>
+                <th style="width: 10%;">No. PO</th>
+                <th style="width: 7%;">Tgl</th>
+                <th style="width: 13%;">Supplier</th>
+                <th style="width: 8%;">Kode</th>
+                <th style="width: 16%;">Nama Barang</th>
+                <th style="width: 6%;" class="text-right">Order</th>
+                <th style="width: 6%;" class="text-right">Terima</th>
+                <th style="width: 6%;" class="text-right">Sisa</th>
+                <th style="width: 6%;" class="text-right">Retur</th>
+                <th style="width: 6%;" class="text-right">Inv</th>
+                <th style="width: 13%;" class="text-right">Subtotal</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse($detailRows as $i => $d)
+            <tr>
+                <td class="text-center">{{ $i + 1 }}</td>
+                <td>{{ $d->po_number }}</td>
+                <td>{{ $d->order_date?->format('d/m/Y') ?? '-' }}</td>
+                <td>{{ $d->supplier_name }}</td>
+                <td>{{ $d->item_code }}</td>
+                <td>{{ $d->item_name }}</td>
+                <td class="text-right">{{ number_format($d->qty_ordered, 0, ',', '.') }}</td>
+                <td class="text-right">{{ number_format($d->qty_received, 0, ',', '.') }}</td>
+                <td class="text-right">{{ number_format($d->qty_remaining, 0, ',', '.') }}</td>
+                <td class="text-right">{{ number_format($d->qty_returned, 0, ',', '.') }}</td>
+                <td class="text-right">{{ number_format($d->qty_invoiced, 0, ',', '.') }}</td>
+                <td class="text-right">{{ number_format($d->subtotal, 0, ',', '.') }}</td>
+            </tr>
+            @empty
+            <tr>
+                <td colspan="12" class="text-center">Tidak ada data item Purchase Order pada periode ini.</td>
+            </tr>
+            @endforelse
+        </tbody>
+    </table>
+    @endif
 @endsection

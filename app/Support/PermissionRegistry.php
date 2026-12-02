@@ -44,6 +44,16 @@ class PermissionRegistry
         'inventory.stock-summary.excel'        => 'inventory.stock-summary.view',
         'inventory.stock-card.pdf'             => 'inventory.stock-card.view',
         'inventory.stock-card.excel'           => 'inventory.stock-card.view',
+        'purchase.reports.pr.pdf'              => 'purchase.reports.pr.view',
+        'purchase.reports.pr.excel'            => 'purchase.reports.pr.view',
+        'purchase.reports.po.pdf'              => 'purchase.reports.po.view',
+        'purchase.reports.po.excel'            => 'purchase.reports.po.view',
+        'purchase.reports.fulfillment.pdf'     => 'purchase.reports.fulfillment.view',
+        'purchase.reports.fulfillment.excel'   => 'purchase.reports.fulfillment.view',
+        'purchase.reports.pb.pdf'              => 'purchase.reports.pb.view',
+        'purchase.reports.pb.excel'            => 'purchase.reports.pb.view',
+        'purchase.reports.pi.pdf'              => 'purchase.reports.pi.view',
+        'purchase.reports.pi.excel'            => 'purchase.reports.pi.view',
     ];
 
     public static function forRoute(?string $routeName): ?string
@@ -130,7 +140,11 @@ class PermissionRegistry
         'purchase.goods-receipts'           => 'Penerimaan Barang',
         'purchase.invoices'                 => 'Invoice Pembelian',
         'purchase.payments'                 => 'Pembayaran Hutang',
-        'purchase.reports.fulfillment'      => 'Laporan Pemenuhan Pembelian',
+        'purchase.reports.pr'               => 'Report PR',
+        'purchase.reports.po'               => 'Report PO',
+        'purchase.reports.fulfillment'      => 'Report PO Status',
+        'purchase.reports.pb'               => 'Report PB',
+        'purchase.reports.pi'               => 'Report PI',
         'purchase.reports.recap-by-product' => 'Rekap Pembelian per Produk',
 
         'inventory.stock-card'                 => 'Kartu Stok',

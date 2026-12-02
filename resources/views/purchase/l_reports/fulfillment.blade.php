@@ -20,6 +20,7 @@
     getValues() {
         const form = this.$refs.filterForm;
         return {
+            reportType: form?.querySelector('[name=report_type]')?.value || 'summary',
             supplierId: form?.querySelector('[name=supplier_id]')?.value || '',
             status: form?.querySelector('[name=status]')?.value || '',
             paymentStatus: form?.querySelector('[name=payment_status]')?.value || '',
@@ -42,8 +43,9 @@
         return true;
     },
     get queryParams() {
-        const { supplierId, status, paymentStatus, billingStatus, dateFrom, dateTo } = this.getValues();
+        const { reportType, supplierId, status, paymentStatus, billingStatus, dateFrom, dateTo } = this.getValues();
         return new URLSearchParams({
+            report_type: reportType,
             date_from: dateFrom,
             date_to: dateTo,
             supplier_id: supplierId,
@@ -93,6 +95,16 @@
                 <input type="hidden" name="view" value="1">
 
                 <div class="form-row form-row-3" style="margin-bottom: 14px; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 92px !important; margin-bottom: 0 !important; flex-shrink: 0;">Tipe <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <div style="flex: 1; min-width: 0;">
+                            <select name="report_type" class="form-control" style="height: 40px !important; width: 100% !important;">
+                                <option value="summary" {{ ($reportType ?? 'summary') === 'summary' ? 'selected' : '' }}>Summary</option>
+                                <option value="detail" {{ ($reportType ?? 'summary') === 'detail' ? 'selected' : '' }}>Detail</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
                         <label class="form-label" style="width: 92px !important; margin-bottom: 0 !important; flex-shrink: 0;">Supplier</label>
                         <div style="flex: 1; min-width: 0;">
@@ -230,6 +242,7 @@
     </div>
 
     {{-- Tabel Monitoring Fulfillment --}}
+    @if(($reportType ?? 'summary') === 'summary')
     <div class="card" style="padding: 0; overflow: hidden;">
         <div class="table-responsive">
             <table class="erp-table" style="margin: 0; width: 100%; min-width: 1100px;">
@@ -619,6 +632,76 @@
         </div>
         @endif
     </div>
+    @else
+    <div class="card" style="padding: 0; overflow: hidden;">
+        <div class="card-header">
+            <h3>Report PO Status — DETAIL</h3>
+        </div>
+        <div class="table-responsive">
+            <table class="erp-table" style="margin: 0; width: 100%; font-size: 12.5px; white-space: nowrap;">
+                <thead>
+                    <tr>
+                        <th style="text-align:center;">No</th>
+                        <th>No. PO</th>
+                        <th style="text-align:center;">Tgl PO</th>
+                        <th>Supplier</th>
+                        <th>Kode Barang</th>
+                        <th>Nama Barang</th>
+                        <th style="text-align:right;">Qty Order</th>
+                        <th style="text-align:right;">Qty Terima (PB)</th>
+                        <th style="text-align:right;">Sisa Terima</th>
+                        <th style="text-align:right;">Qty Retur</th>
+                        <th style="text-align:right;">Qty Invoice</th>
+                        <th style="text-align:right;">Harga Satuan</th>
+                        <th style="text-align:right;">Subtotal</th>
+                        <th style="text-align:center;">Status PO</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($detailRows as $idx => $d)
+                    <tr>
+                        <td style="text-align:center;">{{ $idx + 1 }}</td>
+                        <td class="mono">{{ $d->po_number }}</td>
+                        <td style="text-align:center;">{{ $d->order_date?->format('d/m/Y') ?? '-' }}</td>
+                        <td>{{ $d->supplier_name }}</td>
+                        <td class="mono">{{ $d->item_code }}</td>
+                        <td style="white-space:normal; min-width:180px;">{{ $d->item_name }}</td>
+                        <td style="text-align:right;">{{ number_format($d->qty_ordered, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($d->qty_received, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($d->qty_remaining, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($d->qty_returned, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($d->qty_invoiced, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($d->unit_price, 0, ',', '.') }}</td>
+                        <td style="text-align:right; font-weight:600;">{{ number_format($d->subtotal, 0, ',', '.') }}</td>
+                        <td style="text-align:center;"><span class="badge badge-info">{{ $d->status_label }}</span></td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="14" style="text-align:center; padding:32px; color:var(--text-muted);">
+                            Tidak ada data item Purchase Order yang sesuai dengan filter.
+                        </td>
+                    </tr>
+                    @endforelse
+                </tbody>
+                @if($detailRows->isNotEmpty())
+                <tfoot>
+                    <tr style="font-weight:700; background:#f8fafc;">
+                        <td colspan="6" style="text-align:right;">TOTAL</td>
+                        <td style="text-align:right;">{{ number_format($detailRows->sum('qty_ordered'), 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($detailRows->sum('qty_received'), 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($detailRows->sum('qty_remaining'), 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($detailRows->sum('qty_returned'), 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($detailRows->sum('qty_invoiced'), 0, ',', '.') }}</td>
+                        <td></td>
+                        <td style="text-align:right;">{{ number_format($detailRows->sum('subtotal'), 0, ',', '.') }}</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+                @endif
+            </table>
+        </div>
+    </div>
+    @endif
     @endif
 </div>
 @endsection
