@@ -40,6 +40,7 @@
                 <th>Akun Stock Adjustment</th>
                 <x-sortable-header column="opname_date" title="Tgl Adjustment" :isDefault="true" />
                 <th>Petugas</th>
+                <th>Note</th>
                 <x-sortable-header column="status" title="Status" align="center" />
                 <th class="text-center col-actions">Aksi</th>
             </tr>
@@ -66,6 +67,7 @@
             </td>
             <td>{{ $op->opname_date ? $op->opname_date->format('d/m/Y') : '-' }}</td>
             <td>{{ $op->user->name ?? '-' }}</td>
+            <td style="font-size:12.5px; color:var(--text-secondary);">{{ $op->notes ?: '-' }}</td>
             <td style="text-align:center;">
                 <span class="badge badge-{{ $op->status === 'completed' ? 'done' : 'pending' }}">
                     {{ ucfirst(str_replace('_', ' ', $op->status)) }}

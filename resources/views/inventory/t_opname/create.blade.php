@@ -78,7 +78,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Catatan</label>
+                        <label class="form-label">Note</label>
                         <input type="text" name="notes" class="form-control" placeholder="Keterangan adjustment..." value="{{ old('notes') }}">
                     </div>
                 </div>
@@ -103,7 +103,6 @@
                             <th style="text-align:right; width:120px;">Stok Sistem</th>
                             <th style="width:130px;">Stok Fisik <span style="color:#ef4444; font-weight:700;">*</span></th>
                             <th style="text-align:right; width:150px;">Selisih</th>
-                            <th style="width:210px;">Alasan Selisih</th>
                             <th>Catatan Penyesuaian</th>
                             <th style="width:65px; text-align:center;">Aksi</th>
                         </tr>
@@ -111,14 +110,14 @@
                     <tbody>
                         @if($products->isEmpty())
                         <tr>
-                            <td colspan="8" style="text-align:center; padding:32px; color:var(--text-secondary);">
+                            <td colspan="7" style="text-align:center; padding:32px; color:var(--text-secondary);">
                                 Belum ada produk aktif di Master Produk.
                             </td>
                         </tr>
                         @else
                         <template x-if="rows.length === 0">
                             <tr>
-                                <td colspan="8" style="text-align:center; padding:32px; color:var(--text-secondary);">
+                                <td colspan="7" style="text-align:center; padding:32px; color:var(--text-secondary);">
                                     Belum ada produk dipilih. Klik tombol <strong>+ Add Product</strong> untuk memilih produk dari Master Produk.
                                 </td>
                             </tr>
@@ -148,33 +147,6 @@
                                     </template>
                                     <template x-if="getDiff(row) === 0">
                                         <span style="color:var(--text-secondary);">0 (Sesuai)</span>
-                                    </template>
-                                </td>
-                                <td style="vertical-align: top !important;">
-                                    <template x-if="getDiff(row) !== 0">
-                                        <div>
-                                            <select :name="`items[${idx}][adjustment_reason]`" x-model="row.adjustment_reason" class="form-control" :class="{ 'is-invalid': row.reasonError }" @change="row.reasonError = false">
-                                                <option value="">-- Pilih Alasan --</option>
-                                                <optgroup label="Defisit (Kekurangan Stok)">
-                                                    <option value="lost">Barang Hilang</option>
-                                                    <option value="damaged_unrecorded">Rusak Belum Tercatat</option>
-                                                </optgroup>
-                                                <optgroup label="Surplus (Kelebihan Stok)">
-                                                    <option value="found_extra">Ditemukan Lebih</option>
-                                                </optgroup>
-                                                <optgroup label="Umum">
-                                                    <option value="counting_error">Salah Hitung</option>
-                                                    <option value="other">Lainnya</option>
-                                                </optgroup>
-                                            </select>
-                                            <div x-show="row.reasonError" x-cloak style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:4px 8px; font-size:11.5px; margin-top:4px; display:flex; align-items:center; gap:5px;">
-                                                <i class="fa-solid fa-circle-exclamation"></i>
-                                                <span>Alasan selisih wajib dipilih.</span>
-                                            </div>
-                                        </div>
-                                    </template>
-                                    <template x-if="getDiff(row) === 0">
-                                        <span style="color:var(--text-secondary); font-size:12.5px;">- Sesuai -</span>
                                     </template>
                                 </td>
                                 <td style="vertical-align: top !important;">
@@ -247,7 +219,6 @@
                                     <th style="padding: 10px 16px; text-align: left; width: 120px;">SKU</th>
                                     <th style="padding: 10px 16px; text-align: left;">Nama Produk</th>
                                     <th style="padding: 10px 16px; text-align: right; width: 110px;">Stok Sistem</th>
-                                    <th style="padding: 10px 16px; text-align: center; width: 110px;">Status</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -264,19 +235,11 @@
                                         <td style="padding: 10px 16px; font-weight: 700; color: #2563eb;" x-text="p.sku"></td>
                                         <td style="padding: 10px 16px; font-weight: 600; color: #0f172a;" x-text="p.name"></td>
                                         <td style="padding: 10px 16px; text-align: right; font-weight: 600; color: #334155;" x-text="`${Number(p.system_qty).toLocaleString('id-ID')} ${p.unit}`"></td>
-                                        <td style="padding: 10px 16px; text-align: center;">
-                                            <template x-if="isAlreadyAdded(p.id)">
-                                                <span class="badge badge-done">Ditambahkan</span>
-                                            </template>
-                                            <template x-if="!isAlreadyAdded(p.id)">
-                                                <span style="font-size: 12px; color: #64748b;">Tersedia</span>
-                                            </template>
-                                        </td>
                                     </tr>
                                 </template>
                                 <template x-if="filteredProducts.length === 0">
                                     <tr>
-                                        <td colspan="5" style="padding: 28px; text-align: center; color: #64748b;">
+                                        <td colspan="4" style="padding: 28px; text-align: center; color: #64748b;">
                                             Produk tidak ditemukan.
                                         </td>
                                     </tr>
@@ -445,13 +408,6 @@
                             const diff = physNum - Number(row.system_qty || 0);
                             if (diff < 0) hasDeficit = true;
                             else if (diff > 0) hasSurplus = true;
-
-                            if (diff !== 0 && !row.adjustment_reason) {
-                                row.reasonError = true;
-                                hasError = true;
-                            } else {
-                                row.reasonError = false;
-                            }
                         }
                     });
 

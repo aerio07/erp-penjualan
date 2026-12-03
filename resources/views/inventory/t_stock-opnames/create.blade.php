@@ -16,7 +16,7 @@
             @if($warehouses->isEmpty())
                 <div style="color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px 14px; font-size:13px; display:flex; align-items:center; gap:8px;">
                     <i class="fa-solid fa-circle-info"></i>
-                    <span>Semua gudang aktif sudah melakukan Stock Opname. Tidak dapat membuat Stock Opname lagi di gudang yang sama.</span>
+                    <span>Belum ada gudang aktif yang tersedia.</span>
                 </div>
             @else
             <form method="GET" action="{{ route('inventory.stock-opnames.create') }}" style="display:flex; gap:12px; align-items:flex-end;">

@@ -133,9 +133,6 @@ class StockOpnameController extends Controller
                 } elseif ($phys > $sys) {
                     $hasSurplus = true;
                 }
-                if ($sys !== $phys && empty($item['adjustment_reason'])) {
-                    $validator->errors()->add("items.{$idx}.adjustment_reason", "Alasan penyesuaian wajib dipilih untuk produk yang memiliki selisih stok.");
-                }
             }
 
             if ($hasDeficit && $hasSurplus) {

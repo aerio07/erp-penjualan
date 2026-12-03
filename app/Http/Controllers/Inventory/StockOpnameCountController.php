@@ -50,19 +50,9 @@ class StockOpnameCountController extends Controller
 
     public function create(Request $request): View|RedirectResponse
     {
-        $usedWarehouseIds = StockOpnameCount::where('status', '!=', 'rejected')
-            ->pluck('warehouse_id')
-            ->unique()
-            ->toArray();
         $selectedWarehouseId = $request->query('warehouse_id');
 
-        if ($selectedWarehouseId && in_array((int) $selectedWarehouseId, array_map('intval', $usedWarehouseIds), true)) {
-            return redirect()->route('inventory.stock-opnames.create')
-                ->with('error', 'Gudang yang dipilih sudah melakukan Stock Opname dan tidak dapat membuat Stock Opname lagi di gudang yang sama.');
-        }
-
         $warehouses = Warehouse::where('is_active', true)
-            ->whereNotIn('id', $usedWarehouseIds)
             ->orderBy('name')
             ->get();
 
@@ -79,11 +69,7 @@ class StockOpnameCountController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validator = Validator::make($request->all(), [
-            'warehouse_id'         => [
-                'required',
-                'exists:warehouses,id',
-                Rule::unique('stock_opname_counts', 'warehouse_id')->where(fn ($q) => $q->where('status', '!=', 'rejected')),
-            ],
+            'warehouse_id'         => ['required', 'exists:warehouses,id'],
             'opname_date'          => 'required|date',
             'notes'                => 'nullable|string',
             'items'                => 'required|array|min:1',
@@ -92,7 +78,6 @@ class StockOpnameCountController extends Controller
             'items.*.notes'        => 'nullable|string',
         ], [
             'warehouse_id.required'         => 'Gudang wajib dipilih.',
-            'warehouse_id.unique'           => 'Gudang ini sudah melakukan Stock Opname dan tidak dapat membuat Stock Opname lagi di gudang yang sama.',
             'opname_date.required'          => 'Tanggal opname wajib diisi.',
             'items.required'                => 'Minimal harus ada 1 detail produk untuk didaftarkan.',
             'items.min'                     => 'Minimal harus ada 1 detail produk untuk didaftarkan.',

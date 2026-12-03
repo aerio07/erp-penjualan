@@ -91,7 +91,6 @@
                         <th style="text-align:right;">Stok Sistem</th>
                         <th style="text-align:right;">Stok Fisik</th>
                         <th style="text-align:right;">Selisih</th>
-                        <th>Alasan</th>
                         <th>Catatan</th>
                     </tr>
                 </thead>
@@ -107,15 +106,6 @@
                         <td style="text-align:right; font-weight:600;">{{ number_format($item->physical_qty) }}</td>
                         <td style="text-align:right; font-weight:700; color:{{ $item->difference < 0 ? 'var(--danger)' : ($item->difference > 0 ? 'var(--success)' : 'var(--text-primary)') }};">
                             {{ $item->difference > 0 ? '+'.$item->difference : $item->difference }}
-                        </td>
-                        <td>
-                            @if($item->difference !== 0)
-                                <span style="font-weight:600; color:var(--primary);">
-                                    <i class="fa-solid fa-tag" style="font-size:11px;"></i> {{ $item->reason_label }}
-                                </span>
-                            @else
-                                <span style="color:var(--text-secondary); font-size:12.5px;">- Cocok -</span>
-                            @endif
                         </td>
                         <td style="font-size:13px; color:var(--text-secondary);">
                             {{ $item->adjustment_note ?: '-' }}
