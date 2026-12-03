@@ -918,7 +918,7 @@ class PurchaseReportController extends Controller
 
     private function queryPbReport(string $reportType, string $dateFrom, string $dateTo, string $supplierId, string $warehouseId): array
     {
-        $pbs = GoodsReceipt::with(['purchaseOrder.supplier', 'warehouse', 'items.product', 'items.fixedAsset'])
+        $pbs = GoodsReceipt::with(['purchaseOrder.supplier', 'warehouse', 'items.purchaseOrderItem.product', 'items.purchaseOrderItem.fixedAsset'])
             ->whereDate('received_date', '>=', $dateFrom)
             ->whereDate('received_date', '<=', $dateTo)
             ->when($supplierId !== '', fn($q) => $q->whereHas('purchaseOrder', fn($po) => $po->where('supplier_id', $supplierId)))
@@ -983,6 +983,7 @@ class PurchaseReportController extends Controller
             foreach ($pb->items as $item) {
                 $qtyGood = (float) $item->qty_received;
                 $unitCost = (float) $item->unit_cost;
+                $poItem = $item->purchaseOrderItem;
                 $rows->push([
                     'no'             => $no++,
                     'receipt_number' => $pb->receipt_number,
@@ -990,8 +991,8 @@ class PurchaseReportController extends Controller
                     'po_number'      => $pb->purchaseOrder?->po_number ?? '-',
                     'supplier'       => $pb->purchaseOrder?->supplier?->name ?? '-',
                     'warehouse'      => $pb->warehouse?->name ?? '-',
-                    'item_code'      => $item->product?->sku ?? $item->fixedAsset?->asset_code ?? '-',
-                    'item_name'      => $item->product?->name ?? $item->fixedAsset?->name ?? '-',
+                    'item_code'      => $poItem?->product?->sku ?? $poItem?->fixedAsset?->asset_code ?? '-',
+                    'item_name'      => $poItem?->product?->name ?? $poItem?->fixedAsset?->name ?? '-',
                     'qty_good'       => $qtyGood,
                     'qty_reject'     => (float) $item->qty_rejected,
                     'unit_cost'      => $unitCost,
