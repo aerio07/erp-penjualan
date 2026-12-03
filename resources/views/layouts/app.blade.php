@@ -1572,7 +1572,7 @@
             @endcanany
 
             <!-- Sales Group -->
-            @canany(['sales.orders.view', 'sales.deliveries.view', 'sales.invoices.view', 'sales.returns.view', 'sales.reports.recap-by-product.view', 'sales.reports.fulfillment.view'])
+            @canany(['sales.orders.view', 'sales.deliveries.view', 'sales.invoices.view', 'sales.returns.view', 'sales.reports.recap-by-product.view', 'sales.reports.fulfillment.view', 'sales.reports.so.view', 'sales.reports.sj.view', 'sales.reports.si.view', 'sales.reports.omset.view'])
             @php 
                 $isSalesReportRoute = request()->is('sales/reports*') || request()->routeIs('sales.reports.*');
                 $isSalesTransRoute = request()->is('sales/*') && !request()->routeIs('sales.payments.*') && !$isSalesReportRoute;
@@ -1612,18 +1612,30 @@
                     @endcanany
 
                     <!-- Sub-Dropdown Laporan -->
-                    @canany(['sales.reports.recap-by-product.view', 'sales.reports.fulfillment.view'])
+                    @canany(['sales.reports.recap-by-product.view', 'sales.reports.fulfillment.view', 'sales.reports.so.view', 'sales.reports.sj.view', 'sales.reports.si.view', 'sales.reports.omset.view'])
                     <div x-data="{ subOpen: {{ $isSalesReportRoute ? 'true' : 'false' }} }">
                         <button @click="subOpen = !subOpen" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-semibold text-white/80 hover:bg-[#1b2e52] hover:text-white transition">
                             <span>Laporan</span>
                             <span class="material-symbols-outlined text-xs" :style="subOpen ? 'transform: rotate(180deg)' : 'transform: rotate(0deg)'" style="{{ $isSalesReportRoute ? 'transform: rotate(180deg);' : 'transform: rotate(0deg);' }} transition: transform 0.2s;">expand_more</span>
                         </button>
                         <div x-show="subOpen" @if(!$isSalesReportRoute) x-cloak style="display: none;" @endif class="pl-3 pr-1 py-1 flex flex-col gap-0.5">
+                            @can('sales.reports.so.view')
+                            <a href="{{ route('sales.reports.so') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.reports.so*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Report SO</a>
+                            @endcan
+                            @can('sales.reports.sj.view')
+                            <a href="{{ route('sales.reports.sj') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.reports.sj*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Report SJ</a>
+                            @endcan
+                            @can('sales.reports.si.view')
+                            <a href="{{ route('sales.reports.si') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.reports.si*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Report SI</a>
+                            @endcan
                             @can('sales.reports.recap-by-product.view')
-                            <a href="{{ route('sales.reports.recap-by-product') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.reports.recap-by-product') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Rekap Jual per Barang</a>
+                            <a href="{{ route('sales.reports.recap-by-product') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.reports.recap-by-product*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Report Rekapitulasi Penjualan</a>
+                            @endcan
+                            @can('sales.reports.omset.view')
+                            <a href="{{ route('sales.reports.omset') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.reports.omset*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Report Omset</a>
                             @endcan
                             @can('sales.reports.fulfillment.view')
-                            <a href="{{ route('sales.reports.fulfillment') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.reports.fulfillment') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Status Pemenuhan SO</a>
+                            <a href="{{ route('sales.reports.fulfillment') }}" class="py-1.5 px-2 text-xs rounded {{ request()->routeIs('sales.reports.fulfillment*') ? 'bg-[#1b2e52] text-white font-bold' : 'text-white/60 hover:text-white' }}">Status Pemenuhan SO</a>
                             @endcan
                         </div>
                     </div>

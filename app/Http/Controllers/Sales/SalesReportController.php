@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Sales;
 
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
+use App\Models\Delivery;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\SalesInvoice;
 use App\Models\SalesOrder;
 use App\Models\SalesPayment;
+use App\Models\Warehouse;
+use App\Services\XlsxExportService;
 use App\Traits\ExportsPdfDocument;
 use App\Traits\HasListFilters;
 use Illuminate\Http\Request;
@@ -235,108 +238,778 @@ class SalesReportController extends Controller
      */
     public function recapByProduct(Request $request): View
     {
-        $dateFrom   = $request->input('date_from');
-        $dateTo     = $request->input('date_to');
-        $categoryId = $request->input('category_id');
-        $search     = $request->input('q');
+        return view('sales.reports.document-report', $this->buildSalesReportData($request, 'recap'));
+    }
 
-        $categories = ProductCategory::where('is_active', true)->orderBy('name')->get();
+    public function recapByProductPdf(Request $request)
+    {
+        return $this->exportSalesReportPdf($request, 'recap', 'sales.reports.recap-by-product');
+    }
 
-        $query = Product::with(['productCategory', 'category'])
-            ->where('is_active', true)
-            ->withSum(['salesInvoiceItems as total_qty' => function ($q) use ($dateFrom, $dateTo) {
-                $q->whereHas('salesInvoice', function ($si) use ($dateFrom, $dateTo) {
-                    $si->whereNotIn('status', ['draft']);
-                    if ($dateFrom) $si->where('invoice_date', '>=', $dateFrom);
-                    if ($dateTo)   $si->where('invoice_date', '<=', $dateTo);
-                });
-            }], 'qty_invoiced')
-            ->withSum(['salesInvoiceItems as total_amount' => function ($q) use ($dateFrom, $dateTo) {
-                $q->whereHas('salesInvoice', function ($si) use ($dateFrom, $dateTo) {
-                    $si->whereNotIn('status', ['draft']);
-                    if ($dateFrom) $si->where('invoice_date', '>=', $dateFrom);
-                    if ($dateTo)   $si->where('invoice_date', '<=', $dateTo);
-                });
-            }], 'subtotal')
-            ->withSum(['salesInvoiceItems as total_cogs' => function ($q) use ($dateFrom, $dateTo) {
-                $q->whereHas('salesInvoice', function ($si) use ($dateFrom, $dateTo) {
-                    $si->whereNotIn('status', ['draft']);
-                    if ($dateFrom) $si->where('invoice_date', '>=', $dateFrom);
-                    if ($dateTo)   $si->where('invoice_date', '<=', $dateTo);
-                });
-            }], 'cogs_amount')
-            ->withCount(['salesInvoiceItems as transaction_count' => function ($q) use ($dateFrom, $dateTo) {
-                $q->whereHas('salesInvoice', function ($si) use ($dateFrom, $dateTo) {
-                    $si->whereNotIn('status', ['draft']);
-                    if ($dateFrom) $si->where('invoice_date', '>=', $dateFrom);
-                    if ($dateTo)   $si->where('invoice_date', '<=', $dateTo);
-                });
-            }]);
+    public function recapByProductExcel(Request $request)
+    {
+        return $this->exportSalesReportExcel($request, 'recap', 'sales.reports.recap-by-product');
+    }
 
-        if ($categoryId) {
-            $query->where('category_id', $categoryId);
+    public function soReport(Request $request): View
+    {
+        return view('sales.reports.document-report', $this->buildSalesReportData($request, 'so'));
+    }
+
+    public function soReportPdf(Request $request)
+    {
+        return $this->exportSalesReportPdf($request, 'so', 'sales.reports.so');
+    }
+
+    public function soReportExcel(Request $request)
+    {
+        return $this->exportSalesReportExcel($request, 'so', 'sales.reports.so');
+    }
+
+    public function sjReport(Request $request): View
+    {
+        return view('sales.reports.document-report', $this->buildSalesReportData($request, 'sj'));
+    }
+
+    public function sjReportPdf(Request $request)
+    {
+        return $this->exportSalesReportPdf($request, 'sj', 'sales.reports.sj');
+    }
+
+    public function sjReportExcel(Request $request)
+    {
+        return $this->exportSalesReportExcel($request, 'sj', 'sales.reports.sj');
+    }
+
+    public function siReport(Request $request): View
+    {
+        return view('sales.reports.document-report', $this->buildSalesReportData($request, 'si'));
+    }
+
+    public function siReportPdf(Request $request)
+    {
+        return $this->exportSalesReportPdf($request, 'si', 'sales.reports.si');
+    }
+
+    public function siReportExcel(Request $request)
+    {
+        return $this->exportSalesReportExcel($request, 'si', 'sales.reports.si');
+    }
+
+    public function omsetReport(Request $request): View
+    {
+        return view('sales.reports.document-report', $this->buildSalesReportData($request, 'omset'));
+    }
+
+    public function omsetReportPdf(Request $request)
+    {
+        return $this->exportSalesReportPdf($request, 'omset', 'sales.reports.omset');
+    }
+
+    public function omsetReportExcel(Request $request)
+    {
+        return $this->exportSalesReportExcel($request, 'omset', 'sales.reports.omset');
+    }
+
+    private function exportSalesReportPdf(Request $request, string $docKey, string $redirectRoute)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route($redirectRoute)
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
         }
 
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('sku', 'like', "%{$search}%");
-            });
+        $data = $this->buildSalesReportData($request, $docKey, true);
+        $typeSlug = $data['reportType'] === 'detail' ? 'Detail' : 'Summary';
+        $filename = "Report-" . strtoupper($docKey) . "-{$typeSlug}-{$data['dateFrom']}-sd-{$data['dateTo']}";
+
+        return $this->streamPdf('pdf.sales-document-report', $data, $filename, 'a4', 'landscape');
+    }
+
+    private function exportSalesReportExcel(Request $request, string $docKey, string $redirectRoute)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route($redirectRoute)
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
         }
 
-        $perPage = $request->integer('per_page', 10);
-        $products = $query->orderByDesc('total_amount')->paginate($perPage)->withQueryString();
+        $data = $this->buildSalesReportData($request, $docKey, true);
+        $typeSlug = $data['reportType'] === 'detail' ? 'Detail' : 'Summary';
+        $filename = "Report-" . strtoupper($docKey) . "-{$typeSlug}-{$data['dateFrom']}-sd-{$data['dateTo']}.xlsx";
 
-        $products->getCollection()->transform(function ($p) {
-            $totalSales  = (float) $p->total_amount;
-            $totalCogs   = (float) ($p->total_cogs ?: ($p->total_qty * $p->purchase_price));
-            $grossMargin = $totalSales - $totalCogs;
-            $marginPct   = $totalSales > 0 ? round(($grossMargin / $totalSales) * 100, 1) : 0;
+        $html = view('sales.reports.document-report-excel', $data)->render();
 
-            $p->calculated_cogs   = $totalCogs;
-            $p->gross_margin      = $grossMargin;
-            $p->margin_percentage = $marginPct;
-            $p->avg_selling_price = $p->total_qty > 0 ? round($totalSales / $p->total_qty, 2) : $p->selling_price;
-            return $p;
-        });
+        return app(XlsxExportService::class)->downloadFromHtml($html, $filename, 'Report ' . strtoupper($docKey));
+    }
 
-        // Summary KPI cards
-        $summaryQuery = Product::query();
-        if ($categoryId) $summaryQuery->where('category_id', $categoryId);
-        if ($search) {
-            $summaryQuery->where(fn($q) => $q->where('name', 'like', "%{$search}%")->orWhere('sku', 'like', "%{$search}%"));
+    private function buildSalesReportData(Request $request, string $docKey, bool $forceLoad = false): array
+    {
+        $reportType  = in_array($request->input('report_type'), ['summary', 'detail'], true)
+            ? $request->input('report_type')
+            : 'summary';
+        $groupBy     = in_array($request->input('group_by'), ['by_customer', 'by_item'], true)
+            ? $request->input('group_by')
+            : 'by_customer';
+        $dateFrom    = (string) $request->input('date_from', '');
+        $dateTo      = (string) $request->input('date_to', '');
+        $customerId  = (string) $request->input('customer_id', '');
+        $warehouseId = (string) $request->input('warehouse_id', '');
+        $productId   = (string) $request->input('product_id', '');
+        $hasViewed   = $forceLoad || ($request->boolean('view') && $dateFrom !== '' && $dateTo !== '');
+
+        $meta = match ($docKey) {
+            'so' => [
+                'title'               => 'Report Sales Order (SO)',
+                'subtitle'            => 'Rekapitulasi pesanan penjualan pelanggan berdasarkan periode',
+                'route'               => 'sales.reports.so',
+                'pdfRoute'            => 'sales.reports.so.pdf',
+                'excelRoute'          => 'sales.reports.so.excel',
+                'permission'          => 'sales.reports.so.view',
+                'showGroupByFilter'   => false,
+                'showCustomerFilter'  => true,
+                'showWarehouseFilter' => false,
+                'showProductFilter'   => false,
+            ],
+            'sj' => [
+                'title'               => 'Report Surat Jalan (SJ)',
+                'subtitle'            => 'Rekapitulasi pengiriman barang ke pelanggan berdasarkan periode',
+                'route'               => 'sales.reports.sj',
+                'pdfRoute'            => 'sales.reports.sj.pdf',
+                'excelRoute'          => 'sales.reports.sj.excel',
+                'permission'          => 'sales.reports.sj.view',
+                'showGroupByFilter'   => false,
+                'showCustomerFilter'  => true,
+                'showWarehouseFilter' => true,
+                'showProductFilter'   => false,
+            ],
+            'si' => [
+                'title'               => 'Report Sales Invoice (SI)',
+                'subtitle'            => 'Rekapitulasi faktur tagihan penjualan pelanggan berdasarkan periode',
+                'route'               => 'sales.reports.si',
+                'pdfRoute'            => 'sales.reports.si.pdf',
+                'excelRoute'          => 'sales.reports.si.excel',
+                'permission'          => 'sales.reports.si.view',
+                'showGroupByFilter'   => false,
+                'showCustomerFilter'  => true,
+                'showWarehouseFilter' => false,
+                'showProductFilter'   => false,
+            ],
+            'recap' => [
+                'title'               => 'Report Rekapitulasi Penjualan',
+                'subtitle'            => 'Rekapitulasi penjualan dikelompokkan By Customer atau By Item berdasarkan periode',
+                'route'               => 'sales.reports.recap-by-product',
+                'pdfRoute'            => 'sales.reports.recap-by-product.pdf',
+                'excelRoute'          => 'sales.reports.recap-by-product.excel',
+                'permission'          => 'sales.reports.recap-by-product.view',
+                'showGroupByFilter'   => true,
+                'showCustomerFilter'  => true,
+                'showWarehouseFilter' => false,
+                'showProductFilter'   => true,
+            ],
+            'omset' => [
+                'title'               => 'Report Omset Penjualan',
+                'subtitle'            => 'Laporan omset penjualan bersih (DPP, PPN, Grand Total, HPP, dan Laba Kotor)',
+                'route'               => 'sales.reports.omset',
+                'pdfRoute'            => 'sales.reports.omset.pdf',
+                'excelRoute'          => 'sales.reports.omset.excel',
+                'permission'          => 'sales.reports.omset.view',
+                'showGroupByFilter'   => false,
+                'showCustomerFilter'  => true,
+                'showWarehouseFilter' => false,
+                'showProductFilter'   => false,
+            ],
+        };
+
+        $customers  = $meta['showCustomerFilter'] ? Customer::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect();
+        $warehouses = $meta['showWarehouseFilter'] ? Warehouse::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect();
+        $products   = $meta['showProductFilter'] ? Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'sku']) : collect();
+
+        $columns = [];
+        $rows    = collect();
+        $totals  = [];
+
+        if ($hasViewed) {
+            [$columns, $rows, $totals] = match ($docKey) {
+                'so'    => $this->querySoReport($reportType, $dateFrom, $dateTo, $customerId),
+                'sj'    => $this->querySjReport($reportType, $dateFrom, $dateTo, $customerId, $warehouseId),
+                'si'    => $this->querySiReport($reportType, $dateFrom, $dateTo, $customerId),
+                'recap' => $this->querySalesRecapReport($reportType, $groupBy, $dateFrom, $dateTo, $customerId, $productId),
+                'omset' => $this->queryOmsetReport($reportType, $dateFrom, $dateTo, $customerId),
+            };
         }
 
-        $totalItemsSold = (float) $summaryQuery->withSum(['salesInvoiceItems as total_qty' => function ($q) use ($dateFrom, $dateTo) {
-            $q->whereHas('salesInvoice', function ($si) use ($dateFrom, $dateTo) {
-                $si->whereNotIn('status', ['draft']);
-                if ($dateFrom) $si->where('invoice_date', '>=', $dateFrom);
-                if ($dateTo)   $si->where('invoice_date', '<=', $dateTo);
+        return [
+            'docKey'              => $docKey,
+            'reportTitle'         => $meta['title'],
+            'reportSubtitle'      => $meta['subtitle'],
+            'reportRoute'         => $meta['route'],
+            'pdfRoute'            => $meta['pdfRoute'],
+            'excelRoute'          => $meta['excelRoute'],
+            'permission'          => $meta['permission'],
+            'showGroupByFilter'   => $meta['showGroupByFilter'],
+            'showCustomerFilter'  => $meta['showCustomerFilter'],
+            'showWarehouseFilter' => $meta['showWarehouseFilter'],
+            'showProductFilter'   => $meta['showProductFilter'],
+            'hasViewed'           => $hasViewed,
+            'reportType'          => $reportType,
+            'groupBy'             => $groupBy,
+            'dateFrom'            => $dateFrom,
+            'dateTo'              => $dateTo,
+            'customerId'          => $customerId,
+            'warehouseId'         => $warehouseId,
+            'productId'           => $productId,
+            'customers'           => $customers,
+            'warehouses'          => $warehouses,
+            'products'            => $products,
+            'columns'             => $columns,
+            'rows'                => $rows,
+            'totals'              => $totals,
+        ];
+    }
+
+    private function querySoReport(string $reportType, string $dateFrom, string $dateTo, string $customerId): array
+    {
+        $sos = SalesOrder::with(['customer', 'items.product'])
+            ->whereDate('order_date', '>=', $dateFrom)
+            ->whereDate('order_date', '<=', $dateTo)
+            ->when($customerId !== '', fn($q) => $q->where('customer_id', $customerId))
+            ->orderBy('order_date')
+            ->orderBy('id')
+            ->get();
+
+        if ($reportType === 'summary') {
+            $columns = [
+                ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+                ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'order_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'total_qty', 'label' => 'Total Qty', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'subtotal', 'label' => 'Subtotal', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'discount_amount', 'label' => 'Diskon', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'total_amount', 'label' => 'Grand Total', 'align' => 'right', 'format' => 'number'],
+            ];
+            $rows = $sos->values()->map(fn($so, $i) => [
+                'no'              => $i + 1,
+                'so_number'       => $so->so_number,
+                'order_date'      => $so->order_date?->format('d/m/Y') ?? '-',
+                'customer'        => $so->customer?->name ?? '-',
+                'status'          => $so->status_label,
+                'total_qty'       => (float) $so->items->sum('qty_ordered'),
+                'subtotal'        => (float) $so->subtotal,
+                'discount_amount' => (float) $so->discount_amount,
+                'tax_amount'      => (float) $so->tax_amount,
+                'total_amount'    => (float) $so->total_amount,
+            ]);
+            $totals = [
+                'total_qty'       => $rows->sum('total_qty'),
+                'subtotal'        => $rows->sum('subtotal'),
+                'discount_amount' => $rows->sum('discount_amount'),
+                'tax_amount'      => $rows->sum('tax_amount'),
+                'total_amount'    => $rows->sum('total_amount'),
+            ];
+            return [$columns, $rows, $totals];
+        }
+
+        $columns = [
+            ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+            ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'order_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'unit', 'label' => 'Unit', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'subtotal', 'label' => 'Subtotal', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'status', 'label' => 'Status SO', 'align' => 'center', 'format' => 'text'],
+        ];
+        $rows = collect();
+        $no = 1;
+        foreach ($sos as $so) {
+            foreach ($so->items as $item) {
+                $rows->push([
+                    'no'               => $no++,
+                    'so_number'        => $so->so_number,
+                    'order_date'       => $so->order_date?->format('d/m/Y') ?? '-',
+                    'customer'         => $so->customer?->name ?? '-',
+                    'item_code'        => $item->product?->sku ?? '-',
+                    'item_name'        => $item->product?->name ?? '-',
+                    'unit'             => $item->product?->unit ?? 'pcs',
+                    'qty'              => (float) $item->qty_ordered,
+                    'unit_price'       => (float) $item->unit_price,
+                    'discount_percent' => ((float) $item->discount_percent) > 0 ? fmt_pct($item->discount_percent) . '%' : '-',
+                    'subtotal'         => (float) $item->subtotal,
+                    'status'           => $so->status_label,
+                ]);
+            }
+        }
+        $totals = ['qty' => $rows->sum('qty'), 'subtotal' => $rows->sum('subtotal')];
+        return [$columns, $rows, $totals];
+    }
+
+    private function querySjReport(string $reportType, string $dateFrom, string $dateTo, string $customerId, string $warehouseId): array
+    {
+        $sjs = Delivery::with(['salesOrder.customer', 'warehouse', 'items.salesOrderItem.product'])
+            ->whereDate('delivery_date', '>=', $dateFrom)
+            ->whereDate('delivery_date', '<=', $dateTo)
+            ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
+            ->when($warehouseId !== '', fn($q) => $q->where('warehouse_id', $warehouseId))
+            ->orderBy('delivery_date')
+            ->orderBy('id')
+            ->get();
+
+        if ($reportType === 'summary') {
+            $columns = [
+                ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+                ['key' => 'delivery_number', 'label' => 'No. SJ', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'delivery_date', 'label' => 'Tanggal Kirim', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'received_date', 'label' => 'Tanggal Terima', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'warehouse', 'label' => 'Gudang', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'total_qty', 'label' => 'Total Qty', 'align' => 'right', 'format' => 'number'],
+            ];
+            $rows = $sjs->values()->map(fn($sj, $i) => [
+                'no'              => $i + 1,
+                'delivery_number' => $sj->delivery_number,
+                'delivery_date'   => $sj->delivery_date?->format('d/m/Y') ?? '-',
+                'received_date'   => $sj->received_date?->format('d/m/Y') ?? '-',
+                'so_number'       => $sj->salesOrder?->so_number ?? '-',
+                'customer'        => $sj->recipient_name ?? $sj->salesOrder?->customer?->name ?? '-',
+                'warehouse'       => $sj->warehouse?->name ?? '-',
+                'status'          => $sj->status_label,
+                'total_qty'       => (float) $sj->items->sum('qty_delivered'),
+            ]);
+            $totals = ['total_qty' => $rows->sum('total_qty')];
+            return [$columns, $rows, $totals];
+        }
+
+        $columns = [
+            ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+            ['key' => 'delivery_number', 'label' => 'No. SJ', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'delivery_date', 'label' => 'Tanggal Kirim', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'warehouse', 'label' => 'Gudang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'qty_delivered', 'label' => 'Qty Dikirim', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'condition', 'label' => 'Kondisi', 'align' => 'center', 'format' => 'text'],
+        ];
+        $rows = collect();
+        $no = 1;
+        foreach ($sjs as $sj) {
+            foreach ($sj->items as $item) {
+                $prod = $item->salesOrderItem?->product;
+                $rows->push([
+                    'no'              => $no++,
+                    'delivery_number' => $sj->delivery_number,
+                    'delivery_date'   => $sj->delivery_date?->format('d/m/Y') ?? '-',
+                    'so_number'       => $sj->salesOrder?->so_number ?? '-',
+                    'customer'        => $sj->recipient_name ?? $sj->salesOrder?->customer?->name ?? '-',
+                    'warehouse'       => $sj->warehouse?->name ?? '-',
+                    'item_code'       => $prod?->sku ?? '-',
+                    'item_name'       => $prod?->name ?? '-',
+                    'qty_delivered'   => (float) $item->qty_delivered,
+                    'condition'       => $item->condition ?? 'Good',
+                ]);
+            }
+        }
+        $totals = ['qty_delivered' => $rows->sum('qty_delivered')];
+        return [$columns, $rows, $totals];
+    }
+
+    private function querySiReport(string $reportType, string $dateFrom, string $dateTo, string $customerId): array
+    {
+        $sis = SalesInvoice::with(['salesOrder.customer', 'payments', 'items.product'])
+            ->whereDate('invoice_date', '>=', $dateFrom)
+            ->whereDate('invoice_date', '<=', $dateTo)
+            ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
+            ->orderBy('invoice_date')
+            ->orderBy('id')
+            ->get();
+
+        if ($reportType === 'summary') {
+            $columns = [
+                ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+                ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'due_date', 'label' => 'Jatuh Tempo', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'dpp', 'label' => 'DPP', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'total_amount', 'label' => 'Total Tagihan', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'total_paid', 'label' => 'Diterima', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'outstanding', 'label' => 'Sisa Piutang', 'align' => 'right', 'format' => 'number'],
+            ];
+            $rows = $sis->values()->map(fn($si, $i) => [
+                'no'             => $i + 1,
+                'invoice_number' => $si->invoice_number,
+                'invoice_date'   => $si->invoice_date?->format('d/m/Y') ?? '-',
+                'due_date'       => $si->due_date?->format('d/m/Y') ?? '-',
+                'customer'       => $si->salesOrder?->customer?->name ?? '-',
+                'status'         => $si->status_label,
+                'dpp'            => (float) $si->amount,
+                'tax_amount'     => (float) $si->tax_amount,
+                'total_amount'   => (float) $si->total_amount,
+                'total_paid'     => (float) $si->total_paid,
+                'outstanding'    => (float) $si->outstanding_amount,
+            ]);
+            $totals = [
+                'dpp'          => $rows->sum('dpp'),
+                'tax_amount'   => $rows->sum('tax_amount'),
+                'total_amount' => $rows->sum('total_amount'),
+                'total_paid'   => $rows->sum('total_paid'),
+                'outstanding'  => $rows->sum('outstanding'),
+            ];
+            return [$columns, $rows, $totals];
+        }
+
+        $columns = [
+            ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+            ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'subtotal', 'label' => 'Subtotal (DPP)', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'number'],
+        ];
+        $rows = collect();
+        $no = 1;
+        foreach ($sis as $si) {
+            foreach ($si->items as $item) {
+                $sub = (float) $item->subtotal;
+                $tax = (float) $item->tax_amount;
+                $rows->push([
+                    'no'               => $no++,
+                    'invoice_number'   => $si->invoice_number,
+                    'invoice_date'     => $si->invoice_date?->format('d/m/Y') ?? '-',
+                    'customer'         => $si->salesOrder?->customer?->name ?? '-',
+                    'item_code'        => $item->product?->sku ?? '-',
+                    'item_name'        => $item->product?->name ?? '-',
+                    'qty'              => (float) $item->qty_invoiced,
+                    'unit_price'       => (float) $item->unit_price,
+                    'discount_percent' => ((float) $item->discount_percent) > 0 ? fmt_pct($item->discount_percent) . '%' : '-',
+                    'subtotal'         => $sub,
+                    'tax_amount'       => $tax,
+                    'total'            => $sub + $tax,
+                ]);
+            }
+        }
+        $totals = [
+            'qty'        => $rows->sum('qty'),
+            'subtotal'   => $rows->sum('subtotal'),
+            'tax_amount' => $rows->sum('tax_amount'),
+            'total'      => $rows->sum('total'),
+        ];
+        return [$columns, $rows, $totals];
+    }
+
+    private function querySalesRecapReport(string $reportType, string $groupBy, string $dateFrom, string $dateTo, string $customerId, string $productId): array
+    {
+        $sis = SalesInvoice::with(['salesOrder.customer', 'items.product'])
+            ->whereNotIn('status', ['draft'])
+            ->whereDate('invoice_date', '>=', $dateFrom)
+            ->whereDate('invoice_date', '<=', $dateTo)
+            ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
+            ->orderBy('invoice_date')
+            ->orderBy('id')
+            ->get();
+
+        if ($groupBy === 'by_customer') {
+            if ($reportType === 'summary') {
+                $columns = [
+                    ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+                    ['key' => 'customer_code', 'label' => 'Kode Customer', 'align' => 'left', 'format' => 'text'],
+                    ['key' => 'customer_name', 'label' => 'Nama Customer', 'align' => 'left', 'format' => 'text'],
+                    ['key' => 'invoice_count', 'label' => 'Jml Invoice', 'align' => 'right', 'format' => 'int'],
+                    ['key' => 'total_qty', 'label' => 'Total Qty', 'align' => 'right', 'format' => 'number'],
+                    ['key' => 'dpp', 'label' => 'DPP', 'align' => 'right', 'format' => 'number'],
+                    ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
+                    ['key' => 'grand_total', 'label' => 'Grand Total', 'align' => 'right', 'format' => 'number'],
+                ];
+                $grouped = [];
+                foreach ($sis as $si) {
+                    $cust = $si->salesOrder?->customer;
+                    $cid = $cust?->id ?? 0;
+                    if (!isset($grouped[$cid])) {
+                        $grouped[$cid] = [
+                            'customer_code' => $cust?->code ?? '-',
+                            'customer_name' => $cust?->name ?? '-',
+                            'invoice_count' => 0,
+                            'total_qty'     => 0.0,
+                            'dpp'           => 0.0,
+                            'tax_amount'    => 0.0,
+                            'grand_total'   => 0.0,
+                        ];
+                    }
+                    $items = $productId !== '' ? $si->items->where('product_id', (int) $productId) : $si->items;
+                    if ($productId !== '' && $items->isEmpty()) {
+                        continue;
+                    }
+                    $grouped[$cid]['invoice_count']++;
+                    $grouped[$cid]['total_qty']   += (float) $items->sum('qty_invoiced');
+                    $grouped[$cid]['dpp']         += (float) ($productId !== '' ? $items->sum('subtotal') : $si->amount);
+                    $grouped[$cid]['tax_amount']  += (float) ($productId !== '' ? $items->sum('tax_amount') : $si->tax_amount);
+                    $grouped[$cid]['grand_total'] += (float) ($productId !== '' ? ($items->sum('subtotal') + $items->sum('tax_amount')) : $si->total_amount);
+                }
+                $rows = collect($grouped)->sortByDesc('grand_total')->values()->map(fn($r, $i) => ['no' => $i + 1] + $r);
+                $totals = [
+                    'invoice_count' => $rows->sum('invoice_count'),
+                    'total_qty'     => $rows->sum('total_qty'),
+                    'dpp'           => $rows->sum('dpp'),
+                    'tax_amount'    => $rows->sum('tax_amount'),
+                    'grand_total'   => $rows->sum('grand_total'),
+                ];
+                return [$columns, $rows, $totals];
+            }
+
+            $columns = [
+                ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+                ['key' => 'customer_name', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'subtotal', 'label' => 'Subtotal (DPP)', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'number'],
+            ];
+            $rawRows = collect();
+            foreach ($sis as $si) {
+                $items = $productId !== '' ? $si->items->where('product_id', (int) $productId) : $si->items;
+                foreach ($items as $item) {
+                    $sub = (float) $item->subtotal;
+                    $tax = (float) $item->tax_amount;
+                    $rawRows->push([
+                        'customer_name'    => $si->salesOrder?->customer?->name ?? '-',
+                        'invoice_number'   => $si->invoice_number,
+                        'invoice_date'     => $si->invoice_date?->format('d/m/Y') ?? '-',
+                        'item_code'        => $item->product?->sku ?? '-',
+                        'item_name'        => $item->product?->name ?? '-',
+                        'qty'              => (float) $item->qty_invoiced,
+                        'unit_price'       => (float) $item->unit_price,
+                        'discount_percent' => ((float) $item->discount_percent) > 0 ? fmt_pct($item->discount_percent) . '%' : '-',
+                        'subtotal'         => $sub,
+                        'tax_amount'       => $tax,
+                        'total'            => $sub + $tax,
+                    ]);
+                }
+            }
+            $rows = $rawRows->sortBy('customer_name')->values()->map(fn($r, $i) => ['no' => $i + 1] + $r);
+            $totals = [
+                'qty'        => $rows->sum('qty'),
+                'subtotal'   => $rows->sum('subtotal'),
+                'tax_amount' => $rows->sum('tax_amount'),
+                'total'      => $rows->sum('total'),
+            ];
+            return [$columns, $rows, $totals];
+        }
+
+        // GROUP BY ITEM
+        if ($reportType === 'summary') {
+            $columns = [
+                ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+                ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'unit', 'label' => 'Unit', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'tx_count', 'label' => 'Jml Transaksi', 'align' => 'right', 'format' => 'int'],
+                ['key' => 'total_qty', 'label' => 'Qty Terjual', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'avg_price', 'label' => 'Rata-rata Harga', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'dpp', 'label' => 'Total DPP', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'tax_amount', 'label' => 'Total PPN', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'grand_total', 'label' => 'Grand Total', 'align' => 'right', 'format' => 'number'],
+            ];
+            $grouped = [];
+            foreach ($sis as $si) {
+                $items = $productId !== '' ? $si->items->where('product_id', (int) $productId) : $si->items;
+                foreach ($items as $item) {
+                    $pid = $item->product_id ?? 0;
+                    if (!isset($grouped[$pid])) {
+                        $grouped[$pid] = [
+                            'item_code'   => $item->product?->sku ?? '-',
+                            'item_name'   => $item->product?->name ?? '-',
+                            'unit'        => $item->product?->unit ?? 'pcs',
+                            'tx_count'    => 0,
+                            'total_qty'   => 0.0,
+                            'dpp'         => 0.0,
+                            'tax_amount'  => 0.0,
+                            'grand_total' => 0.0,
+                        ];
+                    }
+                    $sub = (float) $item->subtotal;
+                    $tax = (float) $item->tax_amount;
+                    $grouped[$pid]['tx_count']++;
+                    $grouped[$pid]['total_qty']   += (float) $item->qty_invoiced;
+                    $grouped[$pid]['dpp']         += $sub;
+                    $grouped[$pid]['tax_amount']  += $tax;
+                    $grouped[$pid]['grand_total'] += ($sub + $tax);
+                }
+            }
+            $rows = collect($grouped)->sortByDesc('grand_total')->values()->map(function ($r, $i) {
+                $r['avg_price'] = $r['total_qty'] > 0 ? ($r['dpp'] / $r['total_qty']) : 0.0;
+                return ['no' => $i + 1] + $r;
             });
-        }], 'qty_invoiced')->get()->sum('total_qty');
+            $totals = [
+                'tx_count'    => $rows->sum('tx_count'),
+                'total_qty'   => $rows->sum('total_qty'),
+                'dpp'         => $rows->sum('dpp'),
+                'tax_amount'  => $rows->sum('tax_amount'),
+                'grand_total' => $rows->sum('grand_total'),
+            ];
+            return [$columns, $rows, $totals];
+        }
 
-        $totalRevenue = (float) $summaryQuery->withSum(['salesInvoiceItems as total_amt' => function ($q) use ($dateFrom, $dateTo) {
-            $q->whereHas('salesInvoice', function ($si) use ($dateFrom, $dateTo) {
-                $si->whereNotIn('status', ['draft']);
-                if ($dateFrom) $si->where('invoice_date', '>=', $dateFrom);
-                if ($dateTo)   $si->where('invoice_date', '<=', $dateTo);
+        $columns = [
+            ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'customer_name', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'subtotal', 'label' => 'Subtotal (DPP)', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'number'],
+        ];
+        $rawRows = collect();
+        foreach ($sis as $si) {
+            $items = $productId !== '' ? $si->items->where('product_id', (int) $productId) : $si->items;
+            foreach ($items as $item) {
+                $sub = (float) $item->subtotal;
+                $tax = (float) $item->tax_amount;
+                $rawRows->push([
+                    'item_code'        => $item->product?->sku ?? '-',
+                    'item_name'        => $item->product?->name ?? '-',
+                    'invoice_number'   => $si->invoice_number,
+                    'invoice_date'     => $si->invoice_date?->format('d/m/Y') ?? '-',
+                    'customer_name'    => $si->salesOrder?->customer?->name ?? '-',
+                    'qty'              => (float) $item->qty_invoiced,
+                    'unit_price'       => (float) $item->unit_price,
+                    'discount_percent' => ((float) $item->discount_percent) > 0 ? fmt_pct($item->discount_percent) . '%' : '-',
+                    'subtotal'         => $sub,
+                    'tax_amount'       => $tax,
+                    'total'            => $sub + $tax,
+                ]);
+            }
+        }
+        $rows = $rawRows->sortBy('item_code')->values()->map(fn($r, $i) => ['no' => $i + 1] + $r);
+        $totals = [
+            'qty'        => $rows->sum('qty'),
+            'subtotal'   => $rows->sum('subtotal'),
+            'tax_amount' => $rows->sum('tax_amount'),
+            'total'      => $rows->sum('total'),
+        ];
+        return [$columns, $rows, $totals];
+    }
+
+    private function queryOmsetReport(string $reportType, string $dateFrom, string $dateTo, string $customerId): array
+    {
+        $sis = SalesInvoice::with(['salesOrder.customer', 'items.product'])
+            ->whereNotIn('status', ['draft'])
+            ->whereDate('invoice_date', '>=', $dateFrom)
+            ->whereDate('invoice_date', '<=', $dateTo)
+            ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
+            ->orderBy('invoice_date')
+            ->orderBy('id')
+            ->get();
+
+        if ($reportType === 'summary') {
+            $columns = [
+                ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+                ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'total_qty', 'label' => 'Total Qty', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'dpp', 'label' => 'Omset (DPP)', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'total_amount', 'label' => 'Grand Total', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'cogs', 'label' => 'Total HPP', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'gross_profit', 'label' => 'Laba Kotor', 'align' => 'right', 'format' => 'number'],
+            ];
+            $rows = $sis->values()->map(function ($si, $i) {
+                $dpp = (float) $si->amount;
+                $cogs = (float) $si->items->sum('cogs_amount');
+                return [
+                    'no'             => $i + 1,
+                    'invoice_number' => $si->invoice_number,
+                    'invoice_date'   => $si->invoice_date?->format('d/m/Y') ?? '-',
+                    'customer'       => $si->salesOrder?->customer?->name ?? '-',
+                    'status'         => $si->status_label,
+                    'total_qty'      => (float) $si->items->sum('qty_invoiced'),
+                    'dpp'            => $dpp,
+                    'tax_amount'     => (float) $si->tax_amount,
+                    'total_amount'   => (float) $si->total_amount,
+                    'cogs'           => $cogs,
+                    'gross_profit'   => $dpp - $cogs,
+                ];
             });
-        }], 'subtotal')->get()->sum('total_amt');
+            $totals = [
+                'total_qty'    => $rows->sum('total_qty'),
+                'dpp'          => $rows->sum('dpp'),
+                'tax_amount'   => $rows->sum('tax_amount'),
+                'total_amount' => $rows->sum('total_amount'),
+                'cogs'         => $rows->sum('cogs'),
+                'gross_profit' => $rows->sum('gross_profit'),
+            ];
+            return [$columns, $rows, $totals];
+        }
 
-        $totalCogsAll = (float) $summaryQuery->withSum(['salesInvoiceItems as total_cogs' => function ($q) use ($dateFrom, $dateTo) {
-            $q->whereHas('salesInvoice', function ($si) use ($dateFrom, $dateTo) {
-                $si->whereNotIn('status', ['draft']);
-                if ($dateFrom) $si->where('invoice_date', '>=', $dateFrom);
-                if ($dateTo)   $si->where('invoice_date', '<=', $dateTo);
-            });
-        }], 'cogs_amount')->get()->sum('total_cogs');
-
-        $totalGrossProfit = $totalRevenue - $totalCogsAll;
-        $avgGrossMargin   = $totalRevenue > 0 ? round(($totalGrossProfit / $totalRevenue) * 100, 1) : 0;
-
-        return view('sales.reports.recap-by-product', compact(
-            'products', 'categories', 'totalItemsSold', 'totalRevenue', 'totalCogsAll',
-            'totalGrossProfit', 'avgGrossMargin', 'dateFrom', 'dateTo', 'categoryId', 'search'
-        ));
+        $columns = [
+            ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+            ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'subtotal', 'label' => 'Omset (DPP)', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'cogs', 'label' => 'HPP', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'gross_profit', 'label' => 'Laba Kotor', 'align' => 'right', 'format' => 'number'],
+        ];
+        $rows = collect();
+        $no = 1;
+        foreach ($sis as $si) {
+            foreach ($si->items as $item) {
+                $sub = (float) $item->subtotal;
+                $cogs = (float) $item->cogs_amount;
+                $rows->push([
+                    'no'             => $no++,
+                    'invoice_number' => $si->invoice_number,
+                    'invoice_date'   => $si->invoice_date?->format('d/m/Y') ?? '-',
+                    'customer'       => $si->salesOrder?->customer?->name ?? '-',
+                    'item_code'      => $item->product?->sku ?? '-',
+                    'item_name'      => $item->product?->name ?? '-',
+                    'qty'            => (float) $item->qty_invoiced,
+                    'unit_price'     => (float) $item->unit_price,
+                    'subtotal'       => $sub,
+                    'cogs'           => $cogs,
+                    'gross_profit'   => $sub - $cogs,
+                ]);
+            }
+        }
+        $totals = [
+            'qty'          => $rows->sum('qty'),
+            'subtotal'     => $rows->sum('subtotal'),
+            'cogs'         => $rows->sum('cogs'),
+            'gross_profit' => $rows->sum('gross_profit'),
+        ];
+        return [$columns, $rows, $totals];
     }
 }

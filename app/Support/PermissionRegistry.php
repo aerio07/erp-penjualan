@@ -54,6 +54,16 @@ class PermissionRegistry
         'purchase.reports.pb.excel'            => 'purchase.reports.pb.view',
         'purchase.reports.pi.pdf'              => 'purchase.reports.pi.view',
         'purchase.reports.pi.excel'            => 'purchase.reports.pi.view',
+        'sales.reports.so.pdf'                 => 'sales.reports.so.view',
+        'sales.reports.so.excel'               => 'sales.reports.so.view',
+        'sales.reports.sj.pdf'                 => 'sales.reports.sj.view',
+        'sales.reports.sj.excel'               => 'sales.reports.sj.view',
+        'sales.reports.si.pdf'                 => 'sales.reports.si.view',
+        'sales.reports.si.excel'               => 'sales.reports.si.view',
+        'sales.reports.omset.pdf'              => 'sales.reports.omset.view',
+        'sales.reports.omset.excel'            => 'sales.reports.omset.view',
+        'sales.reports.recap-by-product.pdf'   => 'sales.reports.recap-by-product.view',
+        'sales.reports.recap-by-product.excel' => 'sales.reports.recap-by-product.view',
     ];
 
     public static function forRoute(?string $routeName): ?string
@@ -160,8 +170,12 @@ class PermissionRegistry
         'sales.deliveries'               => 'Surat Jalan / Delivery',
         'sales.invoices'                 => 'Invoice Penjualan',
         'sales.payments'                 => 'Penerimaan Piutang',
+        'sales.reports.so'               => 'Report SO',
+        'sales.reports.sj'               => 'Report SJ',
+        'sales.reports.si'               => 'Report SI',
+        'sales.reports.omset'            => 'Report Omset',
         'sales.reports.fulfillment'      => 'Laporan Pemenuhan Penjualan',
-        'sales.reports.recap-by-product' => 'Rekap Penjualan per Produk',
+        'sales.reports.recap-by-product' => 'Report Rekapitulasi Penjualan',
 
         'accounting.journals'                   => 'Jurnal Memorial',
         'accounting.fixed-asset-types'          => 'Tipe Aset',

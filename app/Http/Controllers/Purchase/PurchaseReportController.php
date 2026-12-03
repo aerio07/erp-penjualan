@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Purchase;
 
+use App\Enums\PurchaseRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\GoodsReceipt;
 use App\Models\Product;
@@ -499,6 +500,8 @@ class PurchaseReportController extends Controller
         $dateTo      = (string) $request->input('date_to', '');
         $supplierId  = (string) $request->input('supplier_id', '');
         $warehouseId = (string) $request->input('warehouse_id', '');
+        $status      = (string) $request->input('status', '');
+        $search      = trim((string) $request->input('q', ''));
         $hasViewed   = $forceLoad || ($request->boolean('view') && $dateFrom !== '' && $dateTo !== '');
 
         $meta = match ($docKey) {
@@ -510,7 +513,9 @@ class PurchaseReportController extends Controller
                 'excelRoute'          => 'purchase.reports.pr.excel',
                 'permission'          => 'purchase.reports.pr.view',
                 'showSupplierFilter'  => false,
-                'showWarehouseFilter' => true,
+                'showWarehouseFilter' => false,
+                'showStatusFilter'    => true,
+                'showSearchPrFilter'  => true,
             ],
             'po' => [
                 'title'               => 'Report Purchase Order (PO)',
@@ -521,6 +526,8 @@ class PurchaseReportController extends Controller
                 'permission'          => 'purchase.reports.po.view',
                 'showSupplierFilter'  => true,
                 'showWarehouseFilter' => false,
+                'showStatusFilter'    => false,
+                'showSearchPrFilter'  => false,
             ],
             'po_status' => [
                 'title'               => 'Report PO Status',
@@ -531,6 +538,8 @@ class PurchaseReportController extends Controller
                 'permission'          => 'purchase.reports.fulfillment.view',
                 'showSupplierFilter'  => true,
                 'showWarehouseFilter' => false,
+                'showStatusFilter'    => false,
+                'showSearchPrFilter'  => false,
             ],
             'pb' => [
                 'title'               => 'Report Penerimaan Barang (PB)',
@@ -541,6 +550,8 @@ class PurchaseReportController extends Controller
                 'permission'          => 'purchase.reports.pb.view',
                 'showSupplierFilter'  => true,
                 'showWarehouseFilter' => true,
+                'showStatusFilter'    => false,
+                'showSearchPrFilter'  => false,
             ],
             'pi' => [
                 'title'               => 'Report Purchase Invoice (PI)',
@@ -551,11 +562,16 @@ class PurchaseReportController extends Controller
                 'permission'          => 'purchase.reports.pi.view',
                 'showSupplierFilter'  => true,
                 'showWarehouseFilter' => false,
+                'showStatusFilter'    => false,
+                'showSearchPrFilter'  => false,
             ],
         };
 
-        $suppliers  = $meta['showSupplierFilter'] ? Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect();
-        $warehouses = $meta['showWarehouseFilter'] ? Warehouse::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect();
+        $suppliers     = $meta['showSupplierFilter'] ? Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect();
+        $warehouses    = $meta['showWarehouseFilter'] ? Warehouse::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect();
+        $statusOptions = $meta['showStatusFilter']
+            ? collect(PurchaseRequestStatus::cases())->map(fn($s) => ['value' => $s->value, 'label' => $s->label()])
+            : collect();
 
         $columns = [];
         $rows    = collect();
@@ -563,7 +579,7 @@ class PurchaseReportController extends Controller
 
         if ($hasViewed) {
             [$columns, $rows, $totals] = match ($docKey) {
-                'pr'        => $this->queryPrReport($reportType, $dateFrom, $dateTo, $warehouseId),
+                'pr'        => $this->queryPrReport($reportType, $dateFrom, $dateTo, $status, $search),
                 'po'        => $this->queryPoReport($reportType, $dateFrom, $dateTo, $supplierId),
                 'po_status' => $this->queryPoStatusReport($reportType, $dateFrom, $dateTo, $supplierId),
                 'pb'        => $this->queryPbReport($reportType, $dateFrom, $dateTo, $supplierId, $warehouseId),
@@ -581,96 +597,146 @@ class PurchaseReportController extends Controller
             'permission'          => $meta['permission'],
             'showSupplierFilter'  => $meta['showSupplierFilter'],
             'showWarehouseFilter' => $meta['showWarehouseFilter'],
+            'showStatusFilter'    => $meta['showStatusFilter'],
+            'showSearchPrFilter'  => $meta['showSearchPrFilter'],
             'hasViewed'           => $hasViewed,
             'reportType'          => $reportType,
             'dateFrom'            => $dateFrom,
             'dateTo'              => $dateTo,
             'supplierId'          => $supplierId,
             'warehouseId'         => $warehouseId,
+            'status'              => $status,
+            'search'              => $search,
             'suppliers'           => $suppliers,
             'warehouses'          => $warehouses,
+            'statusOptions'       => $statusOptions,
             'columns'             => $columns,
             'rows'                => $rows,
             'totals'              => $totals,
         ];
     }
 
-    private function queryPrReport(string $reportType, string $dateFrom, string $dateTo, string $warehouseId): array
+    private function queryPrReport(string $reportType, string $dateFrom, string $dateTo, string $status, string $search): array
     {
-        $prs = PurchaseRequest::with(['user', 'warehouse', 'items.product', 'items.fixedAsset'])
+        $prs = PurchaseRequest::with(['user', 'approver', 'warehouse', 'items.product', 'items.fixedAsset', 'purchaseOrders.items', 'approvalRequests'])
             ->whereDate('request_date', '>=', $dateFrom)
             ->whereDate('request_date', '<=', $dateTo)
-            ->when($warehouseId !== '', fn($q) => $q->where('warehouse_id', $warehouseId))
+            ->when($status !== '', fn($q) => $q->where('status', $status))
+            ->when($search !== '', fn($q) => $q->where('pr_number', 'like', "%{$search}%"))
             ->orderBy('request_date')
             ->orderBy('id')
             ->get();
 
+        $resolveRequestStatus = static function (float $qtyPr, float $qtyPo): string {
+            if ($qtyPr <= 0 || $qtyPo <= 0) {
+                return 'Open';
+            }
+            return $qtyPo >= $qtyPr ? 'Closed' : 'Partial';
+        };
+
         if ($reportType === 'summary') {
             $columns = [
                 ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
-                ['key' => 'pr_number', 'label' => 'No. PR', 'align' => 'left', 'format' => 'text'],
-                ['key' => 'request_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
-                ['key' => 'required_date', 'label' => 'Tgl Dibutuhkan', 'align' => 'center', 'format' => 'text'],
-                ['key' => 'requester', 'label' => 'Pemohon', 'align' => 'left', 'format' => 'text'],
-                ['key' => 'warehouse', 'label' => 'Gudang / Divisi', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'pr_number', 'label' => 'No. Purchase Request', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'required_date', 'label' => 'Required Date', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'expired_date', 'label' => 'Expired Date', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'division', 'label' => 'Divisi', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
-                ['key' => 'total_qty', 'label' => 'Total Qty', 'align' => 'right', 'format' => 'number'],
-                ['key' => 'qty_ordered', 'label' => 'Qty Ter-PO', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'request_status', 'label' => 'Request Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'created_date', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'approve_date', 'label' => 'Approve Date', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'approved_by', 'label' => 'Approved By', 'align' => 'left', 'format' => 'text'],
             ];
-            $rows = $prs->values()->map(fn($pr, $i) => [
-                'no'            => $i + 1,
-                'pr_number'     => $pr->pr_number,
-                'request_date'  => $pr->request_date?->format('d/m/Y') ?? '-',
-                'required_date' => $pr->required_date?->format('d/m/Y') ?? '-',
-                'requester'     => $pr->user?->name ?? '-',
-                'warehouse'     => $pr->warehouse?->name ?? ($pr->division ?: '-'),
-                'status'        => $pr->status_label,
-                'total_qty'     => (float) $pr->items->sum('qty'),
-                'qty_ordered'   => (float) $pr->items->sum('qty_ordered'),
-            ]);
-            $totals = ['total_qty' => $rows->sum('total_qty'), 'qty_ordered' => $rows->sum('qty_ordered')];
-            return [$columns, $rows, $totals];
+
+            $rows = $prs->values()->map(function ($pr, $i) use ($resolveRequestStatus) {
+                $qtyPr = (float) $pr->items->sum('qty');
+                $qtyPo = (float) $pr->items->sum('qty_ordered');
+
+                return [
+                    'no'             => $i + 1,
+                    'pr_number'      => $pr->pr_number,
+                    'required_date'  => $pr->required_date?->format('d/m/Y') ?? '-',
+                    'expired_date'   => $pr->expired_date?->format('d/m/Y') ?? '-',
+                    'division'       => $pr->division ?: ($pr->warehouse?->name ?? '-'),
+                    'notes'          => $pr->notes ?: '-',
+                    'status'         => $pr->status_label,
+                    'request_status' => $resolveRequestStatus($qtyPr, $qtyPo),
+                    'created_date'   => ($pr->created_at ?? $pr->request_date)?->format('d/m/Y') ?? '-',
+                    'approve_date'   => $pr->approved_at?->format('d/m/Y') ?? '-',
+                    'approved_by'    => $pr->approver?->name ?? '-',
+                ];
+            });
+
+            return [$columns, $rows, []];
         }
 
         $columns = [
             ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+            ['key' => 'division', 'label' => 'Divisi', 'align' => 'left', 'format' => 'text'],
             ['key' => 'pr_number', 'label' => 'No. PR', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'request_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
-            ['key' => 'requester', 'label' => 'Pemohon', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'unit', 'label' => 'Unit', 'align' => 'center', 'format' => 'text'],
-            ['key' => 'qty', 'label' => 'Qty Diminta', 'align' => 'right', 'format' => 'number'],
-            ['key' => 'qty_ordered', 'label' => 'Qty Ter-PO', 'align' => 'right', 'format' => 'number'],
-            ['key' => 'qty_remaining', 'label' => 'Sisa', 'align' => 'right', 'format' => 'number'],
-            ['key' => 'status', 'label' => 'Status PR', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'created_date', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'item_code', 'label' => 'Item Code', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Item Name', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'uom', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'qty_pr', 'label' => 'QTY PR', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_po_closing', 'label' => 'QTY PO CLOSING', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_os', 'label' => 'QTY O/S', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'notes', 'label' => 'NOTES', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'status', 'label' => 'STATUS', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'request_status', 'label' => 'REQUEST STATUS', 'align' => 'center', 'format' => 'text'],
         ];
+
         $rows = collect();
         $no = 1;
         foreach ($prs as $pr) {
             foreach ($pr->items as $item) {
-                $qty = (float) $item->qty;
-                $ordered = (float) $item->qty_ordered;
+                $qtyPr = (float) $item->qty;
+                $qtyPo = (float) $item->qty_ordered;
+                $qtyOs = max(0, $qtyPr - $qtyPo);
+
+                $poNumbers = $pr->purchaseOrders
+                    ->filter(function ($po) use ($item) {
+                        return $po->items->contains(function ($poItem) use ($item) {
+                            if ($item->product_id && $poItem->product_id == $item->product_id) {
+                                return true;
+                            }
+                            if ($item->fixed_asset_id && $poItem->fixed_asset_id == $item->fixed_asset_id) {
+                                return true;
+                            }
+                            return false;
+                        });
+                    })
+                    ->pluck('po_number')
+                    ->unique()
+                    ->implode(', ');
+
                 $rows->push([
-                    'no'            => $no++,
-                    'pr_number'     => $pr->pr_number,
-                    'request_date'  => $pr->request_date?->format('d/m/Y') ?? '-',
-                    'requester'     => $pr->user?->name ?? '-',
-                    'item_code'     => $item->product?->sku ?? $item->fixedAsset?->asset_code ?? '-',
-                    'item_name'     => $item->product?->name ?? $item->fixedAsset?->name ?? '-',
-                    'unit'          => $item->product?->unit ?? 'unit',
-                    'qty'           => $qty,
-                    'qty_ordered'   => $ordered,
-                    'qty_remaining' => max(0, $qty - $ordered),
-                    'status'        => $pr->status_label,
+                    'no'             => $no++,
+                    'division'       => $pr->division ?: ($pr->warehouse?->name ?? '-'),
+                    'pr_number'      => $pr->pr_number,
+                    'created_date'   => ($pr->created_at ?? $pr->request_date)?->format('d/m/Y') ?? '-',
+                    'item_code'      => $item->product?->sku ?? $item->fixedAsset?->asset_code ?? '-',
+                    'po_number'      => $poNumbers !== '' ? $poNumbers : '-',
+                    'item_name'      => $item->product?->name ?? $item->fixedAsset?->name ?? '-',
+                    'uom'            => $item->product?->unit ?? 'unit',
+                    'qty_pr'         => $qtyPr,
+                    'qty_po_closing' => $qtyPo,
+                    'qty_os'         => $qtyOs,
+                    'notes'          => $item->notes ?: ($pr->notes ?: '-'),
+                    'status'         => $pr->status_label,
+                    'request_status' => $resolveRequestStatus($qtyPr, $qtyPo),
                 ]);
             }
         }
+
         $totals = [
-            'qty'           => $rows->sum('qty'),
-            'qty_ordered'   => $rows->sum('qty_ordered'),
-            'qty_remaining' => $rows->sum('qty_remaining'),
+            'qty_pr'         => $rows->sum('qty_pr'),
+            'qty_po_closing' => $rows->sum('qty_po_closing'),
+            'qty_os'         => $rows->sum('qty_os'),
         ];
+
         return [$columns, $rows, $totals];
     }
 

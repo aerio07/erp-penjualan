@@ -29,6 +29,8 @@
             dateTo: form?.querySelector('[name=date_to]')?.value || '',
             supplierId: form?.querySelector('[name=supplier_id]')?.value || '',
             warehouseId: form?.querySelector('[name=warehouse_id]')?.value || '',
+            status: form?.querySelector('[name=status]')?.value || '',
+            q: form?.querySelector('[name=q]')?.value || '',
         };
     },
     validateInputs() {
@@ -45,13 +47,15 @@
         return true;
     },
     get queryParams() {
-        const { reportType, dateFrom, dateTo, supplierId, warehouseId } = this.getValues();
+        const { reportType, dateFrom, dateTo, supplierId, warehouseId, status, q } = this.getValues();
         return new URLSearchParams({
             report_type: reportType,
             date_from: dateFrom,
             date_to: dateTo,
             supplier_id: supplierId,
             warehouse_id: warehouseId,
+            status: status,
+            q: q,
         }).toString();
     },
     submitView(e) {
@@ -114,7 +118,7 @@
                     </div>
                 </div>
 
-                @if($showSupplierFilter || $showWarehouseFilter)
+                @if($showSupplierFilter || $showWarehouseFilter || !empty($showStatusFilter) || !empty($showSearchPrFilter))
                 <div class="form-row form-row-2" style="margin-bottom: 18px; align-items: center;">
                     @if($showSupplierFilter)
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
@@ -142,6 +146,29 @@
                                 placeholder="-- Semua Gudang --"
                                 search-placeholder="Cari nama atau kode gudang..."
                             />
+                        </div>
+                    </div>
+                    @endif
+
+                    @if(!empty($showStatusFilter))
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Status</label>
+                        <div style="flex: 1; min-width: 0;">
+                            <select name="status" class="form-control" style="height: 40px !important; width: 100% !important;">
+                                <option value="">-- Semua Status --</option>
+                                @foreach($statusOptions ?? [] as $opt)
+                                    <option value="{{ $opt['value'] }}" {{ ($status ?? '') === $opt['value'] ? 'selected' : '' }}>{{ $opt['label'] }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    @endif
+
+                    @if(!empty($showSearchPrFilter))
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">No. PR</label>
+                        <div style="flex: 1; min-width: 0;">
+                            <input type="text" name="q" value="{{ $search ?? '' }}" class="form-control" style="height: 40px !important; width: 100% !important;" placeholder="Cari No. PR...">
                         </div>
                     </div>
                     @endif
