@@ -288,6 +288,23 @@
             max-width: 16px !important;
             height: 16px !important;
         }
+
+        /* Pastikan icon PDF selalu tampil sebagai ikon PDF (Material Symbols picture_as_pdf) */
+        .fa-file-pdf::before {
+            font-family: 'Material Symbols Outlined' !important;
+            content: 'picture_as_pdf' !important;
+            font-weight: normal !important;
+            font-style: normal !important;
+            font-size: 1.15em !important;
+            line-height: 1 !important;
+            letter-spacing: normal !important;
+            text-transform: none !important;
+            display: inline-block !important;
+            vertical-align: middle !important;
+            font-feature-settings: 'liga' !important;
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20 !important;
+            -webkit-font-smoothing: antialiased !important;
+        }
         /* Custom Modern Scrollbars (Global & Tables) */
         ::-webkit-scrollbar {
             width: 8px;
