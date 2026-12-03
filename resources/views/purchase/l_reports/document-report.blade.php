@@ -220,6 +220,7 @@
     @endif
 
     {{-- Modal Pop-up Tabel Pilih Nomor Dokumen --}}
+    <template x-teleport="body">
     <div x-show="showDocModal" x-cloak
          style="position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.55); padding: 16px;"
          @keydown.escape.window="showDocModal = false">
@@ -234,12 +235,8 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <div style="padding: 12px 20px; border-bottom: 1px solid #f1f5f9; background: #f8fafc; display: flex; gap: 10px; align-items: center;">
-                <input type="text" x-model="docSearch" class="form-control" style="flex: 1;" placeholder="Cari nomor dokumen, tanggal, pihak terkait, atau status...">
-                <button type="button" @click="toggleAllDocs()" class="btn btn-secondary btn-sm" style="white-space: nowrap; height: 38px;">
-                    <i class="fa-solid fa-check-double"></i>
-                    <span x-text="isAllDocsSelected ? 'Batal Pilih Semua' : 'Pilih Semua'"></span>
-                </button>
+            <div style="padding: 12px 20px; border-bottom: 1px solid #f1f5f9; background: #f8fafc;">
+                <input type="text" x-model="docSearch" class="form-control" style="width: 100%;" placeholder="Cari nomor dokumen, tanggal, pihak terkait, atau status...">
             </div>
             <div style="overflow-y: auto; flex: 1;">
                 <template x-if="docLoading">
@@ -302,6 +299,7 @@
             </div>
         </div>
     </div>
+    </template>
 </div>
 
 <script>
