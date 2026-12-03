@@ -1117,8 +1117,64 @@ class ReportController extends Controller
      */
     public function profitLoss(Request $request): View
     {
-        $dateFrom = $request->input('date_from', date('Y-01-01'));
-        $dateTo   = $request->input('date_to', date('Y-m-d'));
+        return view('accounting.reports.profit-loss', $this->profitLossData($request));
+    }
+
+    public function profitLossPdf(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route('accounting.reports.profit-loss')
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->profitLossData($request, true);
+        $filename = "Laporan-Laba-Rugi-{$data['dateFrom']}-sd-{$data['dateTo']}";
+
+        return $this->streamPdf('pdf.accounting-profit-loss', $data, $filename, 'a4', 'portrait');
+    }
+
+    public function profitLossExcel(Request $request)
+    {
+        if (!$request->filled('date_from') || !$request->filled('date_to')) {
+            return redirect()->route('accounting.reports.profit-loss')
+                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
+        }
+
+        $data = $this->profitLossData($request, true);
+        $filename = "Laporan-Laba-Rugi-{$data['dateFrom']}-sd-{$data['dateTo']}.xlsx";
+        $html = view('accounting.reports.profit-loss-excel', $data)->render();
+
+        return app(XlsxExportService::class)->downloadFromHtml($html, $filename, 'Laba Rugi');
+    }
+
+    private function profitLossData(Request $request, bool $forceLoad = false): array
+    {
+        $dateFrom = (string) $request->input('date_from', '');
+        $dateTo   = (string) $request->input('date_to', '');
+        $hasViewed = $forceLoad || ($request->boolean('view') && $dateFrom !== '' && $dateTo !== '');
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'             => false,
+                'dateFrom'              => $dateFrom,
+                'dateTo'                => $dateTo,
+                'salesRevenue'          => 0.0,
+                'salesReturn'           => 0.0,
+                'salesDiscount'         => 0.0,
+                'rejectRevenue'         => 0.0,
+                'otherRevenue'          => 0.0,
+                'netRevenue'            => 0.0,
+                'cogsNormal'            => 0.0,
+                'cogsReject'            => 0.0,
+                'totalCogs'             => 0.0,
+                'grossProfit'           => 0.0,
+                'damagedExpense'        => 0.0,
+                'purchaseReturn'        => 0.0,
+                'otherExpenses'         => 0.0,
+                'totalOperatingExpense' => 0.0,
+                'netProfit'             => 0.0,
+            ];
+        }
 
         $lines = JournalLine::join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
             ->join('chart_of_accounts', 'journal_lines.chart_of_account_id', '=', 'chart_of_accounts.id')
@@ -1132,37 +1188,37 @@ class ReportController extends Controller
             ->keyBy('code');
 
         // Revenue Breakdown
-        $salesRevenue   = $lines->has('4-1100') ? ($lines->get('4-1100')->total_credit - $lines->get('4-1100')->total_debit) : 0;
-        $salesReturn    = $lines->has('4-1200') ? ($lines->get('4-1200')->total_debit - $lines->get('4-1200')->total_credit) : 0;
-        $salesDiscount  = $lines->has('4-1300') ? ($lines->get('4-1300')->total_debit - $lines->get('4-1300')->total_credit) : 0;
-        $rejectRevenue  = $lines->has('4-1400') ? ($lines->get('4-1400')->total_credit - $lines->get('4-1400')->total_debit) : 0;
-        $otherRevenue   = $lines->has('4-9100') ? ($lines->get('4-9100')->total_credit - $lines->get('4-9100')->total_debit) : 0;
+        $salesRevenue   = $lines->has('4-1100') ? (float) ($lines->get('4-1100')->total_credit - $lines->get('4-1100')->total_debit) : 0.0;
+        $salesReturn    = $lines->has('4-1200') ? (float) ($lines->get('4-1200')->total_debit - $lines->get('4-1200')->total_credit) : 0.0;
+        $salesDiscount  = $lines->has('4-1300') ? (float) ($lines->get('4-1300')->total_debit - $lines->get('4-1300')->total_credit) : 0.0;
+        $rejectRevenue  = $lines->has('4-1400') ? (float) ($lines->get('4-1400')->total_credit - $lines->get('4-1400')->total_debit) : 0.0;
+        $otherRevenue   = $lines->has('4-9100') ? (float) ($lines->get('4-9100')->total_credit - $lines->get('4-9100')->total_debit) : 0.0;
 
         $netRevenue     = ($salesRevenue + $rejectRevenue + $otherRevenue) - ($salesReturn + $salesDiscount);
 
         // COGS Breakdown
-        $cogsNormal     = $lines->has('5-1100') ? ($lines->get('5-1100')->total_debit - $lines->get('5-1100')->total_credit) : 0;
-        $cogsReject     = $lines->has('5-1400') ? ($lines->get('5-1400')->total_debit - $lines->get('5-1400')->total_credit) : 0;
+        $cogsNormal     = $lines->has('5-1100') ? (float) ($lines->get('5-1100')->total_debit - $lines->get('5-1100')->total_credit) : 0.0;
+        $cogsReject     = $lines->has('5-1400') ? (float) ($lines->get('5-1400')->total_debit - $lines->get('5-1400')->total_credit) : 0.0;
         $totalCogs      = $cogsNormal + $cogsReject;
 
         $grossProfit    = $netRevenue - $totalCogs;
 
         // Operating Expenses Breakdown
-        $damagedExpense = $lines->has('5-1300') ? ($lines->get('5-1300')->total_debit - $lines->get('5-1300')->total_credit) : 0;
-        $purchaseReturn = $lines->has('5-1200') ? ($lines->get('5-1200')->total_credit - $lines->get('5-1200')->total_debit) : 0; // Pembalikan beban
+        $damagedExpense = $lines->has('5-1300') ? (float) ($lines->get('5-1300')->total_debit - $lines->get('5-1300')->total_credit) : 0.0;
+        $purchaseReturn = $lines->has('5-1200') ? (float) ($lines->get('5-1200')->total_credit - $lines->get('5-1200')->total_debit) : 0.0;
 
-        $otherExpenses  = $lines->filter(fn($l) => str_starts_with($l->code, '5-2') || str_starts_with($l->code, '5-9'))
+        $otherExpenses  = (float) $lines->filter(fn($l) => str_starts_with($l->code, '5-2') || str_starts_with($l->code, '5-9'))
             ->sum(fn($l) => $l->total_debit - $l->total_credit);
 
         $totalOperatingExpense = $damagedExpense + $otherExpenses - $purchaseReturn;
         $netProfit              = $grossProfit - $totalOperatingExpense;
 
-        return view('accounting.reports.profit-loss', compact(
-            'dateFrom', 'dateTo', 'salesRevenue', 'salesReturn', 'salesDiscount',
+        return compact(
+            'hasViewed', 'dateFrom', 'dateTo', 'salesRevenue', 'salesReturn', 'salesDiscount',
             'rejectRevenue', 'otherRevenue', 'netRevenue', 'cogsNormal', 'cogsReject',
             'totalCogs', 'grossProfit', 'damagedExpense', 'purchaseReturn', 'otherExpenses',
             'totalOperatingExpense', 'netProfit'
-        ));
+        );
     }
 
     /**
@@ -1894,9 +1950,12 @@ class ReportController extends Controller
                 'selectedCustomer'    => null,
                 'totalInvoiceAmount'  => 0.0,
                 'totalReversedAmount' => 0.0,
-                'totalPaidAmount'     => 0.0,
-                'totalUpcomingAmount' => 0.0,
-                'totalUpcomingCount'  => 0,
+                'totalPaidAmount'      => 0.0,
+                'totalUpcomingAmount'  => 0.0,
+                'totalUpcomingCount'   => 0,
+                'dueWithin7DaysAmount' => 0.0,
+                'dueWithin7DaysCount'  => 0,
+                'avgDaysRemaining'     => 0,
             ];
         }
 
@@ -1935,20 +1994,25 @@ class ReportController extends Controller
             ->filter(fn ($inv) => $inv->outstanding_amount > 0.01)
             ->values();
 
+        $dueWithin7Days = $invoices->filter(fn ($inv) => $inv->days_remaining <= 7);
+
         return [
-            'hasViewed'           => true,
-            'customers'           => $customers,
-            'customerId'          => $customerId,
-            'days'                => $isAll ? 'all' : $daysNum,
-            'daysLabel'           => $isAll ? 'Semua Periode Mendatang' : ($daysNum . ' Hari ke Depan'),
-            'search'              => $search,
-            'invoices'            => $invoices,
-            'selectedCustomer'    => $selectedCustomer,
-            'totalInvoiceAmount'  => (float) $invoices->sum('total_amount'),
-            'totalReversedAmount' => (float) $invoices->sum('total_reversed_amount'),
-            'totalPaidAmount'     => (float) $invoices->sum('total_paid'),
-            'totalUpcomingAmount' => (float) $invoices->sum('outstanding_amount'),
-            'totalUpcomingCount'  => $invoices->count(),
+            'hasViewed'            => true,
+            'customers'            => $customers,
+            'customerId'           => $customerId,
+            'days'                 => $isAll ? 'all' : $daysNum,
+            'daysLabel'            => $isAll ? 'Semua Periode Mendatang' : ($daysNum . ' Hari ke Depan'),
+            'search'               => $search,
+            'invoices'             => $invoices,
+            'selectedCustomer'     => $selectedCustomer,
+            'totalInvoiceAmount'   => (float) $invoices->sum('total_amount'),
+            'totalReversedAmount'  => (float) $invoices->sum('total_reversed_amount'),
+            'totalPaidAmount'      => (float) $invoices->sum('total_paid'),
+            'totalUpcomingAmount'  => (float) $invoices->sum('outstanding_amount'),
+            'totalUpcomingCount'   => $invoices->count(),
+            'dueWithin7DaysAmount' => (float) $dueWithin7Days->sum('outstanding_amount'),
+            'dueWithin7DaysCount'  => $dueWithin7Days->count(),
+            'avgDaysRemaining'     => $invoices->isNotEmpty() ? (int) round($invoices->avg('days_remaining')) : 0,
         ];
     }
 

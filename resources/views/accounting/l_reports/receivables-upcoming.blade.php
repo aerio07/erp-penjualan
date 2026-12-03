@@ -176,14 +176,14 @@
             </div>
         </div>
 
-        <div class="stat-card border-l-4 border-[#10b981]">
-            <div class="stat-icon" style="background:#d1fae5; color:#059669;">
-                <i class="fa-solid fa-circle-check"></i>
+        <div class="stat-card border-l-4 border-[#ef4444]">
+            <div class="stat-icon" style="background:#fee2e2; color:#dc2626;">
+                <i class="fa-solid fa-bell"></i>
             </div>
             <div class="stat-info">
-                <div class="stat-label">Status Monitoring</div>
-                <div class="stat-value" style="color:#059669; font-size: 18px;">Aktif &amp; Siap Ditagih</div>
-                <div style="font-size: 11.5px; color: var(--text-secondary);">Potongan retur otomatis diperhitungkan</div>
+                <div class="stat-label">Jatuh Tempo &le; 7 Hari</div>
+                <div class="stat-value" style="color:#dc2626;">Rp {{ number_format($dueWithin7DaysAmount, 0, ',', '.') }}</div>
+                <div style="font-size: 11.5px; color: var(--text-secondary);">{{ $dueWithin7DaysCount }} invoice &bull; Rata-rata sisa {{ $avgDaysRemaining }} hari</div>
             </div>
         </div>
     </div>

@@ -1,40 +1,117 @@
 @extends('layouts.app')
-@section('title', 'Laba Rugi')
-@section('page-title', 'Laba Rugi')
+@section('title', 'Laporan Laba Rugi')
+@section('page-title', 'Laporan Laba Rugi')
 
 @section('content')
-<div class="animate-in flex flex-col gap-6">
-    <x-page-header title="Laporan Laba Rugi" subtitle="Ringkasan kinerja pendapatan, HPP, beban operasional, dan laba bersih perusahaan">
-        <x-slot:actions>
-            <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-print"></i> Cetak Laporan
-            </button>
-        </x-slot:actions>
-    </x-page-header>
+<div class="animate-in flex flex-col gap-6" x-data="{
+    errorMsg: '',
+    getValues() {
+        const form = this.$refs.filterForm;
+        return {
+            dateFrom: form?.querySelector('[name=date_from]')?.value || '',
+            dateTo: form?.querySelector('[name=date_to]')?.value || '',
+        };
+    },
+    validateInputs() {
+        const { dateFrom, dateTo } = this.getValues();
+        if (!dateFrom || !dateTo) {
+            this.errorMsg = 'Tanggal Mulai (Start) dan Tanggal Akhir (End) wajib diisi terlebih dahulu.';
+            return false;
+        }
+        if (dateFrom > dateTo) {
+            this.errorMsg = 'Tanggal Mulai tidak boleh lebih besar dari Tanggal Akhir.';
+            return false;
+        }
+        this.errorMsg = '';
+        return true;
+    },
+    get queryParams() {
+        const { dateFrom, dateTo } = this.getValues();
+        return new URLSearchParams({
+            date_from: dateFrom,
+            date_to: dateTo,
+        }).toString();
+    },
+    submitView(e) {
+        if (!this.validateInputs()) {
+            e.preventDefault();
+            return false;
+        }
+        return true;
+    },
+    exportPdf() {
+        if (!this.validateInputs()) return;
+        window.open('{{ route('accounting.reports.profit-loss.pdf') }}?' + this.queryParams, '_blank');
+    },
+    exportExcel() {
+        if (!this.validateInputs()) return;
+        window.location.href = '{{ route('accounting.reports.profit-loss.excel') }}?' + this.queryParams;
+    }
+}">
+    <div class="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1>Laporan Laba Rugi</h1>
+            <p>Ringkasan kinerja pendapatan, HPP, beban operasional, dan laba bersih perusahaan berdasarkan periode</p>
+        </div>
+    </div>
 
-    {{-- Filter Periode --}}
+    @if(session('error'))
+    <div class="alert alert-danger" style="margin-bottom: 0; display: flex; align-items: center; gap: 10px;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 18px;"></i>
+        <div>{{ session('error') }}</div>
+    </div>
+    @endif
+
+    {{-- Filter Card --}}
     <div class="card mb-0">
-        <div class="card-body p-0">
+        <div class="card-header">
+            <h3>Filter Laporan Laba Rugi</h3>
+        </div>
+        <div class="card-body">
             @can('accounting.reports.profit-loss.view')
-            <form method="GET" action="{{ route('accounting.reports.profit-loss') }}" class="flex flex-col sm:flex-row flex-wrap sm:items-end gap-3">
-                <div class="w-full sm:w-48">
-                    <label class="form-label">Dari Tanggal</label>
-                    <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control">
+            <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.profit-loss') }}" @submit="submitView($event)">
+                <input type="hidden" name="view" value="1">
+
+                <div class="form-row form-row-2" style="margin-bottom: 18px; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Period <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <div style="flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+                            <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Mulai">
+                            <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Akhir">
+                        </div>
+                    </div>
                 </div>
-                <div class="w-full sm:w-48">
-                    <label class="form-label">Sampai Tanggal</label>
-                    <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control">
-                </div>
-                <div class="w-full sm:w-auto">
-                    <button type="submit" class="btn btn-primary w-full sm:w-auto">
-                        <i class="fa-solid fa-filter"></i> Tampilkan
+
+                <template x-if="errorMsg">
+                    <div style="margin-bottom: 14px; padding: 10px 14px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; color: #b91c1c; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span x-text="errorMsg"></span>
+                    </div>
+                </template>
+
+                <hr style="border:none; border-top:1px solid var(--border); margin: 0 0 18px 0;">
+
+                {{-- 4 Action Buttons Centered --}}
+                <div class="flex flex-wrap justify-center items-center gap-3">
+                    <button type="submit" class="btn btn-primary" style="height:40px; padding:0 18px; font-weight:600;">
+                        <i class="fa-solid fa-eye"></i> View Report
                     </button>
+                    <button type="button" @click="exportPdf()" class="btn btn-danger" style="height:40px; padding:0 18px; font-weight:600;">
+                        <i class="fa-solid fa-file-pdf"></i> Export to PDF
+                    </button>
+                    <button type="button" @click="exportExcel()" class="btn btn-success" style="height:40px; padding:0 18px; font-weight:600; background:#16a34a; color:#fff; border-color:#16a34a;">
+                        <i class="fa-solid fa-file-excel"></i> Export to Excel
+                    </button>
+                    <a href="{{ route('accounting.reports.profit-loss') }}" class="btn btn-secondary" style="height:40px; padding:0 18px; font-weight:600; display:inline-flex; align-items:center;">
+                        <i class="fa-solid fa-rotate-left"></i> Clear
+                    </a>
                 </div>
             </form>
             @endcan
         </div>
     </div>
 
+    @if($hasViewed)
     {{-- Stats Cards Summary --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="stat-card border-l-4 border-emerald-500">
@@ -82,8 +159,11 @@
 
     {{-- Detail Financial Statement Layout --}}
     <div class="card mb-0">
-        <div class="card-header">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <h3>Struktur Laporan Laba Rugi</h3>
+            <span style="font-size:12px; color:var(--text-secondary);">
+                Periode: {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}
+            </span>
         </div>
         <div class="table-responsive mb-0">
             <table class="erp-table">
@@ -164,7 +244,7 @@
 
                     {{-- 3. BEBAN OPERASIONAL --}}
                     <tr style="background:#f8fafc; font-weight:700;">
-                        <td colspan="3" class="text-rose-700"><i class="fa-solid fa-file-invoice-dollar"></i> 3. BEBAN OPERASIONAL & LAIN-LAIN</td>
+                        <td colspan="3" class="text-rose-700"><i class="fa-solid fa-file-invoice-dollar"></i> 3. BEBAN OPERASIONAL &amp; LAIN-LAIN</td>
                     </tr>
                     <tr>
                         <td style="padding-left:32px;">5-1300 Kerugian Persediaan Rusak (Write-off)</td>
@@ -202,5 +282,14 @@
             </table>
         </div>
     </div>
+    @else
+    <div class="card mb-0">
+        <div class="card-body" style="text-align:center; padding:44px 20px; color:var(--text-muted);">
+            <i class="fa-solid fa-chart-line" style="font-size:32px; opacity:.35; margin-bottom:10px;"></i>
+            <div style="font-size:14px; font-weight:600; color:var(--text-primary); margin-bottom:4px;">Silakan Tentukan Periode Laporan</div>
+            <div style="font-size:13px;">Pilih <strong>Tanggal Mulai</strong> dan <strong>Tanggal Akhir</strong>, lalu klik <strong>View Report</strong>, <strong>Export to PDF</strong>, atau <strong>Export to Excel</strong>.</div>
+        </div>
+    </div>
+    @endif
 </div>
 @endsection

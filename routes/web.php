@@ -317,6 +317,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('ledger-payable/{supplier}', [ReportController::class, 'ledgerPayable'])->name('ledger-payable');
             Route::get('ledger-receivable/{customer}', [ReportController::class, 'ledgerReceivable'])->name('ledger-receivable');
             Route::get('profit-loss', [ReportController::class, 'profitLoss'])->name('profit-loss');
+            Route::get('profit-loss/pdf', [ReportController::class, 'profitLossPdf'])->name('profit-loss.pdf');
+            Route::get('profit-loss/excel', [ReportController::class, 'profitLossExcel'])->name('profit-loss.excel');
             Route::get('gross-profit', [ReportController::class, 'grossProfit'])->name('gross-profit');
             Route::get('balance-sheet', [ReportController::class, 'balanceSheet'])->name('balance-sheet');
             Route::get('stock-valuation', [ReportController::class, 'stockValuation'])->name('stock-valuation');
