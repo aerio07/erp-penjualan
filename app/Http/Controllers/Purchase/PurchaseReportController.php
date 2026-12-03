@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Purchase;
 
+use App\Enums\GoodsReceiptStatus;
+use App\Enums\PurchaseInvoiceStatus;
+use App\Enums\PurchaseOrderStatus;
 use App\Enums\PurchaseRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\GoodsReceipt;
@@ -515,7 +518,9 @@ class PurchaseReportController extends Controller
                 'showSupplierFilter'  => false,
                 'showWarehouseFilter' => false,
                 'showStatusFilter'    => true,
-                'showSearchPrFilter'  => true,
+                'showSearchDocFilter' => true,
+                'searchLabel'         => 'No. PR',
+                'statusEnum'          => PurchaseRequestStatus::class,
             ],
             'po' => [
                 'title'               => 'Report Purchase Order (PO)',
@@ -526,8 +531,10 @@ class PurchaseReportController extends Controller
                 'permission'          => 'purchase.reports.po.view',
                 'showSupplierFilter'  => true,
                 'showWarehouseFilter' => false,
-                'showStatusFilter'    => false,
-                'showSearchPrFilter'  => false,
+                'showStatusFilter'    => true,
+                'showSearchDocFilter' => true,
+                'searchLabel'         => 'No. PO',
+                'statusEnum'          => PurchaseOrderStatus::class,
             ],
             'po_status' => [
                 'title'               => 'Report PO Status',
@@ -538,8 +545,10 @@ class PurchaseReportController extends Controller
                 'permission'          => 'purchase.reports.fulfillment.view',
                 'showSupplierFilter'  => true,
                 'showWarehouseFilter' => false,
-                'showStatusFilter'    => false,
-                'showSearchPrFilter'  => false,
+                'showStatusFilter'    => true,
+                'showSearchDocFilter' => true,
+                'searchLabel'         => 'No. PO',
+                'statusEnum'          => PurchaseOrderStatus::class,
             ],
             'pb' => [
                 'title'               => 'Report Penerimaan Barang (PB)',
@@ -550,8 +559,10 @@ class PurchaseReportController extends Controller
                 'permission'          => 'purchase.reports.pb.view',
                 'showSupplierFilter'  => true,
                 'showWarehouseFilter' => true,
-                'showStatusFilter'    => false,
-                'showSearchPrFilter'  => false,
+                'showStatusFilter'    => true,
+                'showSearchDocFilter' => true,
+                'searchLabel'         => 'No. PB',
+                'statusEnum'          => GoodsReceiptStatus::class,
             ],
             'pi' => [
                 'title'               => 'Report Purchase Invoice (PI)',
@@ -562,15 +573,18 @@ class PurchaseReportController extends Controller
                 'permission'          => 'purchase.reports.pi.view',
                 'showSupplierFilter'  => true,
                 'showWarehouseFilter' => false,
-                'showStatusFilter'    => false,
-                'showSearchPrFilter'  => false,
+                'showStatusFilter'    => true,
+                'showSearchDocFilter' => true,
+                'searchLabel'         => 'No. PI',
+                'statusEnum'          => PurchaseInvoiceStatus::class,
             ],
         };
 
         $suppliers     = $meta['showSupplierFilter'] ? Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect();
         $warehouses    = $meta['showWarehouseFilter'] ? Warehouse::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect();
+        $statusClass   = $meta['statusEnum'];
         $statusOptions = $meta['showStatusFilter']
-            ? collect(PurchaseRequestStatus::cases())->map(fn($s) => ['value' => $s->value, 'label' => $s->label()])
+            ? collect($statusClass::cases())->map(fn($s) => ['value' => $s->value, 'label' => $s->label()])
             : collect();
 
         $columns = [];
@@ -580,10 +594,10 @@ class PurchaseReportController extends Controller
         if ($hasViewed) {
             [$columns, $rows, $totals] = match ($docKey) {
                 'pr'        => $this->queryPrReport($reportType, $dateFrom, $dateTo, $status, $search),
-                'po'        => $this->queryPoReport($reportType, $dateFrom, $dateTo, $supplierId),
-                'po_status' => $this->queryPoStatusReport($reportType, $dateFrom, $dateTo, $supplierId),
-                'pb'        => $this->queryPbReport($reportType, $dateFrom, $dateTo, $supplierId, $warehouseId),
-                'pi'        => $this->queryPiReport($reportType, $dateFrom, $dateTo, $supplierId),
+                'po'        => $this->queryPoReport($reportType, $dateFrom, $dateTo, $supplierId, $status, $search),
+                'po_status' => $this->queryPoStatusReport($reportType, $dateFrom, $dateTo, $supplierId, $status, $search),
+                'pb'        => $this->queryPbReport($reportType, $dateFrom, $dateTo, $supplierId, $warehouseId, $status, $search),
+                'pi'        => $this->queryPiReport($reportType, $dateFrom, $dateTo, $supplierId, $status, $search),
             };
         }
 
@@ -598,7 +612,8 @@ class PurchaseReportController extends Controller
             'showSupplierFilter'  => $meta['showSupplierFilter'],
             'showWarehouseFilter' => $meta['showWarehouseFilter'],
             'showStatusFilter'    => $meta['showStatusFilter'],
-            'showSearchPrFilter'  => $meta['showSearchPrFilter'],
+            'showSearchDocFilter' => $meta['showSearchDocFilter'],
+            'searchLabel'         => $meta['searchLabel'],
             'hasViewed'           => $hasViewed,
             'reportType'          => $reportType,
             'dateFrom'            => $dateFrom,
@@ -740,41 +755,62 @@ class PurchaseReportController extends Controller
         return [$columns, $rows, $totals];
     }
 
-    private function queryPoReport(string $reportType, string $dateFrom, string $dateTo, string $supplierId): array
+    private function queryPoReport(string $reportType, string $dateFrom, string $dateTo, string $supplierId, string $status, string $search): array
     {
-        $pos = PurchaseOrder::with(['supplier', 'items.product', 'items.fixedAsset'])
+        $pos = PurchaseOrder::with(['supplier', 'purchaseRequest', 'goodsReceipts.items', 'items.product', 'items.fixedAsset'])
             ->whereDate('order_date', '>=', $dateFrom)
             ->whereDate('order_date', '<=', $dateTo)
             ->when($supplierId !== '', fn($q) => $q->where('supplier_id', $supplierId))
+            ->when($status !== '', fn($q) => $q->where('status', $status))
+            ->when($search !== '', fn($q) => $q->where('po_number', 'like', "%{$search}%"))
             ->orderBy('order_date')
             ->orderBy('id')
             ->get();
+
+        $resolveFulfillStatus = static function (float $qtyPo, float $qtyPb): string {
+            if ($qtyPo <= 0 || $qtyPb <= 0) {
+                return 'Open';
+            }
+            return $qtyPb >= $qtyPo ? 'Closed' : 'Partial';
+        };
 
         if ($reportType === 'summary') {
             $columns = [
                 ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
                 ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
-                ['key' => 'order_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'order_date', 'label' => 'Tgl PO', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'pr_number', 'label' => 'No. PR', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'supplier', 'label' => 'Supplier', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'order_status', 'label' => 'Order Status', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'total_qty', 'label' => 'Total Qty', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'subtotal', 'label' => 'Subtotal', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'discount_amount', 'label' => 'Diskon', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total_amount', 'label' => 'Grand Total', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'created_date', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
             ];
-            $rows = $pos->values()->map(fn($po, $i) => [
-                'no'              => $i + 1,
-                'po_number'       => $po->po_number,
-                'order_date'      => $po->order_date?->format('d/m/Y') ?? '-',
-                'supplier'        => $po->supplier?->name ?? '-',
-                'status'          => $po->status_label,
-                'total_qty'       => (float) $po->items->sum('qty_ordered'),
-                'subtotal'        => (float) $po->subtotal,
-                'discount_amount' => (float) $po->discount_amount,
-                'tax_amount'      => (float) $po->tax_amount,
-                'total_amount'    => (float) $po->total_amount,
-            ]);
+            $rows = $pos->values()->map(function ($po, $i) use ($resolveFulfillStatus) {
+                $qtyPo = (float) $po->items->sum('qty_ordered');
+                $qtyPb = (float) $po->goodsReceipts->flatMap->items->sum('qty_received');
+                return [
+                    'no'              => $i + 1,
+                    'po_number'       => $po->po_number,
+                    'order_date'      => $po->order_date?->format('d/m/Y') ?? '-',
+                    'pr_number'       => $po->purchaseRequest?->pr_number ?? '-',
+                    'supplier'        => $po->supplier?->name ?? '-',
+                    'notes'           => $po->notes ?: '-',
+                    'status'          => $po->status_label,
+                    'order_status'    => $resolveFulfillStatus($qtyPo, $qtyPb),
+                    'total_qty'       => $qtyPo,
+                    'subtotal'        => (float) $po->subtotal,
+                    'discount_amount' => (float) $po->discount_amount,
+                    'tax_amount'      => (float) $po->tax_amount,
+                    'total_amount'    => (float) $po->total_amount,
+                    'created_date'    => ($po->created_at ?? $po->order_date)?->format('d/m/Y') ?? '-',
+                ];
+            });
             $totals = [
                 'total_qty'       => $rows->sum('total_qty'),
                 'subtotal'        => $rows->sum('subtotal'),
@@ -788,45 +824,64 @@ class PurchaseReportController extends Controller
         $columns = [
             ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
             ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'order_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'created_date', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'pr_number', 'label' => 'No. PR', 'align' => 'left', 'format' => 'text'],
             ['key' => 'supplier', 'label' => 'Supplier', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'unit', 'label' => 'Unit', 'align' => 'center', 'format' => 'text'],
-            ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'item_code', 'label' => 'Item Code', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Item Name', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'uom', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'qty_po', 'label' => 'QTY PO', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_pb', 'label' => 'QTY PB CLOSING', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_os', 'label' => 'QTY O/S', 'align' => 'right', 'format' => 'number'],
             ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
             ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
             ['key' => 'subtotal', 'label' => 'Subtotal', 'align' => 'right', 'format' => 'number'],
-            ['key' => 'status', 'label' => 'Status PO', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'notes', 'label' => 'NOTES', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'status', 'label' => 'STATUS', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'order_status', 'label' => 'ORDER STATUS', 'align' => 'center', 'format' => 'text'],
         ];
         $rows = collect();
         $no = 1;
         foreach ($pos as $po) {
+            $grItemsByPoItem = $po->goodsReceipts->flatMap->items->groupBy('purchase_order_item_id');
             foreach ($po->items as $item) {
+                $qtyPo = (float) $item->qty_ordered;
+                $qtyPb = (float) ($grItemsByPoItem->get($item->id)?->sum('qty_received') ?? 0);
                 $rows->push([
                     'no'               => $no++,
                     'po_number'        => $po->po_number,
-                    'order_date'       => $po->order_date?->format('d/m/Y') ?? '-',
+                    'created_date'     => ($po->created_at ?? $po->order_date)?->format('d/m/Y') ?? '-',
+                    'pr_number'        => $po->purchaseRequest?->pr_number ?? '-',
                     'supplier'         => $po->supplier?->name ?? '-',
                     'item_code'        => $item->product?->sku ?? $item->fixedAsset?->asset_code ?? '-',
                     'item_name'        => $item->product?->name ?? $item->fixedAsset?->name ?? '-',
-                    'unit'             => $item->product?->unit ?? 'unit',
-                    'qty'              => (float) $item->qty_ordered,
+                    'uom'              => $item->product?->unit ?? 'unit',
+                    'qty_po'           => $qtyPo,
+                    'qty_pb'           => $qtyPb,
+                    'qty_os'           => max(0, $qtyPo - $qtyPb),
                     'unit_price'       => (float) $item->unit_price,
                     'discount_percent' => ((float) $item->discount_percent) > 0 ? fmt_pct($item->discount_percent) . '%' : '-',
                     'subtotal'         => (float) $item->subtotal,
+                    'notes'            => $po->notes ?: '-',
                     'status'           => $po->status_label,
+                    'order_status'     => $resolveFulfillStatus($qtyPo, $qtyPb),
                 ]);
             }
         }
-        $totals = ['qty' => $rows->sum('qty'), 'subtotal' => $rows->sum('subtotal')];
+        $totals = [
+            'qty_po'   => $rows->sum('qty_po'),
+            'qty_pb'   => $rows->sum('qty_pb'),
+            'qty_os'   => $rows->sum('qty_os'),
+            'subtotal' => $rows->sum('subtotal'),
+        ];
         return [$columns, $rows, $totals];
     }
 
-    private function queryPoStatusReport(string $reportType, string $dateFrom, string $dateTo, string $supplierId): array
+    private function queryPoStatusReport(string $reportType, string $dateFrom, string $dateTo, string $supplierId, string $status, string $search): array
     {
         $pos = PurchaseOrder::with([
             'supplier',
+            'purchaseRequest',
             'items.product',
             'items.fixedAsset',
             'goodsReceipts.items',
@@ -837,6 +892,8 @@ class PurchaseReportController extends Controller
             ->whereDate('order_date', '>=', $dateFrom)
             ->whereDate('order_date', '<=', $dateTo)
             ->when($supplierId !== '', fn($q) => $q->where('supplier_id', $supplierId))
+            ->when($status !== '', fn($q) => $q->where('status', $status))
+            ->when($search !== '', fn($q) => $q->where('po_number', 'like', "%{$search}%"))
             ->orderBy('order_date')
             ->orderBy('id')
             ->get();
@@ -845,14 +902,15 @@ class PurchaseReportController extends Controller
             $columns = [
                 ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
                 ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
-                ['key' => 'order_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'order_date', 'label' => 'Tgl PO', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'pr_number', 'label' => 'No. PR', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'supplier', 'label' => 'Supplier', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'status', 'label' => 'Status PO', 'align' => 'center', 'format' => 'text'],
-                ['key' => 'qty_ordered', 'label' => 'Qty Order', 'align' => 'right', 'format' => 'number'],
-                ['key' => 'qty_received', 'label' => 'Qty Terima (PB)', 'align' => 'right', 'format' => 'number'],
-                ['key' => 'qty_remaining', 'label' => 'Sisa Terima', 'align' => 'right', 'format' => 'number'],
-                ['key' => 'qty_returned', 'label' => 'Qty Retur', 'align' => 'right', 'format' => 'number'],
-                ['key' => 'qty_invoiced', 'label' => 'Qty Invoice', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'qty_ordered', 'label' => 'QTY Order', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'qty_received', 'label' => 'QTY PB', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'qty_remaining', 'label' => 'QTY O/S', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'qty_returned', 'label' => 'QTY Retur', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'qty_invoiced', 'label' => 'QTY Invoice', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total_amount', 'label' => 'Nilai PO', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total_invoiced', 'label' => 'Total Tagihan', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total_paid', 'label' => 'Sudah Dibayar', 'align' => 'right', 'format' => 'number'],
@@ -886,6 +944,7 @@ class PurchaseReportController extends Controller
                     'no'             => $i + 1,
                     'po_number'      => $po->po_number,
                     'order_date'     => $po->order_date?->format('d/m/Y') ?? '-',
+                    'pr_number'      => $po->purchaseRequest?->pr_number ?? '-',
                     'supplier'       => $po->supplier?->name ?? '-',
                     'status'         => $po->status_label,
                     'qty_ordered'    => $qtyOrdered,
@@ -919,16 +978,17 @@ class PurchaseReportController extends Controller
         $columns = [
             ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
             ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'order_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'created_date', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'pr_number', 'label' => 'No. PR', 'align' => 'left', 'format' => 'text'],
             ['key' => 'supplier', 'label' => 'Supplier', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'unit', 'label' => 'Unit', 'align' => 'center', 'format' => 'text'],
-            ['key' => 'qty_ordered', 'label' => 'Qty Order', 'align' => 'right', 'format' => 'number'],
-            ['key' => 'qty_received', 'label' => 'Qty Terima (PB)', 'align' => 'right', 'format' => 'number'],
-            ['key' => 'qty_remaining', 'label' => 'Sisa Terima', 'align' => 'right', 'format' => 'number'],
-            ['key' => 'qty_returned', 'label' => 'Qty Retur', 'align' => 'right', 'format' => 'number'],
-            ['key' => 'qty_invoiced', 'label' => 'Qty Invoice', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'item_code', 'label' => 'Item Code', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Item Name', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'uom', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'qty_ordered', 'label' => 'QTY Order', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_received', 'label' => 'QTY PB Closing', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_remaining', 'label' => 'QTY O/S', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_returned', 'label' => 'QTY Retur', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_invoiced', 'label' => 'QTY Invoice', 'align' => 'right', 'format' => 'number'],
             ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
             ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
             ['key' => 'subtotal', 'label' => 'Subtotal', 'align' => 'right', 'format' => 'number'],
@@ -952,11 +1012,12 @@ class PurchaseReportController extends Controller
                 $rows->push([
                     'no'               => $no++,
                     'po_number'        => $po->po_number,
-                    'order_date'       => $po->order_date?->format('d/m/Y') ?? '-',
+                    'created_date'     => ($po->created_at ?? $po->order_date)?->format('d/m/Y') ?? '-',
+                    'pr_number'        => $po->purchaseRequest?->pr_number ?? '-',
                     'supplier'         => $po->supplier?->name ?? '-',
                     'item_code'        => $item->product?->sku ?? $item->fixedAsset?->asset_code ?? '-',
                     'item_name'        => $item->product?->name ?? $item->fixedAsset?->name ?? '-',
-                    'unit'             => $item->product?->unit ?? 'unit',
+                    'uom'              => $item->product?->unit ?? 'unit',
                     'qty_ordered'      => $qtyOrdered,
                     'qty_received'     => $qtyReceived,
                     'qty_remaining'    => max(0, $qtyOrdered - $qtyReceived),
@@ -982,13 +1043,15 @@ class PurchaseReportController extends Controller
         return [$columns, $rows, $totals];
     }
 
-    private function queryPbReport(string $reportType, string $dateFrom, string $dateTo, string $supplierId, string $warehouseId): array
+    private function queryPbReport(string $reportType, string $dateFrom, string $dateTo, string $supplierId, string $warehouseId, string $status, string $search): array
     {
-        $pbs = GoodsReceipt::with(['purchaseOrder.supplier', 'warehouse', 'items.purchaseOrderItem.product', 'items.purchaseOrderItem.fixedAsset'])
+        $pbs = GoodsReceipt::with(['purchaseOrder.supplier', 'warehouse', 'approvedBy', 'purchaseInvoice', 'items.purchaseOrderItem.product', 'items.purchaseOrderItem.fixedAsset'])
             ->whereDate('received_date', '>=', $dateFrom)
             ->whereDate('received_date', '<=', $dateTo)
             ->when($supplierId !== '', fn($q) => $q->whereHas('purchaseOrder', fn($po) => $po->where('supplier_id', $supplierId)))
             ->when($warehouseId !== '', fn($q) => $q->where('warehouse_id', $warehouseId))
+            ->when($status !== '', fn($q) => $q->where('status', $status))
+            ->when($search !== '', fn($q) => $q->where('receipt_number', 'like', "%{$search}%"))
             ->orderBy('received_date')
             ->orderBy('id')
             ->get();
@@ -997,14 +1060,19 @@ class PurchaseReportController extends Controller
             $columns = [
                 ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
                 ['key' => 'receipt_number', 'label' => 'No. PB (LPB)', 'align' => 'left', 'format' => 'text'],
-                ['key' => 'received_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'received_date', 'label' => 'Tgl Terima', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'supplier', 'label' => 'Supplier', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'warehouse', 'label' => 'Gudang', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'billing_status', 'label' => 'Invoice Status', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'qty_good', 'label' => 'Qty Baik', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'qty_reject', 'label' => 'Qty Reject', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total_value', 'label' => 'Total Nilai', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'created_date', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'approve_date', 'label' => 'Approve Date', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'approved_by', 'label' => 'Approved By', 'align' => 'left', 'format' => 'text'],
             ];
             $rows = $pbs->values()->map(function ($pb, $i) {
                 $totalVal = $pb->items->sum(fn($it) => (float) $it->qty_received * (float) $it->unit_cost);
@@ -1015,10 +1083,15 @@ class PurchaseReportController extends Controller
                     'po_number'      => $pb->purchaseOrder?->po_number ?? '-',
                     'supplier'       => $pb->purchaseOrder?->supplier?->name ?? '-',
                     'warehouse'      => $pb->warehouse?->name ?? '-',
+                    'notes'          => $pb->notes ?: '-',
                     'status'         => $pb->status_label,
+                    'billing_status' => $pb->is_invoiced ? ($pb->purchaseInvoice?->invoice_number ?? 'Invoiced') : 'Open',
                     'qty_good'       => (float) $pb->items->sum('qty_received'),
                     'qty_reject'     => (float) $pb->items->sum('qty_rejected'),
                     'total_value'    => (float) $totalVal,
+                    'created_date'   => ($pb->created_at ?? $pb->received_date)?->format('d/m/Y') ?? '-',
+                    'approve_date'   => $pb->approved_at?->format('d/m/Y') ?? '-',
+                    'approved_by'    => $pb->approvedBy?->name ?? '-',
                 ];
             });
             $totals = [
@@ -1032,16 +1105,19 @@ class PurchaseReportController extends Controller
         $columns = [
             ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
             ['key' => 'receipt_number', 'label' => 'No. PB (LPB)', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'received_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'created_date', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
             ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
             ['key' => 'supplier', 'label' => 'Supplier', 'align' => 'left', 'format' => 'text'],
             ['key' => 'warehouse', 'label' => 'Gudang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_code', 'label' => 'Item Code', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Item Name', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'uom', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
             ['key' => 'qty_good', 'label' => 'Qty Baik', 'align' => 'right', 'format' => 'number'],
             ['key' => 'qty_reject', 'label' => 'Qty Reject', 'align' => 'right', 'format' => 'number'],
             ['key' => 'unit_cost', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
             ['key' => 'subtotal', 'label' => 'Subtotal', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'notes', 'label' => 'NOTES', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'status', 'label' => 'STATUS', 'align' => 'center', 'format' => 'text'],
         ];
         $rows = collect();
         $no = 1;
@@ -1053,16 +1129,19 @@ class PurchaseReportController extends Controller
                 $rows->push([
                     'no'             => $no++,
                     'receipt_number' => $pb->receipt_number,
-                    'received_date'  => $pb->received_date?->format('d/m/Y') ?? '-',
+                    'created_date'   => ($pb->created_at ?? $pb->received_date)?->format('d/m/Y') ?? '-',
                     'po_number'      => $pb->purchaseOrder?->po_number ?? '-',
                     'supplier'       => $pb->purchaseOrder?->supplier?->name ?? '-',
                     'warehouse'      => $pb->warehouse?->name ?? '-',
                     'item_code'      => $poItem?->product?->sku ?? $poItem?->fixedAsset?->asset_code ?? '-',
                     'item_name'      => $poItem?->product?->name ?? $poItem?->fixedAsset?->name ?? '-',
+                    'uom'            => $poItem?->product?->unit ?? 'unit',
                     'qty_good'       => $qtyGood,
                     'qty_reject'     => (float) $item->qty_rejected,
                     'unit_cost'      => $unitCost,
                     'subtotal'       => $qtyGood * $unitCost,
+                    'notes'          => $item->shortage_reason ?: ($pb->notes ?: '-'),
+                    'status'         => $pb->status_label,
                 ]);
             }
         }
@@ -1074,12 +1153,14 @@ class PurchaseReportController extends Controller
         return [$columns, $rows, $totals];
     }
 
-    private function queryPiReport(string $reportType, string $dateFrom, string $dateTo, string $supplierId): array
+    private function queryPiReport(string $reportType, string $dateFrom, string $dateTo, string $supplierId, string $status, string $search): array
     {
-        $pis = PurchaseInvoice::with(['purchaseOrder.supplier', 'payments', 'items.product', 'items.fixedAsset'])
+        $pis = PurchaseInvoice::with(['purchaseOrder.supplier', 'goodsReceipt', 'payments', 'items.product', 'items.fixedAsset'])
             ->whereDate('invoice_date', '>=', $dateFrom)
             ->whereDate('invoice_date', '<=', $dateTo)
             ->when($supplierId !== '', fn($q) => $q->whereHas('purchaseOrder', fn($po) => $po->where('supplier_id', $supplierId)))
+            ->when($status !== '', fn($q) => $q->where('status', $status))
+            ->when($search !== '', fn($q) => $q->where('invoice_number', 'like', "%{$search}%"))
             ->orderBy('invoice_date')
             ->orderBy('id')
             ->get();
@@ -1089,15 +1170,19 @@ class PurchaseReportController extends Controller
                 ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
                 ['key' => 'invoice_number', 'label' => 'No. PI', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'supplier_inv', 'label' => 'Inv Supplier', 'align' => 'left', 'format' => 'text'],
-                ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'invoice_date', 'label' => 'Tgl Invoice', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'due_date', 'label' => 'Jatuh Tempo', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'pb_number', 'label' => 'No. PB', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'supplier', 'label' => 'Supplier', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'dpp', 'label' => 'DPP', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total_amount', 'label' => 'Total Tagihan', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total_paid', 'label' => 'Dibayar', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'outstanding', 'label' => 'Sisa Hutang', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'created_date', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
             ];
             $rows = $pis->values()->map(fn($pi, $i) => [
                 'no'             => $i + 1,
@@ -1105,13 +1190,17 @@ class PurchaseReportController extends Controller
                 'supplier_inv'   => $pi->supplier_invoice_number ?: '-',
                 'invoice_date'   => $pi->invoice_date?->format('d/m/Y') ?? '-',
                 'due_date'       => $pi->due_date?->format('d/m/Y') ?? '-',
+                'po_number'      => $pi->purchaseOrder?->po_number ?? '-',
+                'pb_number'      => $pi->goodsReceipt?->receipt_number ?? '-',
                 'supplier'       => $pi->purchaseOrder?->supplier?->name ?? '-',
+                'notes'          => $pi->notes ?: '-',
                 'status'         => $pi->status_label,
                 'dpp'            => (float) $pi->amount,
                 'tax_amount'     => (float) $pi->tax_amount,
                 'total_amount'   => (float) $pi->total_amount,
                 'total_paid'     => (float) $pi->total_paid,
                 'outstanding'    => (float) $pi->outstanding_amount,
+                'created_date'   => ($pi->created_at ?? $pi->invoice_date)?->format('d/m/Y') ?? '-',
             ]);
             $totals = [
                 'dpp'          => $rows->sum('dpp'),
@@ -1126,16 +1215,20 @@ class PurchaseReportController extends Controller
         $columns = [
             ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
             ['key' => 'invoice_number', 'label' => 'No. PI', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'created_date', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'pb_number', 'label' => 'No. PB', 'align' => 'left', 'format' => 'text'],
             ['key' => 'supplier', 'label' => 'Supplier', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'item_code', 'label' => 'Item Code', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Item Name', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'uom', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'qty', 'label' => 'QTY', 'align' => 'right', 'format' => 'number'],
             ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
             ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
             ['key' => 'subtotal', 'label' => 'Subtotal (DPP)', 'align' => 'right', 'format' => 'number'],
             ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
             ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'status', 'label' => 'STATUS', 'align' => 'center', 'format' => 'text'],
         ];
         $rows = collect();
         $no = 1;
@@ -1146,16 +1239,20 @@ class PurchaseReportController extends Controller
                 $rows->push([
                     'no'               => $no++,
                     'invoice_number'   => $pi->invoice_number,
-                    'invoice_date'     => $pi->invoice_date?->format('d/m/Y') ?? '-',
+                    'created_date'     => ($pi->created_at ?? $pi->invoice_date)?->format('d/m/Y') ?? '-',
+                    'po_number'        => $pi->purchaseOrder?->po_number ?? '-',
+                    'pb_number'        => $pi->goodsReceipt?->receipt_number ?? '-',
                     'supplier'         => $pi->purchaseOrder?->supplier?->name ?? '-',
                     'item_code'        => $item->product?->sku ?? $item->fixedAsset?->asset_code ?? '-',
                     'item_name'        => $item->product?->name ?? $item->fixedAsset?->name ?? '-',
+                    'uom'              => $item->product?->unit ?? 'unit',
                     'qty'              => (float) $item->qty_invoiced,
                     'unit_price'       => (float) $item->unit_price,
                     'discount_percent' => ((float) $item->discount_percent) > 0 ? fmt_pct($item->discount_percent) . '%' : '-',
                     'subtotal'         => $sub,
                     'tax_amount'       => $tax,
                     'total'            => $sub + $tax,
+                    'status'           => $pi->status_label,
                 ]);
             }
         }

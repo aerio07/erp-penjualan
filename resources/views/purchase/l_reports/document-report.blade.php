@@ -118,7 +118,7 @@
                     </div>
                 </div>
 
-                @if($showSupplierFilter || $showWarehouseFilter || !empty($showStatusFilter) || !empty($showSearchPrFilter))
+                @if($showSupplierFilter || $showWarehouseFilter || !empty($showStatusFilter) || !empty($showSearchDocFilter))
                 <div class="form-row form-row-2" style="margin-bottom: 18px; align-items: center;">
                     @if($showSupplierFilter)
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
@@ -164,11 +164,11 @@
                     </div>
                     @endif
 
-                    @if(!empty($showSearchPrFilter))
+                    @if(!empty($showSearchDocFilter))
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">No. PR</label>
+                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">{{ $searchLabel ?? 'No. Dok' }}</label>
                         <div style="flex: 1; min-width: 0;">
-                            <input type="text" name="q" value="{{ $search ?? '' }}" class="form-control" style="height: 40px !important; width: 100% !important;" placeholder="Cari No. PR...">
+                            <input type="text" name="q" value="{{ $search ?? '' }}" class="form-control" style="height: 40px !important; width: 100% !important;" placeholder="Cari {{ $searchLabel ?? 'No. Dokumen' }}...">
                         </div>
                     </div>
                     @endif

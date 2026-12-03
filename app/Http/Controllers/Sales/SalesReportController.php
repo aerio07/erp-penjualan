@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Sales;
 
+use App\Enums\DeliveryStatus;
+use App\Enums\SalesInvoiceStatus;
+use App\Enums\SalesOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Delivery;
@@ -354,6 +357,8 @@ class SalesReportController extends Controller
         $customerId  = (string) $request->input('customer_id', '');
         $warehouseId = (string) $request->input('warehouse_id', '');
         $productId   = (string) $request->input('product_id', '');
+        $status      = (string) $request->input('status', '');
+        $search      = trim((string) $request->input('q', ''));
         $hasViewed   = $forceLoad || ($request->boolean('view') && $dateFrom !== '' && $dateTo !== '');
 
         $meta = match ($docKey) {
@@ -368,6 +373,10 @@ class SalesReportController extends Controller
                 'showCustomerFilter'  => true,
                 'showWarehouseFilter' => false,
                 'showProductFilter'   => false,
+                'showStatusFilter'    => true,
+                'showSearchDocFilter' => true,
+                'searchLabel'         => 'No. SO',
+                'statusEnum'          => SalesOrderStatus::class,
             ],
             'sj' => [
                 'title'               => 'Report Surat Jalan (SJ)',
@@ -380,6 +389,10 @@ class SalesReportController extends Controller
                 'showCustomerFilter'  => true,
                 'showWarehouseFilter' => true,
                 'showProductFilter'   => false,
+                'showStatusFilter'    => true,
+                'showSearchDocFilter' => true,
+                'searchLabel'         => 'No. SJ',
+                'statusEnum'          => DeliveryStatus::class,
             ],
             'si' => [
                 'title'               => 'Report Sales Invoice (SI)',
@@ -392,6 +405,10 @@ class SalesReportController extends Controller
                 'showCustomerFilter'  => true,
                 'showWarehouseFilter' => false,
                 'showProductFilter'   => false,
+                'showStatusFilter'    => true,
+                'showSearchDocFilter' => true,
+                'searchLabel'         => 'No. SI',
+                'statusEnum'          => SalesInvoiceStatus::class,
             ],
             'recap' => [
                 'title'               => 'Report Rekapitulasi Penjualan',
@@ -404,6 +421,10 @@ class SalesReportController extends Controller
                 'showCustomerFilter'  => true,
                 'showWarehouseFilter' => false,
                 'showProductFilter'   => true,
+                'showStatusFilter'    => true,
+                'showSearchDocFilter' => true,
+                'searchLabel'         => 'No. SI',
+                'statusEnum'          => SalesInvoiceStatus::class,
             ],
             'omset' => [
                 'title'               => 'Report Omset Penjualan',
@@ -416,12 +437,22 @@ class SalesReportController extends Controller
                 'showCustomerFilter'  => true,
                 'showWarehouseFilter' => false,
                 'showProductFilter'   => false,
+                'showStatusFilter'    => true,
+                'showSearchDocFilter' => true,
+                'searchLabel'         => 'No. SI',
+                'statusEnum'          => SalesInvoiceStatus::class,
             ],
         };
 
         $customers  = $meta['showCustomerFilter'] ? Customer::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect();
         $warehouses = $meta['showWarehouseFilter'] ? Warehouse::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect();
         $products   = $meta['showProductFilter'] ? Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'sku']) : collect();
+        $statusOptions = !empty($meta['statusEnum'])
+            ? collect($meta['statusEnum']::cases())->map(fn($c) => [
+                'value' => $c->value,
+                'label' => method_exists($c, 'label') ? $c->label() : ucfirst(str_replace('_', ' ', $c->value)),
+            ])->values()->all()
+            : [];
 
         $columns = [];
         $rows    = collect();
@@ -429,11 +460,11 @@ class SalesReportController extends Controller
 
         if ($hasViewed) {
             [$columns, $rows, $totals] = match ($docKey) {
-                'so'    => $this->querySoReport($reportType, $dateFrom, $dateTo, $customerId),
-                'sj'    => $this->querySjReport($reportType, $dateFrom, $dateTo, $customerId, $warehouseId),
-                'si'    => $this->querySiReport($reportType, $dateFrom, $dateTo, $customerId),
-                'recap' => $this->querySalesRecapReport($reportType, $groupBy, $dateFrom, $dateTo, $customerId, $productId),
-                'omset' => $this->queryOmsetReport($reportType, $dateFrom, $dateTo, $customerId),
+                'so'    => $this->querySoReport($reportType, $dateFrom, $dateTo, $customerId, $status, $search),
+                'sj'    => $this->querySjReport($reportType, $dateFrom, $dateTo, $customerId, $warehouseId, $status, $search),
+                'si'    => $this->querySiReport($reportType, $dateFrom, $dateTo, $customerId, $status, $search),
+                'recap' => $this->querySalesRecapReport($reportType, $groupBy, $dateFrom, $dateTo, $customerId, $productId, $status, $search),
+                'omset' => $this->queryOmsetReport($reportType, $dateFrom, $dateTo, $customerId, $status, $search),
             };
         }
 
@@ -449,6 +480,10 @@ class SalesReportController extends Controller
             'showCustomerFilter'  => $meta['showCustomerFilter'],
             'showWarehouseFilter' => $meta['showWarehouseFilter'],
             'showProductFilter'   => $meta['showProductFilter'],
+            'showStatusFilter'    => $meta['showStatusFilter'] ?? false,
+            'showSearchDocFilter' => $meta['showSearchDocFilter'] ?? false,
+            'searchLabel'         => $meta['searchLabel'] ?? 'No. Dok',
+            'statusOptions'       => $statusOptions,
             'hasViewed'           => $hasViewed,
             'reportType'          => $reportType,
             'groupBy'             => $groupBy,
@@ -457,6 +492,8 @@ class SalesReportController extends Controller
             'customerId'          => $customerId,
             'warehouseId'         => $warehouseId,
             'productId'           => $productId,
+            'status'              => $status,
+            'search'              => $search,
             'customers'           => $customers,
             'warehouses'          => $warehouses,
             'products'            => $products,
@@ -466,12 +503,14 @@ class SalesReportController extends Controller
         ];
     }
 
-    private function querySoReport(string $reportType, string $dateFrom, string $dateTo, string $customerId): array
+    private function querySoReport(string $reportType, string $dateFrom, string $dateTo, string $customerId, string $status = '', string $search = ''): array
     {
-        $sos = SalesOrder::with(['customer', 'items.product'])
+        $sos = SalesOrder::with(['customer', 'deliveries', 'deliveryItems', 'items.product'])
             ->whereDate('order_date', '>=', $dateFrom)
             ->whereDate('order_date', '<=', $dateTo)
             ->when($customerId !== '', fn($q) => $q->where('customer_id', $customerId))
+            ->when($status !== '', fn($q) => $q->where('status', $status))
+            ->when($search !== '', fn($q) => $q->where('so_number', 'like', "%{$search}%"))
             ->orderBy('order_date')
             ->orderBy('id')
             ->get();
@@ -482,25 +521,42 @@ class SalesReportController extends Controller
                 ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'order_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'delivery_status', 'label' => 'Delivery Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'sj_numbers', 'label' => 'No. SJ', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'created_at', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'total_qty', 'label' => 'Total Qty', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'subtotal', 'label' => 'Subtotal', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'discount_amount', 'label' => 'Diskon', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total_amount', 'label' => 'Grand Total', 'align' => 'right', 'format' => 'number'],
             ];
-            $rows = $sos->values()->map(fn($so, $i) => [
-                'no'              => $i + 1,
-                'so_number'       => $so->so_number,
-                'order_date'      => $so->order_date?->format('d/m/Y') ?? '-',
-                'customer'        => $so->customer?->name ?? '-',
-                'status'          => $so->status_label,
-                'total_qty'       => (float) $so->items->sum('qty_ordered'),
-                'subtotal'        => (float) $so->subtotal,
-                'discount_amount' => (float) $so->discount_amount,
-                'tax_amount'      => (float) $so->tax_amount,
-                'total_amount'    => (float) $so->total_amount,
-            ]);
+            $rows = $sos->values()->map(function ($so, $i) {
+                $totalOrdered = (float) $so->items->sum('qty_ordered');
+                $totalDelivered = (float) $so->deliveryItems->sum('qty_delivered');
+                $deliveryStatus = ($totalOrdered > 0 && $totalDelivered >= $totalOrdered)
+                    ? 'Closed'
+                    : ($totalDelivered > 0 ? 'Partial' : 'Open');
+                $sjNumbers = $so->deliveries->pluck('delivery_number')->filter()->unique()->implode(', ');
+
+                return [
+                    'no'              => $i + 1,
+                    'so_number'       => $so->so_number,
+                    'order_date'      => $so->order_date?->format('d/m/Y') ?? '-',
+                    'customer'        => $so->customer?->name ?? '-',
+                    'notes'           => $so->notes ?? '-',
+                    'status'          => $so->status_label,
+                    'delivery_status' => $deliveryStatus,
+                    'sj_numbers'      => $sjNumbers !== '' ? $sjNumbers : '-',
+                    'created_at'      => $so->created_at?->format('d/m/Y H:i') ?? '-',
+                    'total_qty'       => $totalOrdered,
+                    'subtotal'        => (float) $so->subtotal,
+                    'discount_amount' => (float) $so->discount_amount,
+                    'tax_amount'      => (float) $so->tax_amount,
+                    'total_amount'    => (float) $so->total_amount,
+                ];
+            });
             $totals = [
                 'total_qty'       => $rows->sum('total_qty'),
                 'subtotal'        => $rows->sum('subtotal'),
@@ -513,49 +569,76 @@ class SalesReportController extends Controller
 
         $columns = [
             ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
-            ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'order_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
             ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'created_at', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
             ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'sj_numbers', 'label' => 'No. SJ', 'align' => 'left', 'format' => 'text'],
             ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'unit', 'label' => 'Unit', 'align' => 'center', 'format' => 'text'],
-            ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'unit', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'qty', 'label' => 'Qty SO', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_closing', 'label' => 'Qty Kirim', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_os', 'label' => 'Qty O/S', 'align' => 'right', 'format' => 'number'],
             ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
             ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
             ['key' => 'subtotal', 'label' => 'Subtotal', 'align' => 'right', 'format' => 'number'],
-            ['key' => 'status', 'label' => 'Status SO', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'delivery_status', 'label' => 'Delivery Status', 'align' => 'center', 'format' => 'text'],
         ];
         $rows = collect();
         $no = 1;
         foreach ($sos as $so) {
+            $sjNumbers = $so->deliveries->pluck('delivery_number')->filter()->unique()->implode(', ');
+            $deliveredByItem = $so->deliveryItems->groupBy('sales_order_item_id');
+
             foreach ($so->items as $item) {
+                $qtySo = (float) $item->qty_ordered;
+                $qtyClosing = (float) ($deliveredByItem->get($item->id)?->sum('qty_delivered') ?? 0);
+                $qtyOs = max(0.0, $qtySo - $qtyClosing);
+                $deliveryStatus = ($qtySo > 0 && $qtyOs <= 0)
+                    ? 'Closed'
+                    : ($qtyClosing > 0 ? 'Partial' : 'Open');
+
                 $rows->push([
                     'no'               => $no++,
-                    'so_number'        => $so->so_number,
-                    'order_date'       => $so->order_date?->format('d/m/Y') ?? '-',
                     'customer'         => $so->customer?->name ?? '-',
+                    'so_number'        => $so->so_number,
+                    'created_at'       => $so->created_at?->format('d/m/Y H:i') ?? '-',
                     'item_code'        => $item->product?->sku ?? '-',
+                    'sj_numbers'       => $sjNumbers !== '' ? $sjNumbers : '-',
                     'item_name'        => $item->product?->name ?? '-',
                     'unit'             => $item->product?->unit ?? 'pcs',
-                    'qty'              => (float) $item->qty_ordered,
+                    'qty'              => $qtySo,
+                    'qty_closing'      => $qtyClosing,
+                    'qty_os'           => $qtyOs,
                     'unit_price'       => (float) $item->unit_price,
                     'discount_percent' => ((float) $item->discount_percent) > 0 ? fmt_pct($item->discount_percent) . '%' : '-',
                     'subtotal'         => (float) $item->subtotal,
+                    'notes'            => $so->notes ?? '-',
                     'status'           => $so->status_label,
+                    'delivery_status'  => $deliveryStatus,
                 ]);
             }
         }
-        $totals = ['qty' => $rows->sum('qty'), 'subtotal' => $rows->sum('subtotal')];
+        $totals = [
+            'qty'         => $rows->sum('qty'),
+            'qty_closing' => $rows->sum('qty_closing'),
+            'qty_os'      => $rows->sum('qty_os'),
+            'subtotal'    => $rows->sum('subtotal'),
+        ];
         return [$columns, $rows, $totals];
     }
 
-    private function querySjReport(string $reportType, string $dateFrom, string $dateTo, string $customerId, string $warehouseId): array
+    private function querySjReport(string $reportType, string $dateFrom, string $dateTo, string $customerId, string $warehouseId, string $status = '', string $search = ''): array
     {
-        $sjs = Delivery::with(['salesOrder.customer', 'warehouse', 'items.salesOrderItem.product'])
+        $sjs = Delivery::with(['salesOrder.customer', 'warehouse', 'salesInvoice', 'items.salesOrderItem.product'])
             ->whereDate('delivery_date', '>=', $dateFrom)
             ->whereDate('delivery_date', '<=', $dateTo)
             ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
             ->when($warehouseId !== '', fn($q) => $q->where('warehouse_id', $warehouseId))
+            ->when($status !== '', fn($q) => $q->where('status', $status))
+            ->when($search !== '', fn($q) => $q->where('delivery_number', 'like', "%{$search}%"))
             ->orderBy('delivery_date')
             ->orderBy('id')
             ->get();
@@ -569,7 +652,11 @@ class SalesReportController extends Controller
                 ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'warehouse', 'label' => 'Gudang', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'invoice_status', 'label' => 'Invoice Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'si_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'created_at', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'total_qty', 'label' => 'Total Qty', 'align' => 'right', 'format' => 'number'],
             ];
             $rows = $sjs->values()->map(fn($sj, $i) => [
@@ -580,7 +667,11 @@ class SalesReportController extends Controller
                 'so_number'       => $sj->salesOrder?->so_number ?? '-',
                 'customer'        => $sj->recipient_name ?? $sj->salesOrder?->customer?->name ?? '-',
                 'warehouse'       => $sj->warehouse?->name ?? '-',
+                'notes'           => $sj->notes ?? '-',
                 'status'          => $sj->status_label,
+                'invoice_status'  => $sj->salesInvoice ? 'Invoiced' : 'Open',
+                'si_number'       => $sj->salesInvoice?->invoice_number ?? '-',
+                'created_at'      => $sj->created_at?->format('d/m/Y H:i') ?? '-',
                 'total_qty'       => (float) $sj->items->sum('qty_delivered'),
             ]);
             $totals = ['total_qty' => $rows->sum('total_qty')];
@@ -589,45 +680,68 @@ class SalesReportController extends Controller
 
         $columns = [
             ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
-            ['key' => 'delivery_number', 'label' => 'No. SJ', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'delivery_date', 'label' => 'Tanggal Kirim', 'align' => 'center', 'format' => 'text'],
-            ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
             ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'delivery_number', 'label' => 'No. SJ', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'created_at', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'si_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
             ['key' => 'warehouse', 'label' => 'Gudang', 'align' => 'left', 'format' => 'text'],
             ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
             ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'unit', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'qty_so', 'label' => 'Qty SO', 'align' => 'right', 'format' => 'number'],
             ['key' => 'qty_delivered', 'label' => 'Qty Dikirim', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_os', 'label' => 'Qty O/S', 'align' => 'right', 'format' => 'number'],
             ['key' => 'condition', 'label' => 'Kondisi', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'invoice_status', 'label' => 'Invoice Status', 'align' => 'center', 'format' => 'text'],
         ];
         $rows = collect();
         $no = 1;
         foreach ($sjs as $sj) {
             foreach ($sj->items as $item) {
                 $prod = $item->salesOrderItem?->product;
+                $qtySo = (float) ($item->salesOrderItem?->qty_ordered ?? 0);
+                $qtyDel = (float) $item->qty_delivered;
+                $qtyOs = max(0.0, $qtySo - $qtyDel);
                 $rows->push([
                     'no'              => $no++,
-                    'delivery_number' => $sj->delivery_number,
-                    'delivery_date'   => $sj->delivery_date?->format('d/m/Y') ?? '-',
-                    'so_number'       => $sj->salesOrder?->so_number ?? '-',
                     'customer'        => $sj->recipient_name ?? $sj->salesOrder?->customer?->name ?? '-',
+                    'delivery_number' => $sj->delivery_number,
+                    'created_at'      => $sj->created_at?->format('d/m/Y H:i') ?? '-',
+                    'so_number'       => $sj->salesOrder?->so_number ?? '-',
+                    'si_number'       => $sj->salesInvoice?->invoice_number ?? '-',
                     'warehouse'       => $sj->warehouse?->name ?? '-',
                     'item_code'       => $prod?->sku ?? '-',
                     'item_name'       => $prod?->name ?? '-',
-                    'qty_delivered'   => (float) $item->qty_delivered,
+                    'unit'            => $prod?->unit ?? 'pcs',
+                    'qty_so'          => $qtySo,
+                    'qty_delivered'   => $qtyDel,
+                    'qty_os'          => $qtyOs,
                     'condition'       => $item->condition ?? 'Good',
+                    'notes'           => $sj->notes ?? '-',
+                    'status'          => $sj->status_label,
+                    'invoice_status'  => $sj->salesInvoice ? 'Invoiced' : 'Open',
                 ]);
             }
         }
-        $totals = ['qty_delivered' => $rows->sum('qty_delivered')];
+        $totals = [
+            'qty_so'        => $rows->sum('qty_so'),
+            'qty_delivered' => $rows->sum('qty_delivered'),
+            'qty_os'        => $rows->sum('qty_os'),
+        ];
         return [$columns, $rows, $totals];
     }
 
-    private function querySiReport(string $reportType, string $dateFrom, string $dateTo, string $customerId): array
+    private function querySiReport(string $reportType, string $dateFrom, string $dateTo, string $customerId, string $status = '', string $search = ''): array
     {
-        $sis = SalesInvoice::with(['salesOrder.customer', 'payments', 'items.product'])
+        $sis = SalesInvoice::with(['salesOrder.customer', 'delivery', 'payments', 'items.product'])
             ->whereDate('invoice_date', '>=', $dateFrom)
             ->whereDate('invoice_date', '<=', $dateTo)
             ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
+            ->when($status !== '', fn($q) => $q->where('status', $status))
+            ->when($search !== '', fn($q) => $q->where('invoice_number', 'like', "%{$search}%"))
             ->orderBy('invoice_date')
             ->orderBy('id')
             ->get();
@@ -638,27 +752,46 @@ class SalesReportController extends Controller
                 ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'due_date', 'label' => 'Jatuh Tempo', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'sj_number', 'label' => 'No. SJ', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'payment_status', 'label' => 'Payment Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'created_at', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'dpp', 'label' => 'DPP', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total_amount', 'label' => 'Total Tagihan', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total_paid', 'label' => 'Diterima', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'outstanding', 'label' => 'Sisa Piutang', 'align' => 'right', 'format' => 'number'],
             ];
-            $rows = $sis->values()->map(fn($si, $i) => [
-                'no'             => $i + 1,
-                'invoice_number' => $si->invoice_number,
-                'invoice_date'   => $si->invoice_date?->format('d/m/Y') ?? '-',
-                'due_date'       => $si->due_date?->format('d/m/Y') ?? '-',
-                'customer'       => $si->salesOrder?->customer?->name ?? '-',
-                'status'         => $si->status_label,
-                'dpp'            => (float) $si->amount,
-                'tax_amount'     => (float) $si->tax_amount,
-                'total_amount'   => (float) $si->total_amount,
-                'total_paid'     => (float) $si->total_paid,
-                'outstanding'    => (float) $si->outstanding_amount,
-            ]);
+            $rows = $sis->values()->map(function ($si, $i) {
+                $totalAmount = (float) $si->total_amount;
+                $totalPaid = (float) $si->total_paid;
+                $outstanding = (float) $si->outstanding_amount;
+                $paymentStatus = ($totalAmount > 0 && $outstanding <= 0)
+                    ? 'Paid'
+                    : ($totalPaid > 0 ? 'Partial' : 'Unpaid');
+
+                return [
+                    'no'             => $i + 1,
+                    'invoice_number' => $si->invoice_number,
+                    'invoice_date'   => $si->invoice_date?->format('d/m/Y') ?? '-',
+                    'due_date'       => $si->due_date?->format('d/m/Y') ?? '-',
+                    'so_number'      => $si->salesOrder?->so_number ?? '-',
+                    'sj_number'      => $si->delivery?->delivery_number ?? '-',
+                    'customer'       => $si->salesOrder?->customer?->name ?? '-',
+                    'notes'          => $si->notes ?? '-',
+                    'status'         => $si->status_label,
+                    'payment_status' => $paymentStatus,
+                    'created_at'     => $si->created_at?->format('d/m/Y H:i') ?? '-',
+                    'dpp'            => (float) $si->amount,
+                    'tax_amount'     => (float) $si->tax_amount,
+                    'total_amount'   => $totalAmount,
+                    'total_paid'     => $totalPaid,
+                    'outstanding'    => $outstanding,
+                ];
+            });
             $totals = [
                 'dpp'          => $rows->sum('dpp'),
                 'tax_amount'   => $rows->sum('tax_amount'),
@@ -671,37 +804,56 @@ class SalesReportController extends Controller
 
         $columns = [
             ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
-            ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
             ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'created_at', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'sj_number', 'label' => 'No. SJ', 'align' => 'left', 'format' => 'text'],
             ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
             ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'unit', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
             ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
             ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
             ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
             ['key' => 'subtotal', 'label' => 'Subtotal (DPP)', 'align' => 'right', 'format' => 'number'],
             ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
             ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'payment_status', 'label' => 'Payment Status', 'align' => 'center', 'format' => 'text'],
         ];
         $rows = collect();
         $no = 1;
         foreach ($sis as $si) {
+            $totalAmount = (float) $si->total_amount;
+            $totalPaid = (float) $si->total_paid;
+            $outstanding = (float) $si->outstanding_amount;
+            $paymentStatus = ($totalAmount > 0 && $outstanding <= 0)
+                ? 'Paid'
+                : ($totalPaid > 0 ? 'Partial' : 'Unpaid');
+
             foreach ($si->items as $item) {
                 $sub = (float) $item->subtotal;
                 $tax = (float) $item->tax_amount;
                 $rows->push([
                     'no'               => $no++,
-                    'invoice_number'   => $si->invoice_number,
-                    'invoice_date'     => $si->invoice_date?->format('d/m/Y') ?? '-',
                     'customer'         => $si->salesOrder?->customer?->name ?? '-',
+                    'invoice_number'   => $si->invoice_number,
+                    'created_at'       => $si->created_at?->format('d/m/Y H:i') ?? '-',
+                    'so_number'        => $si->salesOrder?->so_number ?? '-',
+                    'sj_number'        => $si->delivery?->delivery_number ?? '-',
                     'item_code'        => $item->product?->sku ?? '-',
                     'item_name'        => $item->product?->name ?? '-',
+                    'unit'             => $item->product?->unit ?? 'pcs',
                     'qty'              => (float) $item->qty_invoiced,
                     'unit_price'       => (float) $item->unit_price,
                     'discount_percent' => ((float) $item->discount_percent) > 0 ? fmt_pct($item->discount_percent) . '%' : '-',
                     'subtotal'         => $sub,
                     'tax_amount'       => $tax,
                     'total'            => $sub + $tax,
+                    'notes'            => $si->notes ?? '-',
+                    'status'           => $si->status_label,
+                    'payment_status'   => $paymentStatus,
                 ]);
             }
         }
@@ -714,10 +866,11 @@ class SalesReportController extends Controller
         return [$columns, $rows, $totals];
     }
 
-    private function querySalesRecapReport(string $reportType, string $groupBy, string $dateFrom, string $dateTo, string $customerId, string $productId): array
+    private function querySalesRecapReport(string $reportType, string $groupBy, string $dateFrom, string $dateTo, string $customerId, string $productId, string $status = '', string $search = ''): array
     {
         $sis = SalesInvoice::with(['salesOrder.customer', 'items.product'])
-            ->whereNotIn('status', ['draft'])
+            ->when($status !== '', fn($q) => $q->where('status', $status), fn($q) => $q->whereNotIn('status', ['draft']))
+            ->when($search !== '', fn($q) => $q->where('invoice_number', 'like', "%{$search}%"))
             ->whereDate('invoice_date', '>=', $dateFrom)
             ->whereDate('invoice_date', '<=', $dateTo)
             ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
@@ -777,15 +930,19 @@ class SalesReportController extends Controller
                 ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
                 ['key' => 'customer_name', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'created_at', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'unit', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'subtotal', 'label' => 'Subtotal (DPP)', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
             ];
             $rawRows = collect();
             foreach ($sis as $si) {
@@ -796,15 +953,19 @@ class SalesReportController extends Controller
                     $rawRows->push([
                         'customer_name'    => $si->salesOrder?->customer?->name ?? '-',
                         'invoice_number'   => $si->invoice_number,
+                        'created_at'       => $si->created_at?->format('d/m/Y H:i') ?? '-',
                         'invoice_date'     => $si->invoice_date?->format('d/m/Y') ?? '-',
                         'item_code'        => $item->product?->sku ?? '-',
                         'item_name'        => $item->product?->name ?? '-',
+                        'unit'             => $item->product?->unit ?? 'pcs',
                         'qty'              => (float) $item->qty_invoiced,
                         'unit_price'       => (float) $item->unit_price,
                         'discount_percent' => ((float) $item->discount_percent) > 0 ? fmt_pct($item->discount_percent) . '%' : '-',
                         'subtotal'         => $sub,
                         'tax_amount'       => $tax,
                         'total'            => $sub + $tax,
+                        'notes'            => $si->notes ?? '-',
+                        'status'           => $si->status_label,
                     ]);
                 }
             }
@@ -876,7 +1037,9 @@ class SalesReportController extends Controller
             ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
             ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
             ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'unit', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
             ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'created_at', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
             ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
             ['key' => 'customer_name', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
             ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
@@ -885,6 +1048,8 @@ class SalesReportController extends Controller
             ['key' => 'subtotal', 'label' => 'Subtotal (DPP)', 'align' => 'right', 'format' => 'number'],
             ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
             ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
         ];
         $rawRows = collect();
         foreach ($sis as $si) {
@@ -895,7 +1060,9 @@ class SalesReportController extends Controller
                 $rawRows->push([
                     'item_code'        => $item->product?->sku ?? '-',
                     'item_name'        => $item->product?->name ?? '-',
+                    'unit'             => $item->product?->unit ?? 'pcs',
                     'invoice_number'   => $si->invoice_number,
+                    'created_at'       => $si->created_at?->format('d/m/Y H:i') ?? '-',
                     'invoice_date'     => $si->invoice_date?->format('d/m/Y') ?? '-',
                     'customer_name'    => $si->salesOrder?->customer?->name ?? '-',
                     'qty'              => (float) $item->qty_invoiced,
@@ -904,6 +1071,8 @@ class SalesReportController extends Controller
                     'subtotal'         => $sub,
                     'tax_amount'       => $tax,
                     'total'            => $sub + $tax,
+                    'notes'            => $si->notes ?? '-',
+                    'status'           => $si->status_label,
                 ]);
             }
         }
@@ -917,10 +1086,11 @@ class SalesReportController extends Controller
         return [$columns, $rows, $totals];
     }
 
-    private function queryOmsetReport(string $reportType, string $dateFrom, string $dateTo, string $customerId): array
+    private function queryOmsetReport(string $reportType, string $dateFrom, string $dateTo, string $customerId, string $status = '', string $search = ''): array
     {
         $sis = SalesInvoice::with(['salesOrder.customer', 'items.product'])
-            ->whereNotIn('status', ['draft'])
+            ->when($status !== '', fn($q) => $q->where('status', $status), fn($q) => $q->whereNotIn('status', ['draft']))
+            ->when($search !== '', fn($q) => $q->where('invoice_number', 'like', "%{$search}%"))
             ->whereDate('invoice_date', '>=', $dateFrom)
             ->whereDate('invoice_date', '<=', $dateTo)
             ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
@@ -933,8 +1103,11 @@ class SalesReportController extends Controller
                 ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
                 ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'so_number', 'label' => 'No. SO', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
                 ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'created_at', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
                 ['key' => 'total_qty', 'label' => 'Total Qty', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'dpp', 'label' => 'Omset (DPP)', 'align' => 'right', 'format' => 'number'],
                 ['key' => 'tax_amount', 'label' => 'PPN', 'align' => 'right', 'format' => 'number'],
@@ -949,8 +1122,11 @@ class SalesReportController extends Controller
                     'no'             => $i + 1,
                     'invoice_number' => $si->invoice_number,
                     'invoice_date'   => $si->invoice_date?->format('d/m/Y') ?? '-',
+                    'so_number'      => $si->salesOrder?->so_number ?? '-',
                     'customer'       => $si->salesOrder?->customer?->name ?? '-',
+                    'notes'          => $si->notes ?? '-',
                     'status'         => $si->status_label,
+                    'created_at'     => $si->created_at?->format('d/m/Y H:i') ?? '-',
                     'total_qty'      => (float) $si->items->sum('qty_invoiced'),
                     'dpp'            => $dpp,
                     'tax_amount'     => (float) $si->tax_amount,
@@ -972,16 +1148,20 @@ class SalesReportController extends Controller
 
         $columns = [
             ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
-            ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
-            ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
             ['key' => 'customer', 'label' => 'Customer', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'invoice_number', 'label' => 'No. SI', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'created_at', 'label' => 'Created Date', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'invoice_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
             ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
             ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'unit', 'label' => 'UOM', 'align' => 'center', 'format' => 'text'],
             ['key' => 'qty', 'label' => 'Qty', 'align' => 'right', 'format' => 'number'],
             ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
             ['key' => 'subtotal', 'label' => 'Omset (DPP)', 'align' => 'right', 'format' => 'number'],
             ['key' => 'cogs', 'label' => 'HPP', 'align' => 'right', 'format' => 'number'],
             ['key' => 'gross_profit', 'label' => 'Laba Kotor', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'notes', 'label' => 'Notes', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'status', 'label' => 'Status', 'align' => 'center', 'format' => 'text'],
         ];
         $rows = collect();
         $no = 1;
@@ -991,16 +1171,20 @@ class SalesReportController extends Controller
                 $cogs = (float) $item->cogs_amount;
                 $rows->push([
                     'no'             => $no++,
-                    'invoice_number' => $si->invoice_number,
-                    'invoice_date'   => $si->invoice_date?->format('d/m/Y') ?? '-',
                     'customer'       => $si->salesOrder?->customer?->name ?? '-',
+                    'invoice_number' => $si->invoice_number,
+                    'created_at'     => $si->created_at?->format('d/m/Y H:i') ?? '-',
+                    'invoice_date'   => $si->invoice_date?->format('d/m/Y') ?? '-',
                     'item_code'      => $item->product?->sku ?? '-',
                     'item_name'      => $item->product?->name ?? '-',
+                    'unit'           => $item->product?->unit ?? 'pcs',
                     'qty'            => (float) $item->qty_invoiced,
                     'unit_price'     => (float) $item->unit_price,
                     'subtotal'       => $sub,
                     'cogs'           => $cogs,
                     'gross_profit'   => $sub - $cogs,
+                    'notes'          => $si->notes ?? '-',
+                    'status'         => $si->status_label,
                 ]);
             }
         }
