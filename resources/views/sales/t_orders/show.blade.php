@@ -47,55 +47,19 @@
                     <i class="fa-solid fa-check"></i> Konfirmasi SO Sekarang
                 </button>
                 @endcan
-            @elseif($order->isConfirmed())
-                @if($canCreateDel)
-                @can('sales.deliveries.create')
-                <a href="{{ route('sales.deliveries.create', ['so_id' => $order->id]) }}" class="btn btn-primary">
-                    <i class="fa-solid fa-truck-fast"></i> Buat Surat Jalan
-                </a>
-                @endcan
-                @endif
-            @elseif($order->status === \App\Enums\SalesOrderStatus::PartiallyDelivered)
-                @if($canCreateDel)
-                @can('sales.deliveries.create')
-                <a href="{{ route('sales.deliveries.create', ['so_id' => $order->id]) }}" class="btn btn-primary">
-                    <i class="fa-solid fa-truck-fast"></i> Buat Surat Jalan (Sisa)
-                </a>
-                @endcan
-                @endif
-                @if($hasUninvoicedDel)
-                @can('sales.invoices.create')
-                <a href="{{ route('sales.invoices.create', ['so_id' => $order->id]) }}" class="btn btn-success">
-                    <i class="fa-solid fa-file-invoice-dollar"></i> Terbitkan Invoice
-                </a>
-                @endcan
-                @endif
             @endif
 
             {{-- Divider --}}
-            @if(
-                $order->isDraft() || 
-                ($order->isConfirmed() && $canCreateDel) || 
-                ($order->status === \App\Enums\SalesOrderStatus::PartiallyDelivered && ($canCreateDel || $hasUninvoicedDel))
-            )
+            @if($order->isDraft())
             <div style="width: 1px; height: 26px; background: #cbd5e1; margin: 0 4px;"></div>
             @endif
 
-            {{-- Utilities (Kanan): Kembali & PDF --}}
-
+            {{-- Utilities (Kanan): Kembali --}}
             @can('sales.orders.view')
             <a href="{{ route('sales.orders.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-arrow-left"></i> Kembali
             </a>
             @endcan
-
-            @if(in_array($order->status, [\App\Enums\SalesOrderStatus::Confirmed, \App\Enums\SalesOrderStatus::PartiallyDelivered, \App\Enums\SalesOrderStatus::Done]))
-            @can('sales.orders.print')
-            <a href="{{ route('pdf.sales-order', $order) }}" class="btn btn-secondary" target="_blank">
-                <i class="fa-solid fa-file-pdf"></i> PDF
-            </a>
-            @endcan
-            @endif
         </x-slot:actions>
     </x-detail-header>
 
@@ -153,39 +117,7 @@
         <div class="card" style="grid-column:span 2;">
             <div class="card-header">
                 <h3>Informasi Sales Order</h3>
-                <div style="display:flex; gap:6px; align-items:center;">
-                    @if($order->channel === 'online')
-                        <span class="badge" style="background:#dbeafe; color:#1e40af; border:1px solid #bfdbfe;">
-                            <i class="fa-solid fa-globe" style="font-size:10px;"></i> Online
-                        </span>
-                    @else
-                        <span class="badge" style="background:#dcfce7; color:#166534; border:1px solid #bbf7d0;">
-                            <i class="fa-solid fa-store" style="font-size:10px;"></i> Offline
-                        </span>
-                    @endif
-                    <x-status-badge :status="$order->status" />
-                    @php
-                        $fBadge = match($order->fulfillment_status) {
-                            'ready_to_ship'       => 'background:#dcfce7; color:#15803d; border:1px solid #bbf7d0;',
-                            'partially_available' => 'background:#fef3c7; color:#b45309; border:1px solid #fde68a;',
-                            'backorder'           => 'background:#fee2e2; color:#b91c1c; border:1px solid #fecaca;',
-                            'partially_delivered' => 'background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;',
-                            'delivered'           => 'background:#d1fae5; color:#047857; border:1px solid #a7f3d0;',
-                            default               => 'background:#f1f5f9; color:#475569; border:1px solid #e2e8f0;'
-                        };
-                        $fLabel = match($order->fulfillment_status) {
-                            'ready_to_ship'       => 'Ready to Ship',
-                            'partially_available' => 'Partial Available',
-                            'backorder'           => 'Backorder (PO)',
-                            'partially_delivered' => 'Partially Delivered',
-                            'delivered'           => 'Delivered',
-                            default               => 'Pending'
-                        };
-                    @endphp
-                    <span style="display:inline-block; font-size:11px; font-weight:700; text-transform:uppercase; padding:3px 8px; border-radius:9999px; {{ $fBadge }}">
-                        Fulfillment: {{ $fLabel }}
-                    </span>
-                </div>
+                <x-status-badge :status="$order->status" />
             </div>
             <div class="card-body">
                 <div class="form-row form-row-2">
@@ -269,76 +201,6 @@
             </div>
         </div>
     </div>
-
-    @php
-        $isDraftOrApproval = ($order->isDraft() || $order->isWaitingApproval());
-        $whAllocations = [];
-        $totalActiveReserved = 0;
-        $totalActiveDemanded = 0;
-
-        if (!$isDraftOrApproval) {
-            foreach($order->items as $it) {
-                $totalActiveDemanded += (int) $it->qty_demanded;
-                foreach($it->reservations->where('status', 'active') as $res) {
-                    $act = max(0, $res->qty_reserved - $res->qty_delivered);
-                    if ($act > 0) {
-                        $wName = $res->warehouse->name ?? ('Gudang #' . $res->warehouse_id);
-                        $whAllocations[$wName] = ($whAllocations[$wName] ?? 0) + $act;
-                        $totalActiveReserved += $act;
-                    }
-                }
-            }
-        }
-    @endphp
-
-    {{-- Multi-Warehouse Allocation & Fulfillment Breakdown Banner (Hanya muncul jika SO sudah Confirmed / Eksekusi) --}}
-    @if(!$isDraftOrApproval && (count($whAllocations) > 0 || $totalActiveDemanded > 0))
-    <div class="card" style="margin-bottom:20px; border-left: 4px solid var(--primary); background: #f8fafc;">
-        <div class="card-body" style="padding:14px 18px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <div>
-                    <h4 style="margin:0; font-size:14px; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
-                        <i class="fa-solid fa-boxes-stacked" style="color:var(--primary);"></i>
-                        Rincian Lokasi Alokasi Stok Fisik
-                        @if(count($whAllocations) > 1)
-                            <span class="badge" style="background:#e0f2fe; color:#0369a1; font-size:11px; font-weight:700;">Multi-Gudang</span>
-                        @endif
-                    </h4>
-                    <p style="margin:4px 0 0 0; font-size:12.5px; color:var(--text-secondary);">
-                        @if(count($whAllocations) > 1)
-                            Pesanan ini mengambil stok dari <strong>{{ count($whAllocations) }} lokasi gudang berbeda</strong>. Anda dapat menerbitkan Surat Jalan terpisah per gudang atau melakukan Transfer Antar Gudang terlebih dahulu.
-                        @else
-                            Pesanan ini dialokasikan dari gudang perusahaan berikut:
-                        @endif
-                    </p>
-                </div>
-                @if($order->canCreateDelivery())
-                @can('sales.deliveries.create')
-                <a href="{{ route('sales.deliveries.create', ['so_id' => $order->id]) }}" class="btn btn-primary btn-sm">
-                    <i class="fa-solid fa-truck-fast"></i> Buat Surat Jalan
-                </a>
-                @endcan
-                @endif
-            </div>
-
-            <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;">
-                @foreach($whAllocations as $wName => $qty)
-                <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 12px; font-size:13px; font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
-                    <i class="fa-solid fa-warehouse" style="color:var(--primary); margin-right:4px;"></i>
-                    {{ $wName }}: <span style="color:#0284c7; font-weight:700;">{{ number_format($qty) }} unit</span>
-                </div>
-                @endforeach
-
-                @if($totalActiveDemanded > 0)
-                <div style="background:#fff1f2; border:1px solid #fecdd3; border-radius:6px; padding:6px 12px; font-size:13px; font-weight:600; color:#be123c;">
-                    <i class="fa-solid fa-clock-rotate-left" style="margin-right:4px;"></i>
-                    Backorder (Menunggu PO): <span style="font-weight:700;">{{ number_format($totalActiveDemanded) }} unit</span>
-                </div>
-                @endif
-            </div>
-        </div>
-    </div>
-    @endif
 
     {{-- Item Table --}}
     <div class="card" style="margin-bottom:20px;">
