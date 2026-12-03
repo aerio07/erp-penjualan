@@ -19,12 +19,99 @@ use App\Models\Warehouse;
 use App\Services\XlsxExportService;
 use App\Traits\ExportsPdfDocument;
 use App\Traits\HasListFilters;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PurchaseReportController extends Controller
 {
     use HasListFilters, ExportsPdfDocument;
+
+    public function lookupDocuments(Request $request): JsonResponse
+    {
+        $docKey      = (string) $request->input('doc_key', 'pr');
+        $dateFrom    = trim((string) $request->input('date_from', ''));
+        $dateTo      = trim((string) $request->input('date_to', ''));
+        $supplierId  = trim((string) $request->input('supplier_id', ''));
+        $warehouseId = trim((string) $request->input('warehouse_id', ''));
+        $status      = trim((string) $request->input('status', ''));
+
+        $items = match ($docKey) {
+            'pr' => PurchaseRequest::query()
+                ->when($dateFrom !== '', fn($q) => $q->whereDate('request_date', '>=', $dateFrom))
+                ->when($dateTo !== '', fn($q) => $q->whereDate('request_date', '<=', $dateTo))
+                ->when($status !== '', fn($q) => $q->where('status', $status))
+                ->orderByDesc('request_date')
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get()
+                ->map(fn($r) => [
+                    'number' => $r->pr_number,
+                    'date'   => $r->request_date?->format('d/m/Y') ?? '-',
+                    'party'  => $r->division ?? 'Umum',
+                    'status' => $r->status_label,
+                ]),
+            'po', 'po_status' => PurchaseOrder::with('supplier')
+                ->when($dateFrom !== '', fn($q) => $q->whereDate('order_date', '>=', $dateFrom))
+                ->when($dateTo !== '', fn($q) => $q->whereDate('order_date', '<=', $dateTo))
+                ->when($supplierId !== '', fn($q) => $q->where('supplier_id', $supplierId))
+                ->when($status !== '', fn($q) => $q->where('status', $status))
+                ->orderByDesc('order_date')
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get()
+                ->map(fn($r) => [
+                    'number' => $r->po_number,
+                    'date'   => $r->order_date?->format('d/m/Y') ?? '-',
+                    'party'  => $r->supplier?->name ?? '-',
+                    'status' => $r->status_label,
+                ]),
+            'pb' => GoodsReceipt::with(['purchaseOrder.supplier', 'warehouse'])
+                ->when($dateFrom !== '', fn($q) => $q->whereDate('received_date', '>=', $dateFrom))
+                ->when($dateTo !== '', fn($q) => $q->whereDate('received_date', '<=', $dateTo))
+                ->when($supplierId !== '', fn($q) => $q->whereHas('purchaseOrder', fn($po) => $po->where('supplier_id', $supplierId)))
+                ->when($warehouseId !== '', fn($q) => $q->where('warehouse_id', $warehouseId))
+                ->when($status !== '', fn($q) => $q->where('status', $status))
+                ->orderByDesc('received_date')
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get()
+                ->map(fn($r) => [
+                    'number' => $r->receipt_number,
+                    'date'   => $r->received_date?->format('d/m/Y') ?? '-',
+                    'party'  => ($r->purchaseOrder?->supplier?->name ?? '-') . ($r->warehouse ? ' · ' . $r->warehouse->name : ''),
+                    'status' => $r->status_label,
+                ]),
+            'pi' => PurchaseInvoice::with('purchaseOrder.supplier')
+                ->when($dateFrom !== '', fn($q) => $q->whereDate('invoice_date', '>=', $dateFrom))
+                ->when($dateTo !== '', fn($q) => $q->whereDate('invoice_date', '<=', $dateTo))
+                ->when($supplierId !== '', fn($q) => $q->whereHas('purchaseOrder', fn($po) => $po->where('supplier_id', $supplierId)))
+                ->when($status !== '', fn($q) => $q->where('status', $status))
+                ->orderByDesc('invoice_date')
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get()
+                ->map(fn($r) => [
+                    'number' => $r->invoice_number,
+                    'date'   => $r->invoice_date?->format('d/m/Y') ?? '-',
+                    'party'  => $r->purchaseOrder?->supplier?->name ?? '-',
+                    'status' => $r->status_label,
+                ]),
+            default => collect(),
+        };
+
+        return response()->json(['documents' => $items->values()]);
+    }
+
+    private function applyDocSearch($query, string $column, string $search): void
+    {
+        $parts = array_values(array_filter(array_map('trim', explode(',', $search)), fn($v) => $v !== ''));
+        if (count($parts) > 1) {
+            $query->whereIn($column, $parts);
+        } elseif (count($parts) === 1) {
+            $query->where($column, 'like', "%{$parts[0]}%");
+        }
+    }
 
     /**
      * Report PO Status (Summary & Detail, tampilan seragam dengan Report PO)
@@ -637,7 +724,7 @@ class PurchaseReportController extends Controller
             ->whereDate('request_date', '>=', $dateFrom)
             ->whereDate('request_date', '<=', $dateTo)
             ->when($status !== '', fn($q) => $q->where('status', $status))
-            ->when($search !== '', fn($q) => $q->where('pr_number', 'like', "%{$search}%"))
+            ->when($search !== '', fn($q) => $this->applyDocSearch($q, 'pr_number', $search))
             ->orderBy('request_date')
             ->orderBy('id')
             ->get();
@@ -762,7 +849,7 @@ class PurchaseReportController extends Controller
             ->whereDate('order_date', '<=', $dateTo)
             ->when($supplierId !== '', fn($q) => $q->where('supplier_id', $supplierId))
             ->when($status !== '', fn($q) => $q->where('status', $status))
-            ->when($search !== '', fn($q) => $q->where('po_number', 'like', "%{$search}%"))
+            ->when($search !== '', fn($q) => $this->applyDocSearch($q, 'po_number', $search))
             ->orderBy('order_date')
             ->orderBy('id')
             ->get();
@@ -893,7 +980,7 @@ class PurchaseReportController extends Controller
             ->whereDate('order_date', '<=', $dateTo)
             ->when($supplierId !== '', fn($q) => $q->where('supplier_id', $supplierId))
             ->when($status !== '', fn($q) => $q->where('status', $status))
-            ->when($search !== '', fn($q) => $q->where('po_number', 'like', "%{$search}%"))
+            ->when($search !== '', fn($q) => $this->applyDocSearch($q, 'po_number', $search))
             ->orderBy('order_date')
             ->orderBy('id')
             ->get();
@@ -1051,7 +1138,7 @@ class PurchaseReportController extends Controller
             ->when($supplierId !== '', fn($q) => $q->whereHas('purchaseOrder', fn($po) => $po->where('supplier_id', $supplierId)))
             ->when($warehouseId !== '', fn($q) => $q->where('warehouse_id', $warehouseId))
             ->when($status !== '', fn($q) => $q->where('status', $status))
-            ->when($search !== '', fn($q) => $q->where('receipt_number', 'like', "%{$search}%"))
+            ->when($search !== '', fn($q) => $this->applyDocSearch($q, 'receipt_number', $search))
             ->orderBy('received_date')
             ->orderBy('id')
             ->get();
@@ -1160,7 +1247,7 @@ class PurchaseReportController extends Controller
             ->whereDate('invoice_date', '<=', $dateTo)
             ->when($supplierId !== '', fn($q) => $q->whereHas('purchaseOrder', fn($po) => $po->where('supplier_id', $supplierId)))
             ->when($status !== '', fn($q) => $q->where('status', $status))
-            ->when($search !== '', fn($q) => $q->where('invoice_number', 'like', "%{$search}%"))
+            ->when($search !== '', fn($q) => $this->applyDocSearch($q, 'invoice_number', $search))
             ->orderBy('invoice_date')
             ->orderBy('id')
             ->get();

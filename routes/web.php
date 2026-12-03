@@ -141,6 +141,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('payments', PurchasePaymentController::class);
     });
 
+    Route::get('purchase/reports/lookup-documents', [PurchaseReportController::class, 'lookupDocuments'])->name('purchase.reports.lookup-documents');
     Route::middleware('permission')->prefix('purchase')->name('purchase.')->group(function () {
         Route::get('reports/pr', [PurchaseReportController::class, 'prReport'])->name('reports.pr');
         Route::get('reports/pr/pdf', [PurchaseReportController::class, 'prReportPdf'])->name('reports.pr.pdf');
@@ -221,6 +222,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('payments', SalesPaymentController::class);
     });
 
+    Route::get('sales/reports/lookup-documents', [SalesReportController::class, 'lookupDocuments'])->name('sales.reports.lookup-documents');
     Route::middleware('permission')->prefix('sales')->name('sales.')->group(function () {
         Route::get('reports/so', [SalesReportController::class, 'soReport'])->name('reports.so');
         Route::get('reports/so/pdf', [SalesReportController::class, 'soReportPdf'])->name('reports.so.pdf');

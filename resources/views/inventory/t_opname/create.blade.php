@@ -140,10 +140,10 @@
                                 </td>
                                 <td style="vertical-align: top !important; text-align:right; font-weight:700;">
                                     <template x-if="getDiff(row) > 0">
-                                        <span style="color:var(--success);"><i class="fa-solid fa-arrow-trend-up"></i> <span x-text="`+${getDiff(row)} (Surplus)`"></span></span>
+                                        <span style="color:var(--success);" x-text="`+${getDiff(row)} (Surplus)`"></span>
                                     </template>
                                     <template x-if="getDiff(row) < 0">
-                                        <span style="color:var(--danger);"><i class="fa-solid fa-arrow-trend-down"></i> <span x-text="`${getDiff(row)} (Defisit)`"></span></span>
+                                        <span style="color:var(--danger);" x-text="`${getDiff(row)} (Defisit)`"></span>
                                     </template>
                                     <template x-if="getDiff(row) === 0">
                                         <span style="color:var(--text-secondary);">0 (Sesuai)</span>

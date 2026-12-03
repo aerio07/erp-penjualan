@@ -83,6 +83,78 @@
     exportExcel() {
         if (!this.validateInputs()) return;
         window.location.href = '{{ route($excelRoute) }}?' + this.queryParams;
+    },
+    showDocModal: false,
+    docLoading: false,
+    docError: '',
+    docList: [],
+    docSearch: '',
+    selectedDocs: [],
+    docInputValue: @json($search ?? ''),
+    get filteredDocs() {
+        const kw = (this.docSearch || '').trim().toLowerCase();
+        if (!kw) return this.docList;
+        return this.docList.filter(d =>
+            (d.number || '').toLowerCase().includes(kw) ||
+            (d.date || '').toLowerCase().includes(kw) ||
+            (d.party || '').toLowerCase().includes(kw) ||
+            (d.status || '').toLowerCase().includes(kw)
+        );
+    },
+    get isAllDocsSelected() {
+        return this.filteredDocs.length > 0 && this.filteredDocs.every(d => this.selectedDocs.includes(d.number));
+    },
+    toggleAllDocs() {
+        if (this.isAllDocsSelected) {
+            const rm = new Set(this.filteredDocs.map(d => d.number));
+            this.selectedDocs = this.selectedDocs.filter(n => !rm.has(n));
+        } else {
+            this.filteredDocs.forEach(d => {
+                if (!this.selectedDocs.includes(d.number)) this.selectedDocs.push(d.number);
+            });
+        }
+    },
+    toggleDoc(num) {
+        const idx = this.selectedDocs.indexOf(num);
+        if (idx === -1) this.selectedDocs.push(num);
+        else this.selectedDocs.splice(idx, 1);
+    },
+    async openDocModal() {
+        const { dateFrom, dateTo, customerId, warehouseId, status, q } = this.getValues();
+        this.selectedDocs = (q || '').split(',').map(s => s.trim()).filter(Boolean);
+        this.docSearch = '';
+        this.docError = '';
+        this.docLoading = true;
+        this.showDocModal = true;
+        try {
+            const qs = new URLSearchParams({
+                doc_key: '{{ $docKey }}',
+                date_from: dateFrom,
+                date_to: dateTo,
+                customer_id: customerId,
+                warehouse_id: warehouseId,
+                status: status,
+            }).toString();
+            const res = await fetch('{{ route('sales.reports.lookup-documents') }}?' + qs, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!res.ok) throw new Error('Gagal memuat daftar dokumen.');
+            const json = await res.json();
+            this.docList = json.documents || [];
+        } catch (err) {
+            this.docError = err.message || 'Terjadi kesalahan saat mengambil data.';
+            this.docList = [];
+        } finally {
+            this.docLoading = false;
+        }
+    },
+    confirmDocSelection() {
+        this.docInputValue = this.selectedDocs.join(', ');
+        this.showDocModal = false;
+    },
+    clearDocInput() {
+        this.docInputValue = '';
+        this.selectedDocs = [];
     }
 }">
     <div class="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -205,8 +277,14 @@
                     @if(!empty($showSearchDocFilter))
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
                         <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">{{ $searchLabel ?? 'No. Dok' }}</label>
-                        <div style="flex: 1; min-width: 0;">
-                            <input type="text" name="q" value="{{ $search ?? '' }}" class="form-control" style="height: 40px !important; width: 100% !important;" placeholder="Cari {{ $searchLabel ?? 'No. Dokumen' }}...">
+                        <div style="flex: 1; min-width: 0; display: flex; gap: 6px; align-items: center;">
+                            <input type="text" name="q" x-model="docInputValue" class="form-control" style="height: 40px !important; flex: 1; min-width: 0;" placeholder="Pilih atau ketik {{ $searchLabel ?? 'No. Dokumen' }}...">
+                            <button type="button" @click="openDocModal()" class="btn btn-secondary" style="height: 40px !important; padding: 0 12px; flex-shrink: 0; white-space: nowrap;" title="Pilih {{ $searchLabel ?? 'No. Dokumen' }} dari Tabel">
+                                <i class="fa-solid fa-table-list"></i> Pilih
+                            </button>
+                            <button type="button" x-show="docInputValue" x-cloak @click="clearDocInput()" class="btn btn-secondary btn-icon" style="height: 40px !important; width: 40px !important; flex-shrink: 0;" title="Kosongkan">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
                         </div>
                     </div>
                     @endif
@@ -309,5 +387,85 @@
         </div>
     </div>
     @endif
+
+    {{-- Modal Pop-up Tabel Pilih Nomor Dokumen --}}
+    <div x-show="showDocModal" x-cloak
+         style="position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.55); padding: 16px;"
+         @keydown.escape.window="showDocModal = false">
+        <div @click.away="showDocModal = false"
+             style="background: #ffffff; border-radius: 12px; width: 100%; max-width: 780px; max-height: 82vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);">
+            <div style="padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #0f172a;">Pilih {{ $searchLabel ?? 'No. Dokumen' }}</h3>
+                    <div style="font-size: 12px; color: #64748b; margin-top: 2px;">Daftar dokumen otomatis mengikuti filter Periode, Customer/Gudang, dan Status yang dipilih.</div>
+                </div>
+                <button type="button" @click="showDocModal = false" style="background: none; border: none; font-size: 18px; color: #64748b; cursor: pointer;">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div style="padding: 12px 20px; border-bottom: 1px solid #f1f5f9; background: #f8fafc;">
+                <input type="text" x-model="docSearch" class="form-control" placeholder="Cari nomor dokumen, tanggal, customer, atau status...">
+            </div>
+            <div style="overflow-y: auto; flex: 1;">
+                <template x-if="docLoading">
+                    <div style="padding: 36px; text-align: center; color: #64748b;">
+                        <i class="fa-solid fa-spinner fa-spin" style="font-size: 20px; margin-bottom: 8px;"></i>
+                        <div>Memuat daftar dokumen...</div>
+                    </div>
+                </template>
+                <template x-if="!docLoading && docError">
+                    <div style="padding: 28px; text-align: center; color: #b91c1c;" x-text="docError"></div>
+                </template>
+                <template x-if="!docLoading && !docError">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                        <thead>
+                            <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 11px; text-transform: uppercase;">
+                                <th style="padding: 10px 14px; width: 44px; text-align: center;">
+                                    <input type="checkbox" :checked="isAllDocsSelected" @change="toggleAllDocs()" style="cursor: pointer;">
+                                </th>
+                                <th style="padding: 10px 14px; text-align: left;">{{ $searchLabel ?? 'No. Dokumen' }}</th>
+                                <th style="padding: 10px 14px; text-align: center; width: 110px;">Tanggal</th>
+                                <th style="padding: 10px 14px; text-align: left;">Customer / Gudang</th>
+                                <th style="padding: 10px 14px; text-align: center; width: 140px;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="d in filteredDocs" :key="d.number">
+                                <tr @click="toggleDoc(d.number)" style="border-bottom: 1px solid #f1f5f9; cursor: pointer;" :style="selectedDocs.includes(d.number) ? 'background:#eff6ff;' : ''">
+                                    <td style="padding: 10px 14px; text-align: center;">
+                                        <input type="checkbox" :checked="selectedDocs.includes(d.number)" @click.stop="toggleDoc(d.number)" style="cursor: pointer;">
+                                    </td>
+                                    <td style="padding: 10px 14px; font-weight: 700; color: #1d4ed8; font-family: monospace;" x-text="d.number"></td>
+                                    <td style="padding: 10px 14px; text-align: center; color: #475569;" x-text="d.date"></td>
+                                    <td style="padding: 10px 14px; color: #0f172a;" x-text="d.party"></td>
+                                    <td style="padding: 10px 14px; text-align: center;">
+                                        <span class="badge badge-pending" x-text="d.status"></span>
+                                    </td>
+                                </tr>
+                            </template>
+                            <template x-if="filteredDocs.length === 0">
+                                <tr>
+                                    <td colspan="5" style="padding: 32px; text-align: center; color: #64748b;">
+                                        Tidak ada dokumen yang sesuai filter saat ini.
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </template>
+            </div>
+            <div style="padding: 14px 20px; border-top: 1px solid #e2e8f0; background: #f8fafc; display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12.5px; color: #64748b;">
+                    <strong x-text="selectedDocs.length"></strong> dokumen dipilih
+                </span>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" @click="showDocModal = false" class="btn btn-secondary">Batal</button>
+                    <button type="button" @click="confirmDocSelection()" class="btn btn-primary">
+                        <i class="fa-solid fa-check"></i> Terapkan Pilihan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection

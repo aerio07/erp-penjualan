@@ -17,12 +17,89 @@ use App\Models\Warehouse;
 use App\Services\XlsxExportService;
 use App\Traits\ExportsPdfDocument;
 use App\Traits\HasListFilters;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class SalesReportController extends Controller
 {
     use HasListFilters, ExportsPdfDocument;
+
+    public function lookupDocuments(Request $request): JsonResponse
+    {
+        $docKey      = (string) $request->input('doc_key', 'so');
+        $dateFrom    = trim((string) $request->input('date_from', ''));
+        $dateTo      = trim((string) $request->input('date_to', ''));
+        $customerId  = trim((string) $request->input('customer_id', ''));
+        $warehouseId = trim((string) $request->input('warehouse_id', ''));
+        $status      = trim((string) $request->input('status', ''));
+
+        $items = match ($docKey) {
+            'so' => SalesOrder::with('customer')
+                ->when($dateFrom !== '', fn($q) => $q->whereDate('order_date', '>=', $dateFrom))
+                ->when($dateTo !== '', fn($q) => $q->whereDate('order_date', '<=', $dateTo))
+                ->when($customerId !== '', fn($q) => $q->where('customer_id', $customerId))
+                ->when($status !== '', fn($q) => $q->where('status', $status))
+                ->orderByDesc('order_date')
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get()
+                ->map(fn($r) => [
+                    'number' => $r->so_number,
+                    'date'   => $r->order_date?->format('d/m/Y') ?? '-',
+                    'party'  => $r->customer?->name ?? '-',
+                    'status' => $r->status_label,
+                ]),
+            'sj' => Delivery::with(['salesOrder.customer', 'warehouse'])
+                ->when($dateFrom !== '', fn($q) => $q->whereDate('delivery_date', '>=', $dateFrom))
+                ->when($dateTo !== '', fn($q) => $q->whereDate('delivery_date', '<=', $dateTo))
+                ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
+                ->when($warehouseId !== '', fn($q) => $q->where('warehouse_id', $warehouseId))
+                ->when($status !== '', fn($q) => $q->where('status', $status))
+                ->orderByDesc('delivery_date')
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get()
+                ->map(fn($r) => [
+                    'number' => $r->delivery_number,
+                    'date'   => $r->delivery_date?->format('d/m/Y') ?? '-',
+                    'party'  => ($r->recipient_name ?? $r->salesOrder?->customer?->name ?? '-') . ($r->warehouse ? ' · ' . $r->warehouse->name : ''),
+                    'status' => $r->status_label,
+                ]),
+            'si', 'recap', 'omset' => SalesInvoice::with('salesOrder.customer')
+                ->when($dateFrom !== '', fn($q) => $q->whereDate('invoice_date', '>=', $dateFrom))
+                ->when($dateTo !== '', fn($q) => $q->whereDate('invoice_date', '<=', $dateTo))
+                ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
+                ->when(
+                    $status !== '',
+                    fn($q) => $q->where('status', $status),
+                    fn($q) => $docKey === 'si' ? $q : $q->whereNotIn('status', ['draft'])
+                )
+                ->orderByDesc('invoice_date')
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get()
+                ->map(fn($r) => [
+                    'number' => $r->invoice_number,
+                    'date'   => $r->invoice_date?->format('d/m/Y') ?? '-',
+                    'party'  => $r->salesOrder?->customer?->name ?? '-',
+                    'status' => $r->status_label,
+                ]),
+            default => collect(),
+        };
+
+        return response()->json(['documents' => $items->values()]);
+    }
+
+    private function applyDocSearch($query, string $column, string $search): void
+    {
+        $parts = array_values(array_filter(array_map('trim', explode(',', $search)), fn($v) => $v !== ''));
+        if (count($parts) > 1) {
+            $query->whereIn($column, $parts);
+        } elseif (count($parts) === 1) {
+            $query->where($column, 'like', "%{$parts[0]}%");
+        }
+    }
 
     /**
      * Laporan Monitoring Fulfillment Sales Order (SO -> SJ -> Retur -> Invoice -> Pembayaran)
@@ -510,7 +587,7 @@ class SalesReportController extends Controller
             ->whereDate('order_date', '<=', $dateTo)
             ->when($customerId !== '', fn($q) => $q->where('customer_id', $customerId))
             ->when($status !== '', fn($q) => $q->where('status', $status))
-            ->when($search !== '', fn($q) => $q->where('so_number', 'like', "%{$search}%"))
+            ->when($search !== '', fn($q) => $this->applyDocSearch($q, 'so_number', $search))
             ->orderBy('order_date')
             ->orderBy('id')
             ->get();
@@ -638,7 +715,7 @@ class SalesReportController extends Controller
             ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
             ->when($warehouseId !== '', fn($q) => $q->where('warehouse_id', $warehouseId))
             ->when($status !== '', fn($q) => $q->where('status', $status))
-            ->when($search !== '', fn($q) => $q->where('delivery_number', 'like', "%{$search}%"))
+            ->when($search !== '', fn($q) => $this->applyDocSearch($q, 'delivery_number', $search))
             ->orderBy('delivery_date')
             ->orderBy('id')
             ->get();
@@ -741,7 +818,7 @@ class SalesReportController extends Controller
             ->whereDate('invoice_date', '<=', $dateTo)
             ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
             ->when($status !== '', fn($q) => $q->where('status', $status))
-            ->when($search !== '', fn($q) => $q->where('invoice_number', 'like', "%{$search}%"))
+            ->when($search !== '', fn($q) => $this->applyDocSearch($q, 'invoice_number', $search))
             ->orderBy('invoice_date')
             ->orderBy('id')
             ->get();
@@ -870,7 +947,7 @@ class SalesReportController extends Controller
     {
         $sis = SalesInvoice::with(['salesOrder.customer', 'items.product'])
             ->when($status !== '', fn($q) => $q->where('status', $status), fn($q) => $q->whereNotIn('status', ['draft']))
-            ->when($search !== '', fn($q) => $q->where('invoice_number', 'like', "%{$search}%"))
+            ->when($search !== '', fn($q) => $this->applyDocSearch($q, 'invoice_number', $search))
             ->whereDate('invoice_date', '>=', $dateFrom)
             ->whereDate('invoice_date', '<=', $dateTo)
             ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
@@ -1090,7 +1167,7 @@ class SalesReportController extends Controller
     {
         $sis = SalesInvoice::with(['salesOrder.customer', 'items.product'])
             ->when($status !== '', fn($q) => $q->where('status', $status), fn($q) => $q->whereNotIn('status', ['draft']))
-            ->when($search !== '', fn($q) => $q->where('invoice_number', 'like', "%{$search}%"))
+            ->when($search !== '', fn($q) => $this->applyDocSearch($q, 'invoice_number', $search))
             ->whereDate('invoice_date', '>=', $dateFrom)
             ->whereDate('invoice_date', '<=', $dateTo)
             ->when($customerId !== '', fn($q) => $q->whereHas('salesOrder', fn($so) => $so->where('customer_id', $customerId)))
