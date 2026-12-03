@@ -19,133 +19,7 @@
 @endphp
 
 @section('content')
-<div class="animate-in flex flex-col gap-6" x-data="{
-    errorMsg: '',
-    getValues() {
-        const form = this.$refs.filterForm;
-        return {
-            reportType: form?.querySelector('[name=report_type]')?.value || 'summary',
-            dateFrom: form?.querySelector('[name=date_from]')?.value || '',
-            dateTo: form?.querySelector('[name=date_to]')?.value || '',
-            supplierId: form?.querySelector('[name=supplier_id]')?.value || '',
-            warehouseId: form?.querySelector('[name=warehouse_id]')?.value || '',
-            status: form?.querySelector('[name=status]')?.value || '',
-            q: form?.querySelector('[name=q]')?.value || '',
-        };
-    },
-    validateInputs() {
-        const { dateFrom, dateTo } = this.getValues();
-        if (!dateFrom || !dateTo) {
-            this.errorMsg = 'Tanggal Mulai (Start) dan Tanggal Akhir (End) wajib diisi terlebih dahulu.';
-            return false;
-        }
-        if (dateFrom > dateTo) {
-            this.errorMsg = 'Tanggal Mulai tidak boleh lebih besar dari Tanggal Akhir.';
-            return false;
-        }
-        this.errorMsg = '';
-        return true;
-    },
-    get queryParams() {
-        const { reportType, dateFrom, dateTo, supplierId, warehouseId, status, q } = this.getValues();
-        return new URLSearchParams({
-            report_type: reportType,
-            date_from: dateFrom,
-            date_to: dateTo,
-            supplier_id: supplierId,
-            warehouse_id: warehouseId,
-            status: status,
-            q: q,
-        }).toString();
-    },
-    submitView(e) {
-        if (!this.validateInputs()) {
-            e.preventDefault();
-            return false;
-        }
-        return true;
-    },
-    exportPdf() {
-        if (!this.validateInputs()) return;
-        window.open('{{ route($pdfRoute) }}?' + this.queryParams, '_blank');
-    },
-    exportExcel() {
-        if (!this.validateInputs()) return;
-        window.location.href = '{{ route($excelRoute) }}?' + this.queryParams;
-    },
-    showDocModal: false,
-    docLoading: false,
-    docError: '',
-    docList: [],
-    docSearch: '',
-    selectedDocs: [],
-    docInputValue: @json($search ?? ''),
-    get filteredDocs() {
-        const kw = (this.docSearch || '').trim().toLowerCase();
-        if (!kw) return this.docList;
-        return this.docList.filter(d =>
-            (d.number || '').toLowerCase().includes(kw) ||
-            (d.date || '').toLowerCase().includes(kw) ||
-            (d.party || '').toLowerCase().includes(kw) ||
-            (d.status || '').toLowerCase().includes(kw)
-        );
-    },
-    get isAllDocsSelected() {
-        return this.filteredDocs.length > 0 && this.filteredDocs.every(d => this.selectedDocs.includes(d.number));
-    },
-    toggleAllDocs() {
-        if (this.isAllDocsSelected) {
-            const rm = new Set(this.filteredDocs.map(d => d.number));
-            this.selectedDocs = this.selectedDocs.filter(n => !rm.has(n));
-        } else {
-            this.filteredDocs.forEach(d => {
-                if (!this.selectedDocs.includes(d.number)) this.selectedDocs.push(d.number);
-            });
-        }
-    },
-    toggleDoc(num) {
-        const idx = this.selectedDocs.indexOf(num);
-        if (idx === -1) this.selectedDocs.push(num);
-        else this.selectedDocs.splice(idx, 1);
-    },
-    async openDocModal() {
-        const { dateFrom, dateTo, supplierId, warehouseId, status, q } = this.getValues();
-        this.selectedDocs = (q || '').split(',').map(s => s.trim()).filter(Boolean);
-        this.docSearch = '';
-        this.docError = '';
-        this.docLoading = true;
-        this.showDocModal = true;
-        try {
-            const qs = new URLSearchParams({
-                doc_key: '{{ $docKey }}',
-                date_from: dateFrom,
-                date_to: dateTo,
-                supplier_id: supplierId,
-                warehouse_id: warehouseId,
-                status: status,
-            }).toString();
-            const res = await fetch('{{ route('purchase.reports.lookup-documents') }}?' + qs, {
-                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
-            });
-            if (!res.ok) throw new Error('Gagal memuat daftar dokumen.');
-            const json = await res.json();
-            this.docList = json.documents || [];
-        } catch (err) {
-            this.docError = err.message || 'Terjadi kesalahan saat mengambil data.';
-            this.docList = [];
-        } finally {
-            this.docLoading = false;
-        }
-    },
-    confirmDocSelection() {
-        this.docInputValue = this.selectedDocs.join(', ');
-        this.showDocModal = false;
-    },
-    clearDocInput() {
-        this.docInputValue = '';
-        this.selectedDocs = [];
-    }
-}">
+<div class="animate-in flex flex-col gap-6" x-data="purchaseDocumentReport()">
     <div class="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
             <h1>{{ $reportTitle }}</h1>
@@ -239,14 +113,14 @@
                     @if(!empty($showSearchDocFilter))
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
                         <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">{{ $searchLabel ?? 'No. Dok' }}</label>
-                        <div style="flex: 1; min-width: 0; display: flex; gap: 6px; align-items: center;">
-                            <input type="text" name="q" x-model="docInputValue" class="form-control" style="height: 40px !important; flex: 1; min-width: 0;" placeholder="Pilih atau ketik {{ $searchLabel ?? 'No. Dokumen' }}...">
-                            <button type="button" @click="openDocModal()" class="btn btn-secondary" style="height: 40px !important; padding: 0 12px; flex-shrink: 0; white-space: nowrap;" title="Pilih {{ $searchLabel ?? 'No. Dokumen' }} dari Tabel">
-                                <i class="fa-solid fa-table-list"></i> Pilih
-                            </button>
-                            <button type="button" x-show="docInputValue" x-cloak @click="clearDocInput()" class="btn btn-secondary btn-icon" style="height: 40px !important; width: 40px !important; flex-shrink: 0;" title="Kosongkan">
+                        <div style="flex: 1; min-width: 0; position: relative;">
+                            <input type="text" name="q" x-model="docInputValue" readonly @click="openDocModal()" class="form-control" style="height: 40px !important; width: 100% !important; cursor: pointer; background: #ffffff; padding-right: 34px;" placeholder="Klik untuk pilih {{ $searchLabel ?? 'No. Dokumen' }}...">
+                            <button type="button" x-show="docInputValue" x-cloak @click.stop="clearDocInput()" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #64748b; cursor: pointer; padding: 2px 4px;" title="Kosongkan">
                                 <i class="fa-solid fa-xmark"></i>
                             </button>
+                            <span x-show="!docInputValue" @click="openDocModal()" style="position: absolute; right: 11px; top: 50%; transform: translateY(-50%); color: #94a3b8; cursor: pointer; pointer-events: none;">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                            </span>
                         </div>
                     </div>
                     @endif
@@ -360,8 +234,12 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <div style="padding: 12px 20px; border-bottom: 1px solid #f1f5f9; background: #f8fafc;">
-                <input type="text" x-model="docSearch" class="form-control" placeholder="Cari nomor dokumen, tanggal, pihak terkait, atau status...">
+            <div style="padding: 12px 20px; border-bottom: 1px solid #f1f5f9; background: #f8fafc; display: flex; gap: 10px; align-items: center;">
+                <input type="text" x-model="docSearch" class="form-control" style="flex: 1;" placeholder="Cari nomor dokumen, tanggal, pihak terkait, atau status...">
+                <button type="button" @click="toggleAllDocs()" class="btn btn-secondary btn-sm" style="white-space: nowrap; height: 38px;">
+                    <i class="fa-solid fa-check-double"></i>
+                    <span x-text="isAllDocsSelected ? 'Batal Pilih Semua' : 'Pilih Semua'"></span>
+                </button>
             </div>
             <div style="overflow-y: auto; flex: 1;">
                 <template x-if="docLoading">
@@ -425,4 +303,136 @@
         </div>
     </div>
 </div>
+
+<script>
+function purchaseDocumentReport() {
+    return {
+        errorMsg: '',
+        getValues() {
+            const form = this.$refs.filterForm;
+            return {
+                reportType: form?.querySelector('[name=report_type]')?.value || 'summary',
+                dateFrom: form?.querySelector('[name=date_from]')?.value || '',
+                dateTo: form?.querySelector('[name=date_to]')?.value || '',
+                supplierId: form?.querySelector('[name=supplier_id]')?.value || '',
+                warehouseId: form?.querySelector('[name=warehouse_id]')?.value || '',
+                status: form?.querySelector('[name=status]')?.value || '',
+                q: form?.querySelector('[name=q]')?.value || '',
+            };
+        },
+        validateInputs() {
+            const { dateFrom, dateTo } = this.getValues();
+            if (!dateFrom || !dateTo) {
+                this.errorMsg = 'Tanggal Mulai (Start) dan Tanggal Akhir (End) wajib diisi terlebih dahulu.';
+                return false;
+            }
+            if (dateFrom > dateTo) {
+                this.errorMsg = 'Tanggal Mulai tidak boleh lebih besar dari Tanggal Akhir.';
+                return false;
+            }
+            this.errorMsg = '';
+            return true;
+        },
+        get queryParams() {
+            const { reportType, dateFrom, dateTo, supplierId, warehouseId, status, q } = this.getValues();
+            return new URLSearchParams({
+                report_type: reportType,
+                date_from: dateFrom,
+                date_to: dateTo,
+                supplier_id: supplierId,
+                warehouse_id: warehouseId,
+                status: status,
+                q: q,
+            }).toString();
+        },
+        submitView(e) {
+            if (!this.validateInputs()) {
+                e.preventDefault();
+                return false;
+            }
+            return true;
+        },
+        exportPdf() {
+            if (!this.validateInputs()) return;
+            window.open('{{ route($pdfRoute, [], false) }}?' + this.queryParams, '_blank');
+        },
+        exportExcel() {
+            if (!this.validateInputs()) return;
+            window.location.href = '{{ route($excelRoute, [], false) }}?' + this.queryParams;
+        },
+        showDocModal: false,
+        docLoading: false,
+        docError: '',
+        docList: [],
+        docSearch: '',
+        selectedDocs: [],
+        docInputValue: @json($search ?? ''),
+        get filteredDocs() {
+            const kw = (this.docSearch || '').trim().toLowerCase();
+            if (!kw) return this.docList;
+            return this.docList.filter(d =>
+                (d.number || '').toLowerCase().includes(kw) ||
+                (d.date || '').toLowerCase().includes(kw) ||
+                (d.party || '').toLowerCase().includes(kw) ||
+                (d.status || '').toLowerCase().includes(kw)
+            );
+        },
+        get isAllDocsSelected() {
+            return this.filteredDocs.length > 0 && this.filteredDocs.every(d => this.selectedDocs.includes(d.number));
+        },
+        toggleAllDocs() {
+            if (this.isAllDocsSelected) {
+                const rm = new Set(this.filteredDocs.map(d => d.number));
+                this.selectedDocs = this.selectedDocs.filter(n => !rm.has(n));
+            } else {
+                this.filteredDocs.forEach(d => {
+                    if (!this.selectedDocs.includes(d.number)) this.selectedDocs.push(d.number);
+                });
+            }
+        },
+        toggleDoc(num) {
+            const idx = this.selectedDocs.indexOf(num);
+            if (idx === -1) this.selectedDocs.push(num);
+            else this.selectedDocs.splice(idx, 1);
+        },
+        async openDocModal() {
+            const { dateFrom, dateTo, supplierId, warehouseId, status, q } = this.getValues();
+            this.selectedDocs = (q || '').split(',').map(s => s.trim()).filter(Boolean);
+            this.docSearch = '';
+            this.docError = '';
+            this.docLoading = true;
+            this.showDocModal = true;
+            try {
+                const qs = new URLSearchParams({
+                    doc_key: '{{ $docKey }}',
+                    date_from: dateFrom,
+                    date_to: dateTo,
+                    supplier_id: supplierId,
+                    warehouse_id: warehouseId,
+                    status: status,
+                }).toString();
+                const res = await fetch('{{ route('purchase.reports.lookup-documents', [], false) }}?' + qs, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!res.ok) throw new Error('Gagal memuat daftar dokumen.');
+                const json = await res.json();
+                this.docList = json.documents || [];
+            } catch (err) {
+                this.docError = err.message || 'Terjadi kesalahan saat mengambil data.';
+                this.docList = [];
+            } finally {
+                this.docLoading = false;
+            }
+        },
+        confirmDocSelection() {
+            this.docInputValue = this.selectedDocs.join(', ');
+            this.showDocModal = false;
+        },
+        clearDocInput() {
+            this.docInputValue = '';
+            this.selectedDocs = [];
+        }
+    };
+}
+</script>
 @endsection
