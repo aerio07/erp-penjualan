@@ -16,7 +16,7 @@
         <tr>
             <td colspan="8" style="border: none;">
                 Status Saldo: {{ $scopeLabel }} |
-                Per Tanggal: {{ \Carbon\Carbon::parse($asOfDate)->format('d/m/Y') }} |
+                Periode: {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }} |
                 Vendor: {{ $selectedSupplier ? $selectedSupplier->name : 'Semua Vendor' }}
             </td>
         </tr>

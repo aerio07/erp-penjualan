@@ -10,26 +10,31 @@
         const form = this.$refs.filterForm;
         return {
             scope: form?.querySelector('[name=scope]')?.value || '',
-            asOfDate: form?.querySelector('[name=as_of_date]')?.value || '',
+            dateFrom: form?.querySelector('[name=date_from]')?.value || '',
+            dateTo: form?.querySelector('[name=date_to]')?.value || '',
             supplierId: form?.querySelector('[name=supplier_id]')?.value || '',
         };
     },
     validateInputs() {
-        const { scope, asOfDate } = this.getValues();
+        const { scope, dateFrom, dateTo } = this.getValues();
         if (!scope) {
             this.errorMsg = 'Status Saldo wajib dipilih terlebih dahulu.';
             return false;
         }
-        if (!asOfDate) {
-            this.errorMsg = 'Per Tanggal wajib diisi terlebih dahulu.';
+        if (!dateFrom || !dateTo) {
+            this.errorMsg = 'Tanggal Mulai (Start) dan Tanggal Akhir (End) wajib diisi terlebih dahulu.';
+            return false;
+        }
+        if (dateFrom > dateTo) {
+            this.errorMsg = 'Tanggal Mulai tidak boleh lebih besar dari Tanggal Akhir.';
             return false;
         }
         this.errorMsg = '';
         return true;
     },
     get queryParams() {
-        const { scope, asOfDate, supplierId } = this.getValues();
-        const params = { scope, as_of_date: asOfDate };
+        const { scope, dateFrom, dateTo, supplierId } = this.getValues();
+        const params = { scope, date_from: dateFrom, date_to: dateTo };
         if (supplierId) params.supplier_id = supplierId;
         return new URLSearchParams(params).toString();
     },
@@ -86,11 +91,12 @@
                         </div>
                     </div>
 
-                    {{-- Tengah: Per Tanggal --}}
+                    {{-- Tengah: Period --}}
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: auto !important; min-width: 88px; white-space: nowrap; margin-bottom: 0 !important; flex-shrink: 0;">Per Tanggal <span style="color:#ef4444; font-weight:700;">*</span></label>
-                        <div style="flex: 1; min-width: 0;">
-                            <input type="date" name="as_of_date" value="{{ $asOfDate }}" class="form-control" style="height: 40px !important; width: 100% !important;">
+                        <label class="form-label" style="width: auto !important; min-width: 68px; white-space: nowrap; margin-bottom: 0 !important; flex-shrink: 0;">Period <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <div style="flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+                            <input type="date" name="date_from" value="{{ $dateFrom }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Mulai">
+                            <input type="date" name="date_to" value="{{ $dateTo }}" class="form-control" style="height: 40px !important; width: 100% !important;" title="Tanggal Akhir">
                         </div>
                     </div>
 
@@ -182,7 +188,7 @@
         <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <h3>Daftar Rekap Hutang per Vendor</h3>
             <span style="font-size:12px; color:var(--text-secondary);">
-                Per Tanggal: {{ \Carbon\Carbon::parse($asOfDate)->format('d/m/Y') }}
+                Periode: {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}
                 &bull; {{ $selectedSupplier ? 'Vendor: ' . $selectedSupplier->name : 'Semua Vendor' }}
                 &bull; {{ $suppliers->count() }} vendor
             </span>

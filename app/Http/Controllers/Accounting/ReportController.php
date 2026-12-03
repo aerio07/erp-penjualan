@@ -1665,26 +1665,26 @@ class ReportController extends Controller
 
     public function payablesByVendorPdf(Request $request)
     {
-        if (!in_array((string) $request->input('scope', ''), ['outstanding', 'all'], true)) {
+        if (!in_array((string) $request->input('scope', ''), ['outstanding', 'all'], true) || !$request->filled('date_from') || !$request->filled('date_to')) {
             return redirect()->route('accounting.reports.payables-by-vendor')
-                ->with('error', 'Silakan pilih Status Saldo terlebih dahulu.');
+                ->with('error', 'Silakan pilih Status Saldo dan Periode terlebih dahulu.');
         }
 
         $data = $this->payablesByVendorData($request, true);
-        $filename = 'Laporan-Rekap-Hutang-Vendor-' . date('Y-m-d');
+        $filename = "Laporan-Rekap-Hutang-Vendor-{$data['dateFrom']}-sd-{$data['dateTo']}";
 
         return $this->streamPdf('pdf.accounting-payables-by-vendor', $data, $filename, 'a4', 'landscape');
     }
 
     public function payablesByVendorExcel(Request $request)
     {
-        if (!in_array((string) $request->input('scope', ''), ['outstanding', 'all'], true)) {
+        if (!in_array((string) $request->input('scope', ''), ['outstanding', 'all'], true) || !$request->filled('date_from') || !$request->filled('date_to')) {
             return redirect()->route('accounting.reports.payables-by-vendor')
-                ->with('error', 'Silakan pilih Status Saldo terlebih dahulu.');
+                ->with('error', 'Silakan pilih Status Saldo dan Periode terlebih dahulu.');
         }
 
         $data = $this->payablesByVendorData($request, true);
-        $filename = 'Laporan-Rekap-Hutang-Vendor-' . date('Y-m-d') . '.xls';
+        $filename = "Laporan-Rekap-Hutang-Vendor-{$data['dateFrom']}-sd-{$data['dateTo']}.xlsx";
 
         $html = view('accounting.l_reports.payables-by-vendor-excel', $data)->render();
 
@@ -1696,10 +1696,10 @@ class ReportController extends Controller
         $allSuppliers = Supplier::orderBy('name')->get(['id', 'code', 'name']);
         $supplierId   = (string) $request->input('supplier_id', '');
         $scope        = (string) $request->input('scope', '');
-        $asOfDateRaw  = trim((string) $request->input('as_of_date', date('Y-m-d')));
-        $asOfDate     = $asOfDateRaw !== '' ? Carbon::parse($asOfDateRaw)->toDateString() : date('Y-m-d');
+        $dateFrom     = (string) $request->input('date_from', '');
+        $dateTo       = (string) $request->input('date_to', '');
         $validScope   = in_array($scope, ['outstanding', 'all'], true);
-        $hasViewed    = ($forceLoad || $request->boolean('view')) && $validScope;
+        $hasViewed    = ($forceLoad || $request->boolean('view')) && $validScope && $dateFrom !== '' && $dateTo !== '';
 
         $selectedSupplier = $supplierId !== '' ? $allSuppliers->firstWhere('id', (int) $supplierId) : null;
         $scopeLabel = match ($scope) {
@@ -1716,7 +1716,8 @@ class ReportController extends Controller
                 'selectedSupplier'     => $selectedSupplier,
                 'scope'                => $scope,
                 'scopeLabel'           => $scopeLabel,
-                'asOfDate'             => $asOfDate,
+                'dateFrom'             => $dateFrom,
+                'dateTo'               => $dateTo,
                 'suppliers'            => collect(),
                 'totalVendors'         => 0,
                 'totalAllPayable'      => 0.0,
@@ -1726,11 +1727,12 @@ class ReportController extends Controller
             ];
         }
 
-        $asOfCarbon = Carbon::parse($asOfDate)->startOfDay();
+        $asOfCarbon = Carbon::parse($dateTo)->startOfDay();
 
-        $query = Supplier::with(['purchaseInvoices' => function ($q) use ($asOfDate) {
+        $query = Supplier::with(['purchaseInvoices' => function ($q) use ($dateFrom, $dateTo) {
             $q->where('purchase_invoices.status', '!=', 'draft')
-              ->whereDate('purchase_invoices.invoice_date', '<=', $asOfDate)
+              ->whereDate('purchase_invoices.invoice_date', '>=', $dateFrom)
+              ->whereDate('purchase_invoices.invoice_date', '<=', $dateTo)
               ->with(['payments', 'items', 'debitNoteInvoices.debitNote', 'creditNoteInvoices.creditNote']);
         }]);
 
@@ -1741,16 +1743,16 @@ class ReportController extends Controller
         $overduePayableAmount = 0.0;
         $overdueInvoicesCount = 0;
 
-        $suppliers = $query->orderBy('name')->get()->map(function ($supplier) use ($asOfDate, $asOfCarbon, &$overduePayableAmount, &$overdueInvoicesCount) {
-            $openInvoices = $supplier->purchaseInvoices->map(function ($inv) use ($asOfDate) {
+        $suppliers = $query->orderBy('name')->get()->map(function ($supplier) use ($dateTo, $asOfCarbon, &$overduePayableAmount, &$overdueInvoicesCount) {
+            $openInvoices = $supplier->purchaseInvoices->map(function ($inv) use ($dateTo) {
                 $paidAsOf = (float) $inv->payments
-                    ->filter(fn ($p) => $p->status !== \App\Enums\PaymentStatus::Draft && ($p->payment_date?->toDateString() ?? '') <= $asOfDate)
+                    ->filter(fn ($p) => $p->status !== \App\Enums\PaymentStatus::Draft && ($p->payment_date?->toDateString() ?? '') <= $dateTo)
                     ->sum('amount');
                 $dnAsOf = (float) $inv->debitNoteInvoices
-                    ->filter(fn ($dni) => $dni->debitNote && $dni->debitNote->status === 'posted' && ($dni->debitNote->dn_date?->toDateString() ?? '') <= $asOfDate)
+                    ->filter(fn ($dni) => $dni->debitNote && $dni->debitNote->status === 'posted' && ($dni->debitNote->dn_date?->toDateString() ?? '') <= $dateTo)
                     ->sum('dn_amount');
                 $cnAsOf = (float) $inv->creditNoteInvoices
-                    ->filter(fn ($cni) => $cni->creditNote && $cni->creditNote->status === 'posted' && ($cni->creditNote->cn_date?->toDateString() ?? '') <= $asOfDate)
+                    ->filter(fn ($cni) => $cni->creditNote && $cni->creditNote->status === 'posted' && ($cni->creditNote->cn_date?->toDateString() ?? '') <= $dateTo)
                     ->sum('cn_amount');
 
                 $inv->as_of_outstanding = max(0, round((float) $inv->effective_total_amount - $paidAsOf - $dnAsOf - $cnAsOf, 2));
@@ -1793,7 +1795,8 @@ class ReportController extends Controller
             'selectedSupplier'     => $selectedSupplier,
             'scope'                => $scope,
             'scopeLabel'           => $scopeLabel,
-            'asOfDate'             => $asOfDate,
+            'dateFrom'             => $dateFrom,
+            'dateTo'               => $dateTo,
             'suppliers'            => $suppliers,
             'totalVendors'         => $suppliers->count(),
             'totalAllPayable'      => (float) $suppliers->sum('total_payable'),
