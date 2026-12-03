@@ -73,10 +73,10 @@
             <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.payables') }}" @submit="submitView($event)" novalidate>
                 <input type="hidden" name="view" value="1">
 
-                <div class="form-row form-row-3" style="margin-bottom: 18px; align-items: center;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 18px; margin-bottom: 18px; align-items: center;">
                     {{-- Kiri: Type (SUMMARY / DETAIL) --}}
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Type <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <label class="form-label" style="width: auto !important; min-width: 68px; white-space: nowrap; margin-bottom: 0 !important; flex-shrink: 0;">Type <span style="color:#ef4444; font-weight:700;">*</span></label>
                         <div style="flex: 1; min-width: 0;">
                             <select name="report_type" class="form-control" style="height: 40px !important; width: 100% !important;">
                                 <option value="">-- Pilih Tipe --</option>
@@ -88,7 +88,7 @@
 
                     {{-- Tengah: Supplier (Searchable, Opsional) --}}
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Supplier</label>
+                        <label class="form-label" style="width: auto !important; min-width: 78px; white-space: nowrap; margin-bottom: 0 !important; flex-shrink: 0;">Supplier</label>
                         <div style="flex: 1; min-width: 0;">
                             <x-searchable-select
                                 name="supplier_id"
@@ -102,7 +102,7 @@
 
                     {{-- Kanan: Umur (Aging, Opsional) --}}
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Umur</label>
+                        <label class="form-label" style="width: auto !important; min-width: 54px; white-space: nowrap; margin-bottom: 0 !important; flex-shrink: 0;">Umur</label>
                         <div style="flex: 1; min-width: 0;">
                             <select name="aging_bucket" class="form-control" style="height: 40px !important; width: 100% !important;">
                                 <option value="ALL" {{ $agingBucket === 'ALL' ? 'selected' : '' }}>Semua Umur</option>

@@ -142,6 +142,18 @@
                         <span>Total Dibayar</span>
                         <span>Rp {{ number_format($invoice->total_paid, 0, ',', '.') }}</span>
                     </div>
+                    @if($invoice->total_debit_note_amount > 0)
+                    <div style="display:flex; justify-content:space-between; color:var(--danger);">
+                        <span>Potongan Debit Note</span>
+                        <span>- Rp {{ number_format($invoice->total_debit_note_amount, 0, ',', '.') }}</span>
+                    </div>
+                    @endif
+                    @if($invoice->total_credit_note_amount > 0)
+                    <div style="display:flex; justify-content:space-between; color:var(--danger);">
+                        <span>Potongan Credit Note</span>
+                        <span>- Rp {{ number_format($invoice->total_credit_note_amount, 0, ',', '.') }}</span>
+                    </div>
+                    @endif
                     <div style="display:flex; justify-content:space-between; font-size:16px; font-weight:700; color:{{ $invoice->outstanding_amount > 0 ? 'var(--danger)' : 'var(--success)' }};">
                         <span>Sisa Hutang</span>
                         <span>Rp {{ number_format($invoice->outstanding_amount, 0, ',', '.') }}</span>

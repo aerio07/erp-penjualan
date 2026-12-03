@@ -2079,9 +2079,12 @@ class ReportController extends Controller
                 'selectedSupplier'    => null,
                 'totalInvoiceAmount'  => 0.0,
                 'totalReversedAmount' => 0.0,
-                'totalPaidAmount'     => 0.0,
-                'totalUpcomingAmount' => 0.0,
-                'totalUpcomingCount'  => 0,
+                'totalPaidAmount'      => 0.0,
+                'totalUpcomingAmount'  => 0.0,
+                'totalUpcomingCount'   => 0,
+                'dueWithin7DaysAmount' => 0.0,
+                'dueWithin7DaysCount'  => 0,
+                'avgDaysRemaining'     => 0,
             ];
         }
 
@@ -2120,20 +2123,25 @@ class ReportController extends Controller
             ->filter(fn ($inv) => $inv->outstanding_amount > 0.01)
             ->values();
 
+        $dueWithin7Days = $invoices->filter(fn ($inv) => $inv->days_remaining <= 7);
+
         return [
-            'hasViewed'           => true,
-            'suppliers'           => $suppliers,
-            'supplierId'          => $supplierId,
-            'days'                => $isAll ? 'all' : $daysNum,
-            'daysLabel'           => $isAll ? 'Semua Periode Mendatang' : ($daysNum . ' Hari ke Depan'),
-            'search'              => $search,
-            'invoices'            => $invoices,
-            'selectedSupplier'    => $selectedSupplier,
-            'totalInvoiceAmount'  => (float) $invoices->sum('total_amount'),
-            'totalReversedAmount' => (float) $invoices->sum('total_reversed_amount'),
-            'totalPaidAmount'     => (float) $invoices->sum('total_paid'),
-            'totalUpcomingAmount' => (float) $invoices->sum('outstanding_amount'),
-            'totalUpcomingCount'  => $invoices->count(),
+            'hasViewed'            => true,
+            'suppliers'            => $suppliers,
+            'supplierId'           => $supplierId,
+            'days'                 => $isAll ? 'all' : $daysNum,
+            'daysLabel'            => $isAll ? 'Semua Periode Mendatang' : ($daysNum . ' Hari ke Depan'),
+            'search'               => $search,
+            'invoices'             => $invoices,
+            'selectedSupplier'     => $selectedSupplier,
+            'totalInvoiceAmount'   => (float) $invoices->sum('total_amount'),
+            'totalReversedAmount'  => (float) $invoices->sum('total_reversed_amount'),
+            'totalPaidAmount'      => (float) $invoices->sum('total_paid'),
+            'totalUpcomingAmount'  => (float) $invoices->sum('outstanding_amount'),
+            'totalUpcomingCount'   => $invoices->count(),
+            'dueWithin7DaysAmount' => (float) $dueWithin7Days->sum('outstanding_amount'),
+            'dueWithin7DaysCount'  => $dueWithin7Days->count(),
+            'avgDaysRemaining'     => $invoices->isNotEmpty() ? (int) round($invoices->avg('days_remaining')) : 0,
         ];
     }
 

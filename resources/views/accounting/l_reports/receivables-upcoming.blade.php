@@ -51,18 +51,6 @@
             <h1>Piutang Jatuh Tempo</h1>
             <p>Daftar tagihan penjualan yang mendekati jatuh tempo (belum telat) untuk tindakan penagihan proaktif</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-            @can('accounting.reports.cash-forecast.view')
-            <a href="{{ route('accounting.reports.cash-forecast') }}" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-chart-line"></i> Proyeksi Kas
-            </a>
-            @endcan
-            @can('accounting.reports.receivables.view')
-            <a href="{{ route('accounting.reports.receivables') }}" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-clock-rotate-left"></i> Umur Piutang (AR Aging)
-            </a>
-            @endcan
-        </div>
     </div>
 
     @if(session('error'))
@@ -85,7 +73,7 @@
                 <div class="form-row form-row-3" style="margin-bottom: 18px; align-items: center;">
                     {{-- Kiri: Rentang Jatuh Tempo --}}
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 90px !important; margin-bottom: 0 !important; flex-shrink: 0;">Jatuh Tempo <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <label class="form-label" style="width: auto !important; min-width: 105px; white-space: nowrap; margin-bottom: 0 !important; flex-shrink: 0;">Jatuh Tempo <span style="color:#ef4444; font-weight:700;">*</span></label>
                         <div style="flex: 1; min-width: 0;">
                             <select name="days" class="form-control" style="height: 40px !important; width: 100% !important;">
                                 <option value="">-- Pilih Rentang --</option>
@@ -270,10 +258,10 @@
                                 Rp {{ number_format($inv->total_amount, 0, ',', '.') }}
                             </td>
                             <td style="text-align: right; color: #dc2626;">
-                                {{ $inv->total_reversed_amount > 0 ? '- Rp ' . number_format($inv->total_reversed_amount, 0, ',', '.') : '-' }}
+                                {{ $inv->total_reversed_amount > 0 ? 'Rp ' . number_format($inv->total_reversed_amount, 0, ',', '.') : '–' }}
                             </td>
                             <td style="text-align: right; color: #059669;">
-                                {{ $inv->total_paid > 0 ? '- Rp ' . number_format($inv->total_paid, 0, ',', '.') : '-' }}
+                                {{ $inv->total_paid > 0 ? 'Rp ' . number_format($inv->total_paid, 0, ',', '.') : '–' }}
                             </td>
                             <td style="text-align: right; font-weight: 700; color: #0284c7; font-size: 13.5px;">
                                 Rp {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
@@ -300,8 +288,8 @@
                     <tr style="background: #f1f5f9; font-weight: 800;">
                         <td colspan="5" style="text-align: right;">TOTAL KESELURUHAN:</td>
                         <td style="text-align: right;">Rp {{ number_format($totalInvoiceAmount, 0, ',', '.') }}</td>
-                        <td style="text-align: right; color: #dc2626;">- Rp {{ number_format($totalReversedAmount, 0, ',', '.') }}</td>
-                        <td style="text-align: right; color: #059669;">- Rp {{ number_format($totalPaidAmount, 0, ',', '.') }}</td>
+                        <td style="text-align: right; color: #dc2626;">{{ $totalReversedAmount > 0 ? 'Rp ' . number_format($totalReversedAmount, 0, ',', '.') : '–' }}</td>
+                        <td style="text-align: right; color: #059669;">{{ $totalPaidAmount > 0 ? 'Rp ' . number_format($totalPaidAmount, 0, ',', '.') : '–' }}</td>
                         <td style="text-align: right; color: #0284c7; font-size: 14px;">Rp {{ number_format($totalUpcomingAmount, 0, ',', '.') }}</td>
                         <td></td>
                     </tr>
