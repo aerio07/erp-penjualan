@@ -23,41 +23,21 @@ class PurchaseReportController extends Controller
     use HasListFilters, ExportsPdfDocument;
 
     /**
-     * Laporan Monitoring Fulfillment Purchase Order (PO -> LPB -> Retur -> Invoice -> Pembayaran)
+     * Report PO Status (Summary & Detail, tampilan seragam dengan Report PO)
      */
     public function fulfillment(Request $request): View
     {
-        return view('purchase.reports.fulfillment', $this->fulfillmentData($request));
+        return view('purchase.reports.document-report', $this->buildDocumentReportData($request, 'po_status'));
     }
 
     public function fulfillmentPdf(Request $request)
     {
-        if (!$request->filled('date_from') || !$request->filled('date_to')) {
-            return redirect()->route('purchase.reports.fulfillment')
-                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
-        }
-
-        $data = $this->fulfillmentData($request, true);
-        $typeSlug = $data['reportType'] === 'detail' ? 'Detail' : 'Summary';
-        $filename = "Report-PO-Status-{$typeSlug}-{$data['dateFrom']}-sd-{$data['dateTo']}";
-
-        return $this->streamPdf('pdf.purchase-fulfillment', $data, $filename, 'a4', 'landscape');
+        return $this->exportDocumentReportPdf($request, 'po_status', 'purchase.reports.fulfillment');
     }
 
     public function fulfillmentExcel(Request $request)
     {
-        if (!$request->filled('date_from') || !$request->filled('date_to')) {
-            return redirect()->route('purchase.reports.fulfillment')
-                ->with('error', 'Silakan isi Tanggal Mulai dan Tanggal Akhir terlebih dahulu.');
-        }
-
-        $data = $this->fulfillmentData($request, true);
-        $typeSlug = $data['reportType'] === 'detail' ? 'Detail' : 'Summary';
-        $filename = "Report-PO-Status-{$typeSlug}-{$data['dateFrom']}-sd-{$data['dateTo']}.xlsx";
-
-        $html = view('purchase.reports.fulfillment-excel', $data)->render();
-
-        return app(XlsxExportService::class)->downloadFromHtml($html, $filename, 'PO Status');
+        return $this->exportDocumentReportExcel($request, 'po_status', 'purchase.reports.fulfillment');
     }
 
     private function fulfillmentData(Request $request, bool $forceLoad = false): array
@@ -542,6 +522,16 @@ class PurchaseReportController extends Controller
                 'showSupplierFilter'  => true,
                 'showWarehouseFilter' => false,
             ],
+            'po_status' => [
+                'title'               => 'Report PO Status',
+                'subtitle'            => 'Monitoring status pemenuhan Purchase Order (Order, Penerimaan PB, Retur, Tagihan & Pembayaran)',
+                'route'               => 'purchase.reports.fulfillment',
+                'pdfRoute'            => 'purchase.reports.fulfillment.pdf',
+                'excelRoute'          => 'purchase.reports.fulfillment.excel',
+                'permission'          => 'purchase.reports.fulfillment.view',
+                'showSupplierFilter'  => true,
+                'showWarehouseFilter' => false,
+            ],
             'pb' => [
                 'title'               => 'Report Penerimaan Barang (PB)',
                 'subtitle'            => 'Rekapitulasi penerimaan barang dari supplier berdasarkan periode',
@@ -573,10 +563,11 @@ class PurchaseReportController extends Controller
 
         if ($hasViewed) {
             [$columns, $rows, $totals] = match ($docKey) {
-                'pr' => $this->queryPrReport($reportType, $dateFrom, $dateTo, $warehouseId),
-                'po' => $this->queryPoReport($reportType, $dateFrom, $dateTo, $supplierId),
-                'pb' => $this->queryPbReport($reportType, $dateFrom, $dateTo, $supplierId, $warehouseId),
-                'pi' => $this->queryPiReport($reportType, $dateFrom, $dateTo, $supplierId),
+                'pr'        => $this->queryPrReport($reportType, $dateFrom, $dateTo, $warehouseId),
+                'po'        => $this->queryPoReport($reportType, $dateFrom, $dateTo, $supplierId),
+                'po_status' => $this->queryPoStatusReport($reportType, $dateFrom, $dateTo, $supplierId),
+                'pb'        => $this->queryPbReport($reportType, $dateFrom, $dateTo, $supplierId, $warehouseId),
+                'pi'        => $this->queryPiReport($reportType, $dateFrom, $dateTo, $supplierId),
             };
         }
 
@@ -763,6 +754,165 @@ class PurchaseReportController extends Controller
             }
         }
         $totals = ['qty' => $rows->sum('qty'), 'subtotal' => $rows->sum('subtotal')];
+        return [$columns, $rows, $totals];
+    }
+
+    private function queryPoStatusReport(string $reportType, string $dateFrom, string $dateTo, string $supplierId): array
+    {
+        $pos = PurchaseOrder::with([
+            'supplier',
+            'items.product',
+            'items.fixedAsset',
+            'goodsReceipts.items',
+            'invoices.items',
+            'invoices.payments',
+            'returns.items',
+        ])
+            ->whereDate('order_date', '>=', $dateFrom)
+            ->whereDate('order_date', '<=', $dateTo)
+            ->when($supplierId !== '', fn($q) => $q->where('supplier_id', $supplierId))
+            ->orderBy('order_date')
+            ->orderBy('id')
+            ->get();
+
+        if ($reportType === 'summary') {
+            $columns = [
+                ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+                ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'order_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'supplier', 'label' => 'Supplier', 'align' => 'left', 'format' => 'text'],
+                ['key' => 'status', 'label' => 'Status PO', 'align' => 'center', 'format' => 'text'],
+                ['key' => 'qty_ordered', 'label' => 'Qty Order', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'qty_received', 'label' => 'Qty Terima (PB)', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'qty_remaining', 'label' => 'Sisa Terima', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'qty_returned', 'label' => 'Qty Retur', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'qty_invoiced', 'label' => 'Qty Invoice', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'total_amount', 'label' => 'Nilai PO', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'total_invoiced', 'label' => 'Total Tagihan', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'total_paid', 'label' => 'Sudah Dibayar', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'outstanding', 'label' => 'Sisa Hutang', 'align' => 'right', 'format' => 'number'],
+                ['key' => 'payment_status', 'label' => 'Status Bayar', 'align' => 'center', 'format' => 'text'],
+            ];
+
+            $rows = $pos->values()->map(function ($po, $i) {
+                $qtyOrdered  = (float) $po->items->sum('qty_ordered');
+                $qtyReceived = (float) $po->goodsReceipts->flatMap->items->sum('qty_received');
+                $qtyReturned = (float) $po->returns->where('status', 'completed')
+                    ->flatMap->items->where('source_type', 'accepted')->sum('qty');
+                $qtyInvoiced = (float) $po->invoices->flatMap->items->sum('qty_invoiced');
+
+                $totalInvoiced = (float) $po->invoices->sum('effective_total_amount');
+                $totalPaid     = (float) $po->invoices->sum('total_paid');
+                $outstanding   = max(0, $totalInvoiced - $totalPaid);
+
+                $paymentStatus = 'Belum Ada Invoice';
+                if ($totalInvoiced > 0) {
+                    if ($outstanding <= 0.01) {
+                        $paymentStatus = 'Lunas';
+                    } elseif ($totalPaid > 0) {
+                        $paymentStatus = 'Sebagian';
+                    } else {
+                        $paymentStatus = 'Belum Dibayar';
+                    }
+                }
+
+                return [
+                    'no'             => $i + 1,
+                    'po_number'      => $po->po_number,
+                    'order_date'     => $po->order_date?->format('d/m/Y') ?? '-',
+                    'supplier'       => $po->supplier?->name ?? '-',
+                    'status'         => $po->status_label,
+                    'qty_ordered'    => $qtyOrdered,
+                    'qty_received'   => $qtyReceived,
+                    'qty_remaining'  => max(0, $qtyOrdered - $qtyReceived),
+                    'qty_returned'   => $qtyReturned,
+                    'qty_invoiced'   => $qtyInvoiced,
+                    'total_amount'   => (float) $po->total_amount,
+                    'total_invoiced' => $totalInvoiced,
+                    'total_paid'     => $totalPaid,
+                    'outstanding'    => $outstanding,
+                    'payment_status' => $paymentStatus,
+                ];
+            });
+
+            $totals = [
+                'qty_ordered'    => $rows->sum('qty_ordered'),
+                'qty_received'   => $rows->sum('qty_received'),
+                'qty_remaining'  => $rows->sum('qty_remaining'),
+                'qty_returned'   => $rows->sum('qty_returned'),
+                'qty_invoiced'   => $rows->sum('qty_invoiced'),
+                'total_amount'   => $rows->sum('total_amount'),
+                'total_invoiced' => $rows->sum('total_invoiced'),
+                'total_paid'     => $rows->sum('total_paid'),
+                'outstanding'    => $rows->sum('outstanding'),
+            ];
+
+            return [$columns, $rows, $totals];
+        }
+
+        $columns = [
+            ['key' => 'no', 'label' => 'No', 'align' => 'center', 'format' => 'int'],
+            ['key' => 'po_number', 'label' => 'No. PO', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'order_date', 'label' => 'Tanggal', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'supplier', 'label' => 'Supplier', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_code', 'label' => 'Kode Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'item_name', 'label' => 'Nama Barang', 'align' => 'left', 'format' => 'text'],
+            ['key' => 'unit', 'label' => 'Unit', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'qty_ordered', 'label' => 'Qty Order', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_received', 'label' => 'Qty Terima (PB)', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_remaining', 'label' => 'Sisa Terima', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_returned', 'label' => 'Qty Retur', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'qty_invoiced', 'label' => 'Qty Invoice', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'unit_price', 'label' => 'Harga Satuan', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'discount_percent', 'label' => 'Disc (%)', 'align' => 'center', 'format' => 'text'],
+            ['key' => 'subtotal', 'label' => 'Subtotal', 'align' => 'right', 'format' => 'number'],
+            ['key' => 'status', 'label' => 'Status PO', 'align' => 'center', 'format' => 'text'],
+        ];
+
+        $rows = collect();
+        $no = 1;
+        foreach ($pos as $po) {
+            $grItemsByPoItem = $po->goodsReceipts->flatMap->items->groupBy('purchase_order_item_id');
+            $invItemsByPoItem = $po->invoices->flatMap->items->groupBy('purchase_order_item_id');
+            $retQtyByProd = $po->returns->where('status', 'completed')
+                ->flatMap->items->where('source_type', 'accepted')->groupBy('product_id');
+
+            foreach ($po->items as $item) {
+                $qtyOrdered  = (float) $item->qty_ordered;
+                $qtyReceived = (float) ($grItemsByPoItem->get($item->id)?->sum('qty_received') ?? 0);
+                $qtyInvoiced = (float) ($invItemsByPoItem->get($item->id)?->sum('qty_invoiced') ?? 0);
+                $qtyReturned = $item->product_id ? (float) ($retQtyByProd->get($item->product_id)?->sum('qty') ?? 0) : 0;
+
+                $rows->push([
+                    'no'               => $no++,
+                    'po_number'        => $po->po_number,
+                    'order_date'       => $po->order_date?->format('d/m/Y') ?? '-',
+                    'supplier'         => $po->supplier?->name ?? '-',
+                    'item_code'        => $item->product?->sku ?? $item->fixedAsset?->asset_code ?? '-',
+                    'item_name'        => $item->product?->name ?? $item->fixedAsset?->name ?? '-',
+                    'unit'             => $item->product?->unit ?? 'unit',
+                    'qty_ordered'      => $qtyOrdered,
+                    'qty_received'     => $qtyReceived,
+                    'qty_remaining'    => max(0, $qtyOrdered - $qtyReceived),
+                    'qty_returned'     => $qtyReturned,
+                    'qty_invoiced'     => $qtyInvoiced,
+                    'unit_price'       => (float) $item->unit_price,
+                    'discount_percent' => ((float) $item->discount_percent) > 0 ? fmt_pct($item->discount_percent) . '%' : '-',
+                    'subtotal'         => (float) $item->subtotal,
+                    'status'           => $po->status_label,
+                ]);
+            }
+        }
+
+        $totals = [
+            'qty_ordered'   => $rows->sum('qty_ordered'),
+            'qty_received'  => $rows->sum('qty_received'),
+            'qty_remaining' => $rows->sum('qty_remaining'),
+            'qty_returned'  => $rows->sum('qty_returned'),
+            'qty_invoiced'  => $rows->sum('qty_invoiced'),
+            'subtotal'      => $rows->sum('subtotal'),
+        ];
+
         return [$columns, $rows, $totals];
     }
 
