@@ -1696,6 +1696,8 @@ class ReportController extends Controller
         $allSuppliers = Supplier::orderBy('name')->get(['id', 'code', 'name']);
         $supplierId   = (string) $request->input('supplier_id', '');
         $scope        = (string) $request->input('scope', '');
+        $asOfDateRaw  = trim((string) $request->input('as_of_date', date('Y-m-d')));
+        $asOfDate     = $asOfDateRaw !== '' ? Carbon::parse($asOfDateRaw)->toDateString() : date('Y-m-d');
         $validScope   = in_array($scope, ['outstanding', 'all'], true);
         $hasViewed    = ($forceLoad || $request->boolean('view')) && $validScope;
 
@@ -1708,21 +1710,27 @@ class ReportController extends Controller
 
         if (!$hasViewed) {
             return [
-                'hasViewed'         => false,
-                'allSuppliers'      => $allSuppliers,
-                'supplierId'        => $supplierId,
-                'selectedSupplier'  => $selectedSupplier,
-                'scope'             => $scope,
-                'scopeLabel'        => $scopeLabel,
-                'suppliers'         => collect(),
-                'totalVendors'      => 0,
-                'totalAllPayable'   => 0.0,
-                'totalOpenInvoices' => 0,
+                'hasViewed'            => false,
+                'allSuppliers'         => $allSuppliers,
+                'supplierId'           => $supplierId,
+                'selectedSupplier'     => $selectedSupplier,
+                'scope'                => $scope,
+                'scopeLabel'           => $scopeLabel,
+                'asOfDate'             => $asOfDate,
+                'suppliers'            => collect(),
+                'totalVendors'         => 0,
+                'totalAllPayable'      => 0.0,
+                'totalOpenInvoices'    => 0,
+                'overduePayableAmount' => 0.0,
+                'overdueInvoicesCount' => 0,
             ];
         }
 
-        $query = Supplier::with(['purchaseInvoices' => function ($q) {
-            $q->whereNotIn('purchase_invoices.status', ['paid', 'draft'])
+        $asOfCarbon = Carbon::parse($asOfDate)->startOfDay();
+
+        $query = Supplier::with(['purchaseInvoices' => function ($q) use ($asOfDate) {
+            $q->where('purchase_invoices.status', '!=', 'draft')
+              ->whereDate('purchase_invoices.invoice_date', '<=', $asOfDate)
               ->with(['payments', 'items', 'debitNoteInvoices.debitNote', 'creditNoteInvoices.creditNote']);
         }]);
 
@@ -1730,10 +1738,31 @@ class ReportController extends Controller
             $query->where('id', $selectedSupplier->id);
         }
 
-        $suppliers = $query->orderBy('name')->get()->map(function ($supplier) {
-            $openInvoices = $supplier->purchaseInvoices->filter(fn ($inv) => $inv->outstanding_amount > 0.01);
+        $overduePayableAmount = 0.0;
+        $overdueInvoicesCount = 0;
+
+        $suppliers = $query->orderBy('name')->get()->map(function ($supplier) use ($asOfDate, $asOfCarbon, &$overduePayableAmount, &$overdueInvoicesCount) {
+            $openInvoices = $supplier->purchaseInvoices->map(function ($inv) use ($asOfDate) {
+                $paidAsOf = (float) $inv->payments
+                    ->filter(fn ($p) => $p->status !== \App\Enums\PaymentStatus::Draft && ($p->payment_date?->toDateString() ?? '') <= $asOfDate)
+                    ->sum('amount');
+                $dnAsOf = (float) $inv->debitNoteInvoices
+                    ->filter(fn ($dni) => $dni->debitNote && $dni->debitNote->status === 'posted' && ($dni->debitNote->dn_date?->toDateString() ?? '') <= $asOfDate)
+                    ->sum('dn_amount');
+                $cnAsOf = (float) $inv->creditNoteInvoices
+                    ->filter(fn ($cni) => $cni->creditNote && $cni->creditNote->status === 'posted' && ($cni->creditNote->cn_date?->toDateString() ?? '') <= $asOfDate)
+                    ->sum('cn_amount');
+
+                $inv->as_of_outstanding = max(0, round((float) $inv->effective_total_amount - $paidAsOf - $dnAsOf - $cnAsOf, 2));
+                return $inv;
+            })->filter(fn ($inv) => $inv->as_of_outstanding > 0.01);
+
             $supplier->open_invoices_count = $openInvoices->count();
-            $supplier->total_payable       = (float) $openInvoices->sum('outstanding_amount');
+            $supplier->total_payable       = (float) $openInvoices->sum('as_of_outstanding');
+
+            $overdueInvs = $openInvoices->filter(fn ($inv) => Carbon::parse($inv->due_date)->lt($asOfCarbon));
+            $overduePayableAmount += (float) $overdueInvs->sum('as_of_outstanding');
+            $overdueInvoicesCount += $overdueInvs->count();
 
             $oldestInv = $openInvoices->sortBy('due_date')->first();
             if ($oldestInv) {
@@ -1741,7 +1770,7 @@ class ReportController extends Controller
                 $supplier->oldest_invoice_number = $oldestInv->invoice_number;
                 $supplier->oldest_invoice_date   = $oldestInv->invoice_date;
                 $supplier->oldest_due_date       = $dueDate;
-                $diff = Carbon::today()->diffInDays($dueDate, false);
+                $diff = $asOfCarbon->diffInDays($dueDate, false);
                 $supplier->max_overdue_days = $diff < 0 ? abs($diff) : 0;
             } else {
                 $supplier->oldest_invoice_number = null;
@@ -1758,16 +1787,19 @@ class ReportController extends Controller
         }
 
         return [
-            'hasViewed'         => true,
-            'allSuppliers'      => $allSuppliers,
-            'supplierId'        => $supplierId,
-            'selectedSupplier'  => $selectedSupplier,
-            'scope'             => $scope,
-            'scopeLabel'        => $scopeLabel,
-            'suppliers'         => $suppliers,
-            'totalVendors'      => $suppliers->count(),
-            'totalAllPayable'   => (float) $suppliers->sum('total_payable'),
-            'totalOpenInvoices' => (int) $suppliers->sum('open_invoices_count'),
+            'hasViewed'            => true,
+            'allSuppliers'         => $allSuppliers,
+            'supplierId'           => $supplierId,
+            'selectedSupplier'     => $selectedSupplier,
+            'scope'                => $scope,
+            'scopeLabel'           => $scopeLabel,
+            'asOfDate'             => $asOfDate,
+            'suppliers'            => $suppliers,
+            'totalVendors'         => $suppliers->count(),
+            'totalAllPayable'      => (float) $suppliers->sum('total_payable'),
+            'totalOpenInvoices'    => (int) $suppliers->sum('open_invoices_count'),
+            'overduePayableAmount' => $overduePayableAmount,
+            'overdueInvoicesCount' => $overdueInvoicesCount,
         ];
     }
 

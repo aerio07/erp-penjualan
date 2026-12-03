@@ -10,21 +10,26 @@
         const form = this.$refs.filterForm;
         return {
             scope: form?.querySelector('[name=scope]')?.value || '',
+            asOfDate: form?.querySelector('[name=as_of_date]')?.value || '',
             supplierId: form?.querySelector('[name=supplier_id]')?.value || '',
         };
     },
     validateInputs() {
-        const { scope } = this.getValues();
+        const { scope, asOfDate } = this.getValues();
         if (!scope) {
             this.errorMsg = 'Status Saldo wajib dipilih terlebih dahulu.';
+            return false;
+        }
+        if (!asOfDate) {
+            this.errorMsg = 'Per Tanggal wajib diisi terlebih dahulu.';
             return false;
         }
         this.errorMsg = '';
         return true;
     },
     get queryParams() {
-        const { scope, supplierId } = this.getValues();
-        const params = { scope };
+        const { scope, asOfDate, supplierId } = this.getValues();
+        const params = { scope, as_of_date: asOfDate };
         if (supplierId) params.supplier_id = supplierId;
         return new URLSearchParams(params).toString();
     },
@@ -68,10 +73,10 @@
             <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.payables-by-vendor') }}" @submit="submitView($event)" novalidate>
                 <input type="hidden" name="view" value="1">
 
-                <div class="form-row" style="margin-bottom: 18px; align-items: center;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 18px; margin-bottom: 18px; align-items: center;">
                     {{-- Kiri: Status Saldo --}}
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 96px !important; margin-bottom: 0 !important; flex-shrink: 0;">Status Saldo <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <label class="form-label" style="width: auto !important; min-width: 96px; white-space: nowrap; margin-bottom: 0 !important; flex-shrink: 0;">Status Saldo <span style="color:#ef4444; font-weight:700;">*</span></label>
                         <div style="flex: 1; min-width: 0;">
                             <select name="scope" class="form-control" style="height: 40px !important; width: 100% !important;">
                                 <option value="">-- Pilih Status Saldo --</option>
@@ -81,9 +86,17 @@
                         </div>
                     </div>
 
+                    {{-- Tengah: Per Tanggal --}}
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: auto !important; min-width: 88px; white-space: nowrap; margin-bottom: 0 !important; flex-shrink: 0;">Per Tanggal <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <div style="flex: 1; min-width: 0;">
+                            <input type="date" name="as_of_date" value="{{ $asOfDate }}" class="form-control" style="height: 40px !important; width: 100% !important;">
+                        </div>
+                    </div>
+
                     {{-- Kanan: Supplier (Searchable, Opsional) --}}
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <label class="form-label" style="width: 72px !important; margin-bottom: 0 !important; flex-shrink: 0;">Vendor</label>
+                        <label class="form-label" style="width: auto !important; min-width: 60px; white-space: nowrap; margin-bottom: 0 !important; flex-shrink: 0;">Vendor</label>
                         <div style="flex: 1; min-width: 0;">
                             <x-searchable-select
                                 name="supplier_id"
@@ -150,14 +163,14 @@
             </div>
         </div>
 
-        <div class="stat-card border-l-4 border-[#10b981]">
-            <div class="stat-icon" style="background:#d1fae5; color:#059669;">
-                <i class="fa-solid fa-chart-pie"></i>
+        <div class="stat-card border-l-4 border-[#f59e0b]">
+            <div class="stat-icon" style="background:#fef3c7; color:#d97706;">
+                <i class="fa-solid fa-clock"></i>
             </div>
             <div class="stat-info">
-                <div class="stat-label">Rata-rata Hutang per Vendor</div>
-                <div class="stat-value" style="color:#059669;">Rp {{ number_format($totalVendors > 0 ? ($totalAllPayable / $totalVendors) : 0, 0, ',', '.') }}</div>
-                <div style="font-size: 11.5px; color: var(--text-secondary);">Eksposur hutang per pemasok</div>
+                <div class="stat-label">Sudah Lewat Jatuh Tempo</div>
+                <div class="stat-value" style="color:#d97706;">Rp {{ number_format($overduePayableAmount, 0, ',', '.') }}</div>
+                <div style="font-size: 11.5px; color: var(--text-secondary);">{{ number_format($overdueInvoicesCount) }} invoice melewati jatuh tempo</div>
             </div>
         </div>
     </div>
@@ -169,7 +182,8 @@
         <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <h3>Daftar Rekap Hutang per Vendor</h3>
             <span style="font-size:12px; color:var(--text-secondary);">
-                {{ $selectedSupplier ? 'Vendor: ' . $selectedSupplier->name : 'Semua Vendor' }}
+                Per Tanggal: {{ \Carbon\Carbon::parse($asOfDate)->format('d/m/Y') }}
+                &bull; {{ $selectedSupplier ? 'Vendor: ' . $selectedSupplier->name : 'Semua Vendor' }}
                 &bull; {{ $suppliers->count() }} vendor
             </span>
         </div>
@@ -181,7 +195,7 @@
                         <th style="width: 250px;">Vendor / Supplier</th>
                         <th style="text-align: center; width: 120px;">Invoice Aktif</th>
                         <th style="text-align: right; width: 180px;">Total Hutang</th>
-                        <th style="width: 170px;">Invoice Tertua</th>
+                        <th style="width: 170px;">Invoice Terlama</th>
                         <th style="width: 140px;">Jatuh Tempo</th>
                         <th style="text-align: center; width: 145px;">Keterlambatan</th>
                         <th style="text-align: center; width: 130px;">Kartu Hutang</th>

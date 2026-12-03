@@ -2,7 +2,7 @@
 
 @section('title', 'Rekap Hutang per Vendor')
 @section('doc-title', 'LAPORAN REKAP HUTANG PER VENDOR')
-@section('doc-subtitle', $scopeLabel . ' • ' . ($selectedSupplier ? 'Vendor: ' . $selectedSupplier->name : 'Semua Vendor'))
+@section('doc-subtitle', $scopeLabel . ' • Per Tanggal: ' . \Carbon\Carbon::parse($asOfDate)->format('d/m/Y') . ' • ' . ($selectedSupplier ? 'Vendor: ' . $selectedSupplier->name : 'Semua Vendor'))
 
 @section('extra_css')
 <style>
@@ -60,7 +60,7 @@
             <th style="width: 24%;">Nama Vendor</th>
             <th class="text-center" style="width: 11%;">Invoice Aktif</th>
             <th class="text-right" style="width: 16%;">Total Hutang</th>
-            <th style="width: 15%;">Invoice Tertua</th>
+            <th style="width: 15%;">Invoice Terlama</th>
             <th style="width: 11%;">Jatuh Tempo</th>
             <th class="text-center" style="width: 12%;">Keterlambatan</th>
         </tr>
