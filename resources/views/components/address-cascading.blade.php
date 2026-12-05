@@ -933,10 +933,19 @@
                     let cleanStreet = this.cleanStreetAddress(this.streetAddress);
                     let parts = [];
                     if (cleanStreet) parts.push(cleanStreet);
-                    if (this.selectedVillageName) parts.push('Kel. ' + this.selectedVillageName);
-                    if (this.selectedDistrictName) parts.push('Kec. ' + this.selectedDistrictName);
+                    if (this.selectedVillageName) {
+                        let vName = this.selectedVillageName.trim();
+                        parts.push(/^(kel(\.|urahan)?|desa)\b/i.test(vName) ? vName : 'Kel. ' + vName);
+                    }
+                    if (this.selectedDistrictName) {
+                        let dName = this.selectedDistrictName.trim();
+                        parts.push(/^kec(\.|amatan)?\b/i.test(dName) ? dName : 'Kec. ' + dName);
+                    }
                     if (this.selectedRegencyName) parts.push(this.selectedRegencyName);
-                    if (this.selectedProvinceName) parts.push('Prov. ' + this.selectedProvinceName);
+                    if (this.selectedProvinceName) {
+                        let pName = this.selectedProvinceName.trim();
+                        parts.push(/^prov(\.|insi)?\b/i.test(pName) ? pName : 'Prov. ' + pName);
+                    }
                     if (this.postalCode && this.postalCode.trim()) parts.push(this.postalCode.trim());
 
                     if (parts.length > 0) {

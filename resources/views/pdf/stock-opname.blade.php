@@ -16,7 +16,7 @@
                         Kode Gudang: {{ $stockOpname->warehouse->code }}<br>
                     @endif
                     @if($stockOpname->warehouse?->address)
-                        {{ $stockOpname->warehouse->address }}<br>
+                        {{ preg_replace('/\bKel\.\s*(?=(Kelurahan|Desa)\b)/i', '', $stockOpname->warehouse->address) }}<br>
                     @endif
                 </div>
             </td>
@@ -75,7 +75,7 @@
                     <td class="text-right" style="font-weight: 600; color: #111; height: 22px;">
                         {{ number_format($item->physical_qty) }}
                     </td>
-                    <td class="text-right" style="font-weight: 700; color: {{ $item->difference > 0 ? '#15803d' : ($item->difference < 0 ? '#b91c1c' : '#334155') }};">
+                    <td class="text-right" style="font-weight: 700; color: #111;">
                         {{ $item->difference > 0 ? '+' . number_format($item->difference) : number_format($item->difference) }}
                     </td>
                     <td class="text-left" style="font-size: 8pt; color: #555;">
