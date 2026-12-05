@@ -43,6 +43,7 @@
             'sku' => $p->sku,
             'name' => $p->name,
             'unit' => $p->unit ?? '-',
+            'system_qty' => (int) ($p->system_qty ?? 0),
         ])->values();
 
         $oldItems = old('items', []);
@@ -88,7 +89,9 @@
                             <th style="width:140px;">SKU</th>
                             <th>Nama Produk</th>
                             <th style="width:100px; text-align:center;">Satuan</th>
-                            <th style="width:160px;">Stok Fisik <span style="color:#ef4444; font-weight:700;">*</span></th>
+                            <th style="width:120px; text-align:right;">Stok Sistem</th>
+                            <th style="width:150px;">Stok Fisik <span style="color:#ef4444; font-weight:700;">*</span></th>
+                            <th style="width:120px; text-align:right;">Selisih</th>
                             <th>Catatan</th>
                             <th style="width:70px; text-align:center;">Aksi</th>
                         </tr>
@@ -96,14 +99,14 @@
                     <tbody>
                         @if($products->isEmpty())
                         <tr>
-                            <td colspan="7" style="text-align:center; padding:32px; color:var(--text-secondary);">
+                            <td colspan="9" style="text-align:center; padding:32px; color:var(--text-secondary);">
                                 Belum ada produk yang pernah masuk / dibeli di gudang ini.
                             </td>
                         </tr>
                         @else
                         <template x-if="rows.length === 0">
                             <tr>
-                                <td colspan="7" style="text-align:center; padding:32px; color:var(--text-secondary);">
+                                <td colspan="9" style="text-align:center; padding:32px; color:var(--text-secondary);">
                                     Belum ada produk dipilih. Klik tombol <strong>+ Add Detail</strong> untuk memilih produk.
                                 </td>
                             </tr>
@@ -117,9 +120,13 @@
                                     <input type="hidden" :name="`items[${index}][product_id]`" :value="row.product_id">
                                 </td>
                                 <td style="text-align:center; color:var(--text-secondary);" x-text="row.unit"></td>
+                                <td style="text-align:right; font-weight:600;" x-text="Number(row.system_qty || 0).toLocaleString('id-ID')"></td>
                                 <td>
                                     <input type="number" :name="`items[${index}][physical_qty]`" x-model="row.physical_qty" class="form-control" min="0" placeholder="0" required>
                                 </td>
+                                <td style="text-align:right; font-weight:700;"
+                                    :style="getDiff(row) === null ? 'color:var(--text-secondary);' : (getDiff(row) > 0 ? 'color:var(--success);' : (getDiff(row) < 0 ? 'color:var(--danger);' : 'color:var(--text-secondary);'))"
+                                    x-text="formatDiff(row)"></td>
                                 <td>
                                     <input type="text" :name="`items[${index}][notes]`" x-model="row.notes" class="form-control" placeholder="Catatan kondisi...">
                                 </td>
@@ -264,6 +271,7 @@
                         sku: found ? found.sku : '-',
                         name: found ? found.name : '-',
                         unit: found ? found.unit : '-',
+                        system_qty: found ? Number(found.system_qty || 0) : 0,
                         physical_qty: item.physical_qty ?? '',
                         notes: item.notes || ''
                     };
@@ -332,6 +340,7 @@
                                 sku: found.sku,
                                 name: found.name,
                                 unit: found.unit,
+                                system_qty: Number(found.system_qty || 0),
                                 physical_qty: '',
                                 notes: ''
                             });
@@ -339,6 +348,16 @@
                     });
                     this.selectedIds = [];
                     this.showProductModal = false;
+                },
+                getDiff(row) {
+                    const raw = String(row.physical_qty ?? '').trim();
+                    if (raw === '' || isNaN(Number(raw))) return null;
+                    return Number(raw) - Number(row.system_qty || 0);
+                },
+                formatDiff(row) {
+                    const diff = this.getDiff(row);
+                    if (diff === null) return '-';
+                    return diff > 0 ? `+${diff.toLocaleString('id-ID')}` : diff.toLocaleString('id-ID');
                 },
                 removeRow(idx) {
                     this.rows.splice(idx, 1);

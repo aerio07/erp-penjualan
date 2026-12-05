@@ -107,8 +107,10 @@
                     <tr>
                         <th style="width:50px;">#</th>
                         <th>Produk</th>
-                        <th style="text-align:center; width:110px;">Satuan</th>
-                        <th style="text-align:right; width:140px;">Stok Fisik</th>
+                        <th style="text-align:center; width:100px;">Satuan</th>
+                        <th style="text-align:right; width:120px;">Stok Sistem</th>
+                        <th style="text-align:right; width:120px;">Stok Fisik</th>
+                        <th style="text-align:right; width:120px;">Selisih</th>
                         <th>Catatan</th>
                     </tr>
                 </thead>
@@ -121,7 +123,11 @@
                             <div style="font-size:12px; color:var(--text-secondary);">{{ $item->product->sku ?? '-' }}</div>
                         </td>
                         <td style="text-align:center;">{{ $item->product->unit ?? '-' }}</td>
+                        <td style="text-align:right;">{{ number_format($item->system_qty) }}</td>
                         <td style="text-align:right; font-weight:600;">{{ number_format($item->physical_qty) }}</td>
+                        <td style="text-align:right; font-weight:700; color:{{ $item->difference > 0 ? 'var(--success)' : ($item->difference < 0 ? 'var(--danger)' : 'var(--text-secondary)') }};">
+                            {{ $item->difference > 0 ? '+' . number_format($item->difference) : number_format($item->difference) }}
+                        </td>
                         <td>{{ $item->notes ?: '-' }}</td>
                     </tr>
                     @endforeach

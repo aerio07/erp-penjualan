@@ -60,7 +60,11 @@ class StockOpnameCountController extends Controller
         if ($selectedWarehouseId) {
             $products = Product::where('is_active', true)
                 ->orderBy('name')
-                ->get();
+                ->get()
+                ->map(function ($p) use ($selectedWarehouseId) {
+                    $p->system_qty = $this->stockService->getCurrentStock($p->id, (int) $selectedWarehouseId);
+                    return $p;
+                });
         }
 
         return view('inventory.t_stock-opnames.create', compact('warehouses', 'selectedWarehouseId', 'products'));
@@ -139,7 +143,13 @@ class StockOpnameCountController extends Controller
         }
 
         $stockOpname->load(['warehouse', 'items.product']);
-        $products = Product::where('is_active', true)->orderBy('name')->get();
+        $products = Product::where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(function ($p) use ($stockOpname) {
+                $p->system_qty = $this->stockService->getCurrentStock($p->id, (int) $stockOpname->warehouse_id);
+                return $p;
+            });
 
         return view('inventory.t_stock-opnames.edit', compact('stockOpname', 'products'));
     }
