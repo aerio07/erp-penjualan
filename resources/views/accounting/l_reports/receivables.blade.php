@@ -255,7 +255,7 @@
                             <th style="width:45px; text-align:center;">No</th>
                             <th>Customer</th>
                             <th style="text-align:right; white-space:nowrap;">Total Diterima</th>
-                            <th style="text-align:right; white-space:nowrap;">Total Receivables</th>
+                            <th style="text-align:right; white-space:nowrap;">Sisa Piutang</th>
                             <th style="text-align:right; white-space:nowrap;">Belum Jatuh Tempo</th>
                             <th style="text-align:right; white-space:nowrap;">1 - 30 Hari</th>
                             <th style="text-align:right; white-space:nowrap;">31 - 60 Hari</th>
@@ -320,7 +320,7 @@
                             <th style="white-space:nowrap;">Tgl Invoice</th>
                             <th style="white-space:nowrap;">Jatuh Tempo</th>
                             <th style="text-align:right; white-space:nowrap;">Total Diterima</th>
-                            <th style="text-align:right; white-space:nowrap;">Total Receivables</th>
+                            <th style="text-align:right; white-space:nowrap;">Sisa Piutang</th>
                             <th style="text-align:right; white-space:nowrap;">Belum Jatuh Tempo</th>
                             <th style="text-align:right; white-space:nowrap;">1 - 30 Hari</th>
                             <th style="text-align:right; white-space:nowrap;">31 - 60 Hari</th>

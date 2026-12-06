@@ -21,7 +21,7 @@
                 <th class="text-center">No</th>
                 <th>Customer</th>
                 <th class="text-right">Total Diterima (Rp)</th>
-                <th class="text-right">Total Receivables (Rp)</th>
+                <th class="text-right">Sisa Piutang (Rp)</th>
                 <th class="text-right">Belum Jatuh Tempo (Rp)</th>
                 <th class="text-right">1 - 30 Hari (Rp)</th>
                 <th class="text-right">31 - 60 Hari (Rp)</th>
@@ -70,7 +70,7 @@
                 <th>Tgl Invoice</th>
                 <th>Jatuh Tempo</th>
                 <th class="text-right">Total Diterima (Rp)</th>
-                <th class="text-right">Total Receivables (Rp)</th>
+                <th class="text-right">Sisa Piutang (Rp)</th>
                 <th class="text-right">Belum Jatuh Tempo (Rp)</th>
                 <th class="text-right">1 - 30 Hari (Rp)</th>
                 <th class="text-right">31 - 60 Hari (Rp)</th>
