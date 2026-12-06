@@ -3,44 +3,14 @@
 @section('page-title', 'Detail Surat Jalan (Pengiriman)')
 
 @section('content')
-@php
-    $customerTermDays = $delivery->salesOrder?->customer?->payment_term_days ?? 30;
-    $customerTermLabel = $delivery->salesOrder?->customer?->payment_term ?? ($customerTermDays . ' hari');
-    $defaultDueDate = date('Y-m-d', strtotime('+' . $customerTermDays . ' days'));
-@endphp
-<div class="animate-in" x-data="{ 
-    showConfirmModal: false,
-    showJournalModal: false,
-    autoInvoice: false,
-    receivedDate: '{{ date('Y-m-d') }}',
-    invoiceDate: '{{ date('Y-m-d') }}',
-    dueDate: '{{ $defaultDueDate }}',
-    paymentTerm: {{ $customerTermDays }},
-    paymentTermLabel: '{{ $customerTermLabel }}',
-    onInvoiceDateChange() {
-        if (!this.invoiceDate) return;
-        const d = new Date(this.invoiceDate);
-        if (isNaN(d.getTime())) return;
-        d.setDate(d.getDate() + (parseInt(this.paymentTerm) || 0));
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        this.dueDate = `${yyyy}-${mm}-${dd}`;
-    }
-}">
+<div class="animate-in" x-data="{ showJournalModal: false }">
     <x-page-header
         :title="$delivery->delivery_number"
         :subtitle="'Pengiriman untuk SO: ' . ($delivery->salesOrder->so_number ?? '-')"
         :back-url="route('sales.deliveries.index')"
     >
         <x-slot:actions>
-            @if($delivery->isInTransit())
-            <button type="button" @click="showConfirmModal = true" class="btn btn-primary">
-                <i class="fa-solid fa-clipboard-check"></i> Konfirmasi Penerimaan Barang
-            </button>
-            @endif
-
-            @if(!$delivery->isCancelled() && $journal)
+            @if($delivery->isDelivered() && $journal && $journal->status === 'posted')
             <button type="button" @click="showJournalModal = true" class="btn btn-secondary">
                 <i class="fa-solid fa-book"></i> Show Jurnal
             </button>
@@ -160,76 +130,7 @@
         </div>
     </div>
 
-    {{-- Modal Konfirmasi Penerimaan Barang --}}
-    <div x-show="showConfirmModal" x-cloak style="position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px; overflow-y:auto;">
-        <div @click.away="showConfirmModal = false" class="card" style="width:100%; max-width:560px; max-height:calc(100vh - 32px); display:flex; flex-direction:column; background:#fff; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2); border-radius:12px; margin:auto; overflow:hidden;">
-            <div class="card-header" style="flex-shrink:0; display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border-bottom:1px solid var(--border);">
-                <h3 style="margin:0; font-size:16px; display:flex; align-items:center; gap:8px;">
-                    <i class="fa-solid fa-clipboard-check" style="color:var(--primary);"></i> Konfirmasi Penerimaan Barang
-                </h3>
-                <button type="button" @click="showConfirmModal = false" style="background:none; border:none; font-size:18px; cursor:pointer; color:var(--text-secondary);">&times;</button>
-            </div>
-
-            @can('sales.deliveries.confirm-receipt')
-            <form method="POST" action="{{ route('sales.deliveries.confirm-receipt', $delivery) }}" style="display:flex; flex-direction:column; flex:1; min-height:0; margin:0;">
-                @csrf
-                @method('PATCH')
-
-                <div class="card-body" style="padding:20px; display:flex; flex-direction:column; gap:16px; overflow-y:auto; flex:1; min-height:0;">
-                    <div style="font-size:13px; color:var(--text-secondary);">
-                        Pastikan fisik barang telah benar-benar diterima oleh pihak customer / pembeli sebelum konfirmasi dilakukan.
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Tanggal Barang Diterima Customer <span style="color:var(--danger);">*</span></label>
-                        <input type="date" name="received_date" x-model="receivedDate" class="form-control" min="{{ $delivery->delivery_date ? $delivery->delivery_date->toDateString() : date('Y-m-d') }}" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Nama Penerima di Lokasi Customer</label>
-                        <input type="text" name="recipient_name" class="form-control" value="{{ $delivery->recipient_name }}" placeholder="Nama staf / penanggung jawab penerima">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Catatan Tanda Terima / Bukti Diterima</label>
-                        <textarea name="receipt_notes" class="form-control" rows="2" placeholder="Catatan kondisi saat diterima, nama kurir, atau no. tanda terima fisik...">{{ old('receipt_notes') }}</textarea>
-                    </div>
-
-                    @if(!$delivery->is_invoiced)
-                    <div style="padding:12px; background:#f8fafc; border:1px solid var(--border); border-radius:8px;">
-                        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:600; font-size:13px;">
-                            <input type="checkbox" name="auto_generate_invoice" value="1" x-model="autoInvoice" style="width:18px; height:18px; accent-color:var(--primary);">
-                            <span>Langsung terbitkan Sales Invoice setelah konfirmasi</span>
-                        </label>
-
-                        <div x-show="autoInvoice" style="margin-top:12px; display:flex; flex-direction:column; gap:10px;">
-                            <div class="form-row form-row-2">
-                                <div class="form-group" style="margin:0;">
-                                    <label class="form-label" style="font-size:12px;">Tanggal Faktur</label>
-                                    <input type="date" name="invoice_date" x-model="invoiceDate" @change="onInvoiceDateChange()" class="form-control" style="font-size:12.5px;">
-                                </div>
-                                <div class="form-group" style="margin:0;">
-                                    <label class="form-label" style="font-size:12px;">Tanggal Jatuh Tempo</label>
-                                    <input type="date" name="due_date" x-model="dueDate" class="form-control" style="font-size:12.5px;">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    @endif
-                </div>
-
-                <div style="flex-shrink:0; padding:16px 20px; background:#f8fafc; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:10px;">
-                    <button type="button" @click="showConfirmModal = false" class="btn btn-secondary">Batal</button>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fa-solid fa-check"></i> Simpan Konfirmasi
-                    </button>
-                </div>
-            </form>
-            @endcan
-        </div>
-    </div>
-
-    @if(!$delivery->isCancelled() && $journal)
+    @if($delivery->isDelivered() && $journal && $journal->status === 'posted')
     @php
         $totalDebit = (float) $journal->lines->sum('debit');
         $totalCredit = (float) $journal->lines->sum('credit');
