@@ -63,14 +63,16 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Akun Stock Adjustment (CoA) <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <label class="form-label">
+                            Akun Stock Adjustment (CoA) <span style="color:#ef4444; font-weight:700;">*</span>
+                            <span x-show="adjustmentDirection === 'plus'" x-cloak style="margin-left:6px; font-size:11px; font-weight:700; color:#15803d; background:#dcfce7; padding:2px 8px; border-radius:999px;">Akun Plus (Surplus)</span>
+                            <span x-show="adjustmentDirection === 'minus'" x-cloak style="margin-left:6px; font-size:11px; font-weight:700; color:#b91c1c; background:#fee2e2; padding:2px 8px; border-radius:999px;">Akun Minus (Defisit)</span>
+                        </label>
                         <select name="adjustment_account_id" id="adjustment_account_id" x-model="adjustmentAccountId" class="form-control" required>
                             <option value="">-- Pilih Akun Stock Adjustment --</option>
-                            @foreach($adjustmentAccounts as $coa)
-                                <option value="{{ $coa->id }}">
-                                    [{{ $coa->code }}] {{ $coa->name }}
-                                </option>
-                            @endforeach
+                            <template x-for="coa in filteredAdjustmentAccounts" :key="coa.id">
+                                <option :value="coa.id" x-text="`[${coa.code}] ${coa.name}`" :selected="String(adjustmentAccountId) === String(coa.id)"></option>
+                            </template>
                         </select>
                         @error('adjustment_account_id')
                             <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:4px 8px; font-size:11.5px; margin-top:4px;">{{ $message }}</div>
@@ -265,9 +267,20 @@
         </template>
     </form>
 
+    @php
+        $adjustmentAccountOptions = $adjustmentAccounts->map(fn ($coa) => [
+            'id' => (string) $coa->id,
+            'code' => $coa->code,
+            'name' => $coa->name,
+            'direction' => ($coa->type === 'revenue' || str_starts_with((string) $coa->code, '4'))
+                ? 'plus'
+                : (($coa->type === 'expense' || str_starts_with((string) $coa->code, '5')) ? 'minus' : 'both'),
+        ])->values();
+    @endphp
     <script>
         function stockAdjustmentForm() {
             const availableProducts = @json($productOptions);
+            const allAdjustmentAccounts = @json($adjustmentAccountOptions);
             const initialOld = @json($oldItems);
 
             let initialRows = [];
@@ -292,13 +305,43 @@
 
             return {
                 opnameDate: @json(old('opname_date', date('Y-m-d'))),
-                adjustmentAccountId: @json(old('adjustment_account_id', $adjustmentAccounts->count() === 1 ? $adjustmentAccounts->first()->id : '')),
+                adjustmentAccountId: @json(old('adjustment_account_id', $adjustmentAccounts->count() === 1 ? (string) $adjustmentAccounts->first()->id : '')),
                 dateError: false,
                 products: availableProducts,
+                adjustmentAccounts: allAdjustmentAccounts,
                 rows: initialRows,
                 showProductModal: false,
                 searchQuery: '',
                 selectedIds: [],
+                get adjustmentDirection() {
+                    let hasPlus = false;
+                    let hasMinus = false;
+                    for (const r of this.rows) {
+                        const d = this.getDiff(r);
+                        if (d > 0) hasPlus = true;
+                        else if (d < 0) hasMinus = true;
+                    }
+                    if (hasMinus && !hasPlus) return 'minus';
+                    if (hasPlus && !hasMinus) return 'plus';
+                    return '';
+                },
+                get filteredAdjustmentAccounts() {
+                    const dir = this.adjustmentDirection;
+                    if (!dir) return this.adjustmentAccounts;
+                    const matched = this.adjustmentAccounts.filter(a => a.direction === dir || a.direction === 'both');
+                    return matched.length > 0 ? matched : this.adjustmentAccounts;
+                },
+                init() {
+                    this.$watch('adjustmentDirection', () => {
+                        const list = this.filteredAdjustmentAccounts;
+                        const exists = list.some(a => String(a.id) === String(this.adjustmentAccountId));
+                        if (!exists) {
+                            this.adjustmentAccountId = list.length === 1 ? String(list[0].id) : '';
+                        } else if (list.length === 1 && !this.adjustmentAccountId) {
+                            this.adjustmentAccountId = String(list[0].id);
+                        }
+                    });
+                },
                 get filteredProducts() {
                     const q = (this.searchQuery || '').trim().toLowerCase();
                     if (!q) return this.products;

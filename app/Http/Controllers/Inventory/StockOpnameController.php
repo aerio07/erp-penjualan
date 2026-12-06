@@ -106,7 +106,7 @@ class StockOpnameController extends Controller
             'opname_date'               => 'required|date',
             'notes'                     => 'nullable|string',
             'items'                     => 'required|array|min:1',
-            'items.*.product_id'        => 'required|exists:products,id',
+            'items.*.product_id'        => 'required|exists:products,id|distinct',
             'items.*.system_qty'        => 'required|integer',
             'items.*.physical_qty'      => 'required|integer|min:0',
             'items.*.adjustment_reason' => 'nullable|in:lost,damaged_unrecorded,counting_error,found_extra,other',
@@ -210,7 +210,7 @@ class StockOpnameController extends Controller
         if (!$opname->adjustment_account_id) {
             $fallbackId = $this->getAdjustmentAccounts()->first()?->id;
             if (!$fallbackId) {
-                return back()->with('error', 'Akun Stock Adjustment (var_stock_adjustment) belum didaftarkan di Interface Akuntansi.');
+                return back()->with('error', 'Akun Stock Adjustment (var_adjustment_stock) belum didaftarkan di Interface Akuntansi.');
             }
             $opname->update(['adjustment_account_id' => $fallbackId]);
         }

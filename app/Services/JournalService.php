@@ -782,8 +782,33 @@ class JournalService
         $lines = [];
         $persediaan = $this->findTopInterfaceAccount(['var_persediaan']) ?? $this->findAccount('1-1400'); // Persediaan Barang (var_persediaan paling atas)
         $adjustmentCoa = $opname->adjustmentAccount;
-        $kerugian   = $adjustmentCoa ?: $this->findAccount('5-1600'); // Akun Stock Adjustment / Kerugian Selisih Stok Opname
-        $pendapatan = $adjustmentCoa ?: $this->findAccount('4-1500'); // Akun Stock Adjustment / Pendapatan Selisih Stok Opname
+
+        $isPlusCoa = fn ($coa) => $coa && ($coa->type === 'revenue' || str_starts_with((string) $coa->code, '4'));
+        $isMinusCoa = fn ($coa) => $coa && ($coa->type === 'expense' || str_starts_with((string) $coa->code, '5'));
+
+        $adjInterfaces = \App\Models\AppInterface::where('status', true)
+            ->whereHas('interfaceVariable', function ($q) {
+                $vars = ['var_adjustment_stock', 'var_stock_adjustment', 'var_akun_stock_adjustment', 'var_penyesuaian_stok'];
+                $q->where('status', true)
+                    ->where(fn ($sub) => $sub->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(value1)'), $vars)
+                        ->orWhereIn(\Illuminate\Support\Facades\DB::raw('LOWER(code)'), $vars));
+            })
+            ->with(['details' => fn ($q) => $q->where('status', true)->orderBy('id')->with('chartOfAccount')])
+            ->get()
+            ->flatMap(fn ($iface) => $iface->details->map(fn ($d) => $d->chartOfAccount))
+            ->filter(fn ($coa) => $coa && $coa->is_active);
+
+        $kerugian   = $isMinusCoa($adjustmentCoa)
+            ? $adjustmentCoa
+            : ($adjInterfaces->first($isMinusCoa) ?? $adjustmentCoa ?? $this->findAccount('5-1600'));
+        $pendapatan = $isPlusCoa($adjustmentCoa)
+            ? $adjustmentCoa
+            : ($adjInterfaces->first($isPlusCoa) ?? $adjustmentCoa ?? $this->findAccount('4-1500'));
+
+        $recordedMovements = \App\Models\StockMovement::where('reference_type', StockOpname::class)
+            ->where('reference_id', $opname->id)
+            ->get()
+            ->keyBy('product_id');
 
         foreach ($opname->items as $item) {
             $selisih = $item->physical_qty - $item->system_qty;
@@ -791,7 +816,10 @@ class JournalService
                 continue;
             }
 
-            $unitCost = (float) ($item->product->purchase_price ?? 0);
+            $unitCost = (float) ($recordedMovements->get($item->product_id)?->unit_cost ?? 0);
+            if ($unitCost <= 0) {
+                $unitCost = (float) ($item->product->purchase_price ?? 0);
+            }
             if ($unitCost <= 0) {
                 // Lewati item bernilai 0 untuk mencegah jurnal Rp0
                 continue;
