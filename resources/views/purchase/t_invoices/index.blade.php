@@ -44,7 +44,6 @@
                 <x-sortable-header column="invoice_date" title="Tgl Invoice" :isDefault="true" />
                 <x-sortable-header column="due_date" title="Jatuh Tempo" />
                 <x-sortable-header column="total_amount" title="Nominal Tagihan" align="right" />
-                <th style="text-align:right;">Sisa Hutang</th>
                 <x-sortable-header column="status" title="Status" align="center" />
                 <th class="text-center col-actions">Aksi</th>
             </tr>
@@ -96,9 +95,6 @@
                     </div>
                 @endif
             </td>
-            <td style="text-align:right; font-weight:600; color:{{ $inv->outstanding_amount > 0 ? 'var(--danger)' : 'var(--success)' }};">
-                Rp {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
-            </td>
             <td style="text-align:center;">
                 <x-status-badge :status="$inv->status" />
             </td>
@@ -114,7 +110,7 @@
         </tr>
         @empty
         <tr>
-            <td colspan="10" style="text-align:center; padding:48px; color:var(--text-secondary);">
+            <td colspan="9" style="text-align:center; padding:48px; color:var(--text-secondary);">
                 <i class="fa-solid fa-file-invoice-dollar" style="font-size:32px; margin-bottom:12px; display:block; opacity:0.4;"></i>
                 Belum ada invoice pembelian yang sesuai filter
             </td>
