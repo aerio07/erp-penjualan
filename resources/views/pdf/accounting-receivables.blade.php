@@ -58,14 +58,15 @@
         <thead>
             <tr>
                 <th class="text-center" style="width: 4%;">No</th>
-                <th style="width: 24%;">Customer</th>
-                <th class="text-right" style="width: 11%;">Diterima</th>
-                <th class="text-right" style="width: 11%;">Total Piutang</th>
-                <th class="text-right" style="width: 10%;">Belum J.T</th>
-                <th class="text-right" style="width: 10%;">1 - 30 Hr</th>
-                <th class="text-right" style="width: 10%;">31 - 60 Hr</th>
-                <th class="text-right" style="width: 10%;">61 - 90 Hr</th>
-                <th class="text-right" style="width: 10%;">&gt; 90 Hr</th>
+                <th style="width: 21%;">Customer</th>
+                <th class="text-right" style="width: 10%;">Tagihan</th>
+                <th class="text-right" style="width: 10%;">Diterima</th>
+                <th class="text-right" style="width: 10%;">Sisa Piutang</th>
+                <th class="text-right" style="width: 9%;">Belum J.T</th>
+                <th class="text-right" style="width: 9%;">1 - 30 Hr</th>
+                <th class="text-right" style="width: 9%;">31 - 60 Hr</th>
+                <th class="text-right" style="width: 9%;">61 - 90 Hr</th>
+                <th class="text-right" style="width: 9%;">&gt; 90 Hr</th>
             </tr>
         </thead>
         <tbody>
@@ -73,6 +74,7 @@
             <tr>
                 <td class="text-center">{{ $i + 1 }}</td>
                 <td><strong>{{ $row->customer_code !== '-' ? $row->customer_code . ' - ' : '' }}{{ $row->customer_name }}</strong></td>
+                <td class="text-right">Rp {{ number_format($row->total_billed, 0, ',', '.') }}</td>
                 <td class="text-right">Rp {{ number_format($row->total_received, 0, ',', '.') }}</td>
                 <td class="text-right"><strong>Rp {{ number_format($row->total_receivable, 0, ',', '.') }}</strong></td>
                 <td class="text-right">Rp {{ number_format($row->bucket_current, 0, ',', '.') }}</td>
@@ -83,7 +85,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="9" class="text-center" style="padding: 18px;">Tidak ada piutang beredar pada filter yang dipilih.</td>
+                <td colspan="10" class="text-center" style="padding: 18px;">Tidak ada piutang beredar pada filter yang dipilih.</td>
             </tr>
             @endforelse
         </tbody>
@@ -91,6 +93,7 @@
         <tfoot>
             <tr>
                 <td colspan="2" class="text-right">TOTAL KESELURUHAN:</td>
+                <td class="text-right">Rp {{ number_format($totalBilled, 0, ',', '.') }}</td>
                 <td class="text-right">Rp {{ number_format($totalReceived, 0, ',', '.') }}</td>
                 <td class="text-right">Rp {{ number_format($totalOutstanding, 0, ',', '.') }}</td>
                 <td class="text-right">Rp {{ number_format($bucketCurrent, 0, ',', '.') }}</td>
@@ -107,15 +110,16 @@
         <thead>
             <tr>
                 <th class="text-center" style="width: 3%;">No</th>
-                <th style="width: 15%;">Customer</th>
-                <th style="width: 11%;">No. Invoice</th>
-                <th style="width: 7%;">Tgl Inv</th>
-                <th style="width: 7%;">J. Tempo</th>
+                <th style="width: 13%;">Customer</th>
+                <th style="width: 10%;">No. Invoice</th>
+                <th style="width: 6%;">Tgl Inv</th>
+                <th style="width: 6%;">J. Tempo</th>
+                <th class="text-right" style="width: 9%;">Tagihan</th>
                 <th class="text-right" style="width: 9%;">Diterima</th>
-                <th class="text-right" style="width: 10%;">Total Piutang</th>
-                <th class="text-right" style="width: 8%;">Belum J.T</th>
-                <th class="text-right" style="width: 8%;">1 - 30 Hr</th>
-                <th class="text-right" style="width: 8%;">31 - 60 Hr</th>
+                <th class="text-right" style="width: 9%;">Sisa Piutang</th>
+                <th class="text-right" style="width: 7%;">Belum J.T</th>
+                <th class="text-right" style="width: 7%;">1 - 30 Hr</th>
+                <th class="text-right" style="width: 7%;">31 - 60 Hr</th>
                 <th class="text-right" style="width: 7%;">61 - 90 Hr</th>
                 <th class="text-right" style="width: 7%;">&gt; 90 Hr</th>
             </tr>
@@ -133,6 +137,7 @@
                     <td>{{ $inv->invoice_number }}</td>
                     <td>{{ $inv->invoice_date ? $inv->invoice_date->format('d/m/Y') : '-' }}</td>
                     <td>{{ $inv->due_date ? $inv->due_date->format('d/m/Y') : '-' }}</td>
+                    <td class="text-right">Rp {{ number_format($inv->total_paid + $inv->outstanding_amount, 0, ',', '.') }}</td>
                     <td class="text-right">Rp {{ number_format($inv->total_paid, 0, ',', '.') }}</td>
                     <td class="text-right"><strong>Rp {{ number_format($inv->outstanding_amount, 0, ',', '.') }}</strong></td>
                     <td class="text-right">Rp {{ number_format($inv->aging_bucket === 'current' ? $inv->outstanding_amount : 0, 0, ',', '.') }}</td>
@@ -144,7 +149,7 @@
                 @endforeach
             @empty
             <tr>
-                <td colspan="12" class="text-center" style="padding: 18px;">Tidak ada piutang beredar pada filter yang dipilih.</td>
+                <td colspan="13" class="text-center" style="padding: 18px;">Tidak ada piutang beredar pada filter yang dipilih.</td>
             </tr>
             @endforelse
         </tbody>
@@ -152,6 +157,7 @@
         <tfoot>
             <tr>
                 <td colspan="5" class="text-right">TOTAL KESELURUHAN:</td>
+                <td class="text-right">Rp {{ number_format($totalBilled, 0, ',', '.') }}</td>
                 <td class="text-right">Rp {{ number_format($totalReceived, 0, ',', '.') }}</td>
                 <td class="text-right">Rp {{ number_format($totalOutstanding, 0, ',', '.') }}</td>
                 <td class="text-right">Rp {{ number_format($bucketCurrent, 0, ',', '.') }}</td>

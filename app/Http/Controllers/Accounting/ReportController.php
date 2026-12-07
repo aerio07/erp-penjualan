@@ -851,6 +851,7 @@ class ReportController extends Controller
                 'selectedBucketLabel'  => $selectedBucketLabel,
                 'openInvoices'         => collect(),
                 'summaryRows'          => collect(),
+                'totalBilled'          => 0.0,
                 'totalReceived'        => 0.0,
                 'totalOutstanding'     => 0.0,
                 'bucketCurrent'        => 0.0,
@@ -910,6 +911,7 @@ class ReportController extends Controller
                     'customer_code'    => $customer?->code ?? '-',
                     'customer_name'    => $customer?->name ?? 'Pelanggan Umum',
                     'invoice_count'    => $group->count(),
+                    'total_billed'     => (float) $group->sum('total_paid') + (float) $group->sum('outstanding_amount'),
                     'total_received'   => (float) $group->sum('total_paid'),
                     'total_receivable' => (float) $group->sum('outstanding_amount'),
                     'bucket_current'   => (float) $group->where('aging_bucket', 'current')->sum('outstanding_amount'),
@@ -925,6 +927,7 @@ class ReportController extends Controller
 
         $totalReceived    = (float) $openInvoices->sum('total_paid');
         $totalOutstanding = (float) $openInvoices->sum('outstanding_amount');
+        $totalBilled      = $totalReceived + $totalOutstanding;
         $bucketCurrent    = (float) $openInvoices->where('aging_bucket', 'current')->sum('outstanding_amount');
         $bucket1to30      = (float) $openInvoices->where('aging_bucket', '1_30')->sum('outstanding_amount');
         $bucket31to60     = (float) $openInvoices->where('aging_bucket', '31_60')->sum('outstanding_amount');
@@ -934,7 +937,7 @@ class ReportController extends Controller
         return compact(
             'hasViewed', 'reportType', 'customerId', 'agingBucket', 'customers',
             'selectedCustomerName', 'selectedBucketLabel',
-            'openInvoices', 'summaryRows', 'totalReceived', 'totalOutstanding',
+            'openInvoices', 'summaryRows', 'totalBilled', 'totalReceived', 'totalOutstanding',
             'bucketCurrent', 'bucket1to30', 'bucket31to60', 'bucket61to90', 'bucketOver90'
         );
     }
@@ -1024,6 +1027,7 @@ class ReportController extends Controller
                 'selectedBucketLabel'  => $selectedBucketLabel,
                 'openInvoices'         => collect(),
                 'summaryRows'          => collect(),
+                'totalBilled'          => 0.0,
                 'totalPaid'            => 0.0,
                 'totalOutstanding'     => 0.0,
                 'bucketCurrent'        => 0.0,
@@ -1083,6 +1087,7 @@ class ReportController extends Controller
                     'supplier_code'  => $supplier?->code ?? '-',
                     'supplier_name'  => $supplier?->name ?? 'Supplier Umum',
                     'invoice_count'  => $group->count(),
+                    'total_billed'   => (float) $group->sum('total_paid') + (float) $group->sum('outstanding_amount'),
                     'total_paid'     => (float) $group->sum('total_paid'),
                     'total_payable'  => (float) $group->sum('outstanding_amount'),
                     'bucket_current' => (float) $group->where('aging_bucket', 'current')->sum('outstanding_amount'),
@@ -1098,6 +1103,7 @@ class ReportController extends Controller
 
         $totalPaid        = (float) $openInvoices->sum('total_paid');
         $totalOutstanding = (float) $openInvoices->sum('outstanding_amount');
+        $totalBilled      = $totalPaid + $totalOutstanding;
         $bucketCurrent    = (float) $openInvoices->where('aging_bucket', 'current')->sum('outstanding_amount');
         $bucket1to30      = (float) $openInvoices->where('aging_bucket', '1_30')->sum('outstanding_amount');
         $bucket31to60     = (float) $openInvoices->where('aging_bucket', '31_60')->sum('outstanding_amount');
@@ -1107,7 +1113,7 @@ class ReportController extends Controller
         return compact(
             'hasViewed', 'reportType', 'supplierId', 'agingBucket', 'suppliers',
             'selectedSupplierName', 'selectedBucketLabel',
-            'openInvoices', 'summaryRows', 'totalPaid', 'totalOutstanding',
+            'openInvoices', 'summaryRows', 'totalBilled', 'totalPaid', 'totalOutstanding',
             'bucketCurrent', 'bucket1to30', 'bucket31to60', 'bucket61to90', 'bucketOver90'
         );
     }
