@@ -194,8 +194,8 @@
                 <td>{{ $acc->code }}</td>
                 <td>{{ $acc->name }}</td>
                 <td>{{ ucfirst($acc->type) }}</td>
-                <td class="text-right">Rp {{ number_format($acc->total_debit, 0, ',', '.') }}</td>
-                <td class="text-right">Rp {{ number_format($acc->total_credit, 0, ',', '.') }}</td>
+                <td class="text-right">{{ $acc->total_debit > 0 ? 'Rp ' . number_format($acc->total_debit, 0, ',', '.') : '0' }}</td>
+                <td class="text-right">{{ $acc->total_credit > 0 ? 'Rp ' . number_format($acc->total_credit, 0, ',', '.') : '0' }}</td>
             </tr>
             @endforeach
         </tbody>

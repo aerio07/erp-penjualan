@@ -497,10 +497,10 @@
                             </td>
                             <td><span class="badge badge-draft">{{ ucfirst($acc->type) }}</span></td>
                             <td style="text-align:right; font-weight:600; color:#059669;">
-                                Rp {{ number_format($acc->total_debit, 0, ',', '.') }}
+                                {{ $acc->total_debit > 0 ? 'Rp ' . number_format($acc->total_debit, 0, ',', '.') : '0' }}
                             </td>
                             <td style="text-align:right; font-weight:600; color:#dc2626;">
-                                Rp {{ number_format($acc->total_credit, 0, ',', '.') }}
+                                {{ $acc->total_credit > 0 ? 'Rp ' . number_format($acc->total_credit, 0, ',', '.') : '0' }}
                             </td>
                         </tr>
                         @endforeach
