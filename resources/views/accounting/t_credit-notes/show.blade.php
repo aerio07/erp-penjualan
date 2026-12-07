@@ -20,13 +20,13 @@
             @endcan
             @endif
 
-            @if($creditNote->isDraft())
+            @if(in_array($creditNote->status, ['draft', 'revised', 'rejected']))
             @can('accounting.credit-notes.post')
-            <form method="POST" action="{{ route('accounting.credit-notes.post', $creditNote) }}" style="display:inline;" onsubmit="return confirm('Posting Kredit Note ini ke jurnal akuntansi?')">
+            <form method="POST" action="{{ route('accounting.credit-notes.post', $creditNote) }}" style="display:inline;" onsubmit="return confirm('Ajukan Kredit Note ini ke menu Approval?')">
                 @csrf
                 @method('PATCH')
                 <button type="submit" class="btn btn-primary">
-                    <i class="fa-solid fa-check"></i> Posting Sekarang
+                    <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
                 </button>
             </form>
             @endcan

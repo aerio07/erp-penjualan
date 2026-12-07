@@ -13,12 +13,12 @@
             Customer: <strong>{{ $return->customer->name ?? '-' }}</strong> &bull; Ref Surat Jalan: {{ $return->delivery->delivery_number ?? '-' }}
         </x-slot:subtitle>
         <x-slot:actions>
-            @if($return->isDraft())
+            @if($return->status->isEditable())
             @can('sales.returns.receive')
             <form method="POST" action="{{ route('sales.returns.receive', $return) }}" style="display:inline;">
                 @csrf @method('PATCH')
-                <button type="submit" class="btn btn-primary" onclick="return confirm('Konfirmasi penerimaan fisik barang retur di gudang dan tambah stok?')">
-                    <i class="fa-solid fa-boxes-packing"></i> Konfirmasi Terima Fisik di Gudang (Return In)
+                <button type="submit" class="btn btn-primary" onclick="return confirm('Ajukan retur penjualan ini ke menu Approval?')">
+                    <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
                 </button>
             </form>
             @endcan

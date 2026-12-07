@@ -24,7 +24,10 @@ class SalesPaymentController extends Controller
 {
     use HasListFilters, ExportsPdfDocument;
 
-    public function __construct(private JournalService $journalService) {}
+    public function __construct(
+        private JournalService $journalService,
+        private \App\Services\ApprovalService $approvalService
+    ) {}
 
     public function index(Request $request): View
     {
@@ -283,32 +286,54 @@ class SalesPaymentController extends Controller
     public function post(SalesPayment $payment): RedirectResponse
     {
         abort_if($payment->isPosted(), 422, 'Penerimaan piutang ini sudah berstatus posted.');
+        if ($payment->status === PaymentStatus::WaitingApproval) {
+            return back()->with('error', 'Penerimaan piutang ini sedang menunggu approval.');
+        }
 
         if ($this->getPiutangAccounts()->isEmpty()) {
             return back()->with('error', "Akun Pembayaran Piutang (var_ar) belum di-setting pada Interface Akuntansi. Silakan atur di menu Interface Akuntansi terlebih dahulu.");
         }
 
         return DB::transaction(function () use ($payment) {
+            $payment = SalesPayment::lockForUpdate()->findOrFail($payment->id);
             $invoice = SalesInvoice::with(['payments', 'items'])->lockForUpdate()->findOrFail($payment->sales_invoice_id);
 
             if ($payment->amount > $invoice->outstanding_amount + 0.01) {
                 return back()->with('error', "Jumlah penerimaan (Rp " . number_format($payment->amount, 0, ',', '.') . ") melebihi sisa piutang (Rp " . number_format($invoice->outstanding_amount, 0, ',', '.') . ").");
             }
 
-            $payment->update(['status' => PaymentStatus::Posted]);
-
-            $invoice->unsetRelation('payments');
-            $newTotalPaid = (float) $invoice->payments()->where('status', '!=', PaymentStatus::Draft->value)->sum('amount');
-            $status = ($newTotalPaid >= $invoice->effective_total_amount - 0.01) ? SalesInvoiceStatus::Paid : ($newTotalPaid > 0 ? SalesInvoiceStatus::Partial : SalesInvoiceStatus::Unpaid);
-            $invoice->update(['status' => $status]);
-
-            // Jurnal Otomatis
-            $entry = $this->journalService->createFromSalesPayment($payment);
-            $this->journalService->postEntry($entry);
+            $payment->update(['status' => PaymentStatus::WaitingApproval]);
+            $this->approvalService->request(
+                $payment,
+                'sales_payment',
+                (float) $payment->amount,
+                'Pengajuan posting Penerimaan Piutang #' . ($payment->payment_number ?? $payment->voucher_number)
+            );
 
             return redirect()->route('sales.payments.show', $payment)
-                ->with('success', 'Penerimaan Piutang berhasil diposting dan Jurnal Akuntansi otomatis tercatat.');
+                ->with('success', 'Penerimaan Piutang berhasil diajukan untuk approval.');
         });
+    }
+
+    public function processApproval(SalesPayment $payment, int $approverId): void
+    {
+        $payment = SalesPayment::lockForUpdate()->findOrFail($payment->id);
+        $invoice = SalesInvoice::with(['payments', 'items'])->lockForUpdate()->findOrFail($payment->sales_invoice_id);
+
+        if ($payment->amount > $invoice->outstanding_amount + 0.01) {
+            throw new \InvalidArgumentException("Jumlah penerimaan (Rp " . number_format($payment->amount, 0, ',', '.') . ") melebihi sisa piutang (Rp " . number_format($invoice->outstanding_amount, 0, ',', '.') . ").");
+        }
+
+        $payment->update(['status' => PaymentStatus::Posted]);
+
+        $invoice->unsetRelation('payments');
+        $newTotalPaid = (float) $invoice->payments()->where('status', PaymentStatus::Posted->value)->sum('amount');
+        $status = ($newTotalPaid >= $invoice->effective_total_amount - 0.01) ? SalesInvoiceStatus::Paid : ($newTotalPaid > 0 ? SalesInvoiceStatus::Partial : SalesInvoiceStatus::Unpaid);
+        $invoice->update(['status' => $status]);
+
+        // Jurnal Otomatis
+        $entry = $this->journalService->createFromSalesPayment($payment);
+        $this->journalService->postEntry($entry);
     }
 
     public function destroy(SalesPayment $payment): RedirectResponse

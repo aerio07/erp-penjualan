@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="animate-in">
-    @if($transfer->status === 'draft')
+    @if(in_array($transfer->status, ['draft', 'revised', 'rejected']))
     @can('inventory.transfers.ship')
     <form id="form-ship-transfer" method="POST" action="{{ route('inventory.transfers.ship', $transfer) }}" style="display:none;">
         @csrf @method('PATCH')
@@ -23,20 +23,20 @@
         subtitle="Pemindahan persediaan barang antar gudang"
         :back-url="route('inventory.transfers.index')"
     >
-        @if($transfer->status === 'draft')
+        @if(in_array($transfer->status, ['draft', 'revised', 'rejected']))
         <x-slot:actions>
             @can('inventory.transfers.ship')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-ship-transfer"
-                data-swal-title="Posting / Kirim Transfer"
-                data-swal-html="Posting / kirim transfer barang <strong>{{ $transfer->transfer_number }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Stok gudang asal akan langsung dikurangi.</span>"
+                data-swal-title="Ajukan Approval Transfer"
+                data-swal-html="Ajukan transfer barang <strong>{{ $transfer->transfer_number }}</strong> ke menu Approval?<br><span style='font-size:12.5px; color:#64748b;'>Stok gudang asal akan dikurangi setelah disetujui.</span>"
                 data-swal-icon="question"
                 data-swal-icon-color="#2563eb"
-                data-swal-btn-text="Ya, Kirim Transfer"
+                data-swal-btn-text="Ya, Ajukan Approval"
                 data-swal-btn-icon="fa-solid fa-paper-plane"
                 data-swal-btn-class="btn btn-primary"
             >
-                <i class="fa-solid fa-paper-plane"></i> Posting / Kirim Transfer (Ship)
+                <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
             </button>
             @endcan
         </x-slot:actions>

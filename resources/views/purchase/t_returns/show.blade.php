@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="animate-in" x-data="{ showJournalModal: false }">
-    @if($return->status !== \App\Enums\PurchaseReturnStatus::Completed)
+    @if($return->status->isEditable() || $return->status === \App\Enums\PurchaseReturnStatus::Sent)
     @can('purchase.returns.complete')
     <form id="form-complete-return" method="POST" action="{{ route('purchase.returns.complete', $return) }}" style="display:none;">
         @csrf @method('PATCH')
@@ -17,20 +17,20 @@
         :subtitle="'Supplier: ' . ($return->supplier->name ?? '-') . ' · Ref LPB: ' . ($return->goodsReceipt->receipt_number ?? '-')"
         :back-url="route('purchase.returns.index')"
     >
-        @if($return->status !== \App\Enums\PurchaseReturnStatus::Completed)
+        @if($return->status->isEditable() || $return->status === \App\Enums\PurchaseReturnStatus::Sent)
         <x-slot:actions>
             @can('purchase.returns.complete')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-complete-return"
-                data-swal-title="Selesaikan Retur Pembelian"
-                data-swal-html="Selesaikan retur <strong>{{ $return->return_number }}</strong> dan kurangi stok barang di gudang?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal pembalik Pembelian Belum Tertagih vs Persediaan akan otomatis diterbitkan.</span>"
+                data-swal-title="{{ $return->status->isEditable() ? 'Ajukan Approval Retur Pembelian' : 'Selesaikan Retur Pembelian' }}"
+                data-swal-html="{{ $return->status->isEditable() ? 'Ajukan retur <strong>' . e($return->return_number) . '</strong> ke menu Approval?' : 'Selesaikan retur <strong>' . e($return->return_number) . '</strong> dan kurangi stok barang di gudang?' }}"
                 data-swal-icon="question"
                 data-swal-icon-color="#2563eb"
-                data-swal-btn-text="Ya, Selesaikan Retur"
+                data-swal-btn-text="{{ $return->status->isEditable() ? 'Ya, Ajukan Approval' : 'Ya, Selesaikan Retur' }}"
                 data-swal-btn-icon="fa-solid fa-check"
                 data-swal-btn-class="btn btn-primary"
             >
-                <i class="fa-solid fa-check"></i> Selesaikan Retur & Potong Stok
+                <i class="fa-solid fa-check"></i> {{ $return->status->isEditable() ? 'Ajukan Approval' : 'Selesaikan Retur & Potong Stok' }}
             </button>
             @endcan
         </x-slot:actions>

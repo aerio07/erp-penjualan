@@ -147,6 +147,16 @@ class SalesInvoice extends Model
         return $this->status->isDraft();
     }
 
+    public function isEditable(): bool
+    {
+        return $this->status->isEditable();
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return $this->status->isPendingApproval();
+    }
+
     public function isPosted(): bool
     {
         return $this->status->isPosted();

@@ -90,13 +90,25 @@ class ApprovalService
      */
     public function needsApproval(string $docType, float $amount): bool
     {
-        return match ($docType) {
-            'purchase_request' => true,
-            'purchase_order'   => true,
-            'sales_order'      => true,
-            'goods_receipt'    => true,
-            default            => false,
-        };
+        return in_array($docType, [
+            'purchase_request',
+            'purchase_order',
+            'sales_order',
+            'goods_receipt',
+            'purchase_invoice',
+            'sales_invoice',
+            'purchase_payment',
+            'sales_payment',
+            'purchase_return',
+            'sales_return',
+            'stock_opname',
+            'warehouse_transfer',
+            'journal_entry',
+            'cash_bank_receipt',
+            'cash_bank_expense',
+            'debit_note',
+            'credit_note',
+        ], true);
     }
 
     private function generateNumber(): string

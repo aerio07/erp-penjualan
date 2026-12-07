@@ -51,9 +51,22 @@
             <option value="">Semua Dokumen</option>
             <option value="App\Models\PurchaseRequest" {{ request('approvable_type') === 'App\Models\PurchaseRequest' ? 'selected' : '' }}>Purchase Request</option>
             <option value="App\Models\PurchaseOrder" {{ request('approvable_type') === 'App\Models\PurchaseOrder' ? 'selected' : '' }}>Purchase Order</option>
-            <option value="App\Models\GoodsReceipt" {{ request('approvable_type') === 'App\Models\GoodsReceipt' ? 'selected' : '' }}>Penerimaan Barang (LPB)</option>
+            <option value="App\Models\GoodsReceipt" {{ request('approvable_type') === 'App\Models\GoodsReceipt' ? 'selected' : '' }}>Goods Receipt (LPB)</option>
+            <option value="App\Models\PurchaseInvoice" {{ request('approvable_type') === 'App\Models\PurchaseInvoice' ? 'selected' : '' }}>Purchase Invoice</option>
+            <option value="App\Models\PurchasePayment" {{ request('approvable_type') === 'App\Models\PurchasePayment' ? 'selected' : '' }}>Purchase Payment</option>
+            <option value="App\Models\PurchaseReturn" {{ request('approvable_type') === 'App\Models\PurchaseReturn' ? 'selected' : '' }}>Purchase Return</option>
             <option value="App\Models\SalesOrder" {{ request('approvable_type') === 'App\Models\SalesOrder' ? 'selected' : '' }}>Sales Order</option>
+            <option value="App\Models\SalesInvoice" {{ request('approvable_type') === 'App\Models\SalesInvoice' ? 'selected' : '' }}>Sales Invoice</option>
+            <option value="App\Models\SalesPayment" {{ request('approvable_type') === 'App\Models\SalesPayment' ? 'selected' : '' }}>Sales Payment</option>
+            <option value="App\Models\SalesReturn" {{ request('approvable_type') === 'App\Models\SalesReturn' ? 'selected' : '' }}>Sales Return</option>
             <option value="App\Models\StockOpnameCount" {{ request('approvable_type') === 'App\Models\StockOpnameCount' ? 'selected' : '' }}>Stock Opname</option>
+            <option value="App\Models\StockOpname" {{ request('approvable_type') === 'App\Models\StockOpname' ? 'selected' : '' }}>Stock Adjustment</option>
+            <option value="App\Models\WarehouseTransfer" {{ request('approvable_type') === 'App\Models\WarehouseTransfer' ? 'selected' : '' }}>Warehouse Transfer</option>
+            <option value="App\Models\JournalEntry" {{ request('approvable_type') === 'App\Models\JournalEntry' ? 'selected' : '' }}>Journal Entry</option>
+            <option value="App\Models\CashBankReceipt" {{ request('approvable_type') === 'App\Models\CashBankReceipt' ? 'selected' : '' }}>Cash Bank Receipt</option>
+            <option value="App\Models\CashBankExpense" {{ request('approvable_type') === 'App\Models\CashBankExpense' ? 'selected' : '' }}>Cash Bank Expense</option>
+            <option value="App\Models\DebitNote" {{ request('approvable_type') === 'App\Models\DebitNote' ? 'selected' : '' }}>Debit Note</option>
+            <option value="App\Models\CreditNote" {{ request('approvable_type') === 'App\Models\CreditNote' ? 'selected' : '' }}>Credit Note</option>
         </select>
     </x-list-filter-bar>
 
@@ -80,37 +93,12 @@
                     @forelse($pendingApprovals as $app)
                     @php
                         $doc = $app->approvable;
-                        $docNum = $doc->receipt_number ?? $doc->opname_number ?? $doc->po_number ?? $doc->so_number ?? $doc->pr_number ?? '#'.$app->approvable_id;
-                        $docRoute = '#';
-                        $docTypeLabel = 'Dokumen';
-                        $badgeClass = 'badge-confirmed';
-                        
-                        if ($app->approvable_type === 'App\Models\PurchaseRequest') {
-                            $docRoute = route('purchase.requests.show', $app->approvable_id);
-                            $docTypeLabel = 'PR';
-                            $badgeClass = 'badge-warning';
-                        } elseif ($app->approvable_type === 'App\Models\PurchaseOrder') {
-                            $docRoute = route('purchase.orders.show', $app->approvable_id);
-                            $docTypeLabel = 'PO';
-                            $badgeClass = 'badge-confirmed';
-                        } elseif ($app->approvable_type === 'App\Models\GoodsReceipt') {
-                            $docRoute = route('purchase.goods-receipts.show', $app->approvable_id);
-                            $docTypeLabel = 'LPB';
-                            $badgeClass = 'badge-primary';
-                        } elseif ($app->approvable_type === 'App\Models\SalesOrder') {
-                            $docRoute = route('sales.orders.show', $app->approvable_id);
-                            $docTypeLabel = 'SO';
-                            $badgeClass = 'badge-info';
-                        } elseif ($app->approvable_type === 'App\Models\StockOpnameCount') {
-                            $docRoute = route('inventory.stock-opnames.show', $app->approvable_id);
-                            $docTypeLabel = 'OPN';
-                            $badgeClass = 'badge-confirmed';
-                        }
-                        $hasNoAmount = in_array($app->approvable_type, [
-                            'App\Models\PurchaseRequest',
-                            'App\Models\GoodsReceipt',
-                            'App\Models\StockOpnameCount',
-                        ]);
+                        $meta = $app->resolveDocMeta();
+                        $docNum = $meta['docNum'];
+                        $docRoute = $meta['docRoute'];
+                        $docTypeLabel = $meta['typeLabel'];
+                        $badgeClass = $meta['badgeClass'];
+                        $hasNoAmount = $meta['hasNoAmount'];
                         $displayAmount = (float) (($app->amount > 0) ? $app->amount : ($doc->total_amount ?? 0));
                     @endphp
                     <tr>
@@ -220,37 +208,12 @@
                     @forelse($myApprovals as $app)
                     @php
                         $doc = $app->approvable;
-                        $docNum = $doc->receipt_number ?? $doc->opname_number ?? $doc->po_number ?? $doc->so_number ?? $doc->pr_number ?? ($app->approvable_id ? '#'.$app->approvable_id : '-');
-                        $docRoute = '#';
-                        $typeLabel = 'Dokumen';
-                        $badgeClass = 'badge-confirmed';
-                        
-                        if ($app->approvable_type === 'App\Models\PurchaseRequest') {
-                            $docRoute = $app->approvable_id ? route('purchase.requests.show', $app->approvable_id) : '#';
-                            $typeLabel = 'PR';
-                            $badgeClass = 'badge-warning';
-                        } elseif ($app->approvable_type === 'App\Models\PurchaseOrder') {
-                            $docRoute = $app->approvable_id ? route('purchase.orders.show', $app->approvable_id) : '#';
-                            $typeLabel = 'PO';
-                            $badgeClass = 'badge-confirmed';
-                        } elseif ($app->approvable_type === 'App\Models\GoodsReceipt') {
-                            $docRoute = $app->approvable_id ? route('purchase.goods-receipts.show', $app->approvable_id) : '#';
-                            $typeLabel = 'LPB';
-                            $badgeClass = 'badge-primary';
-                        } elseif ($app->approvable_type === 'App\Models\SalesOrder') {
-                            $docRoute = $app->approvable_id ? route('sales.orders.show', $app->approvable_id) : '#';
-                            $typeLabel = 'SO';
-                            $badgeClass = 'badge-info';
-                        } elseif ($app->approvable_type === 'App\Models\StockOpnameCount') {
-                            $docRoute = $app->approvable_id ? route('inventory.stock-opnames.show', $app->approvable_id) : '#';
-                            $typeLabel = 'OPN';
-                            $badgeClass = 'badge-confirmed';
-                        }
-                        $hasNoAmount = in_array($app->approvable_type, [
-                            'App\Models\PurchaseRequest',
-                            'App\Models\GoodsReceipt',
-                            'App\Models\StockOpnameCount',
-                        ]);
+                        $meta = $app->resolveDocMeta();
+                        $docNum = $meta['docNum'];
+                        $docRoute = $meta['docRoute'];
+                        $typeLabel = $meta['typeLabel'];
+                        $badgeClass = $meta['badgeClass'];
+                        $hasNoAmount = $meta['hasNoAmount'];
                         $displayAmount = (float) (($app->amount > 0) ? $app->amount : ($doc->total_amount ?? 0));
                         
                         $statusBadge = match($app->status) {

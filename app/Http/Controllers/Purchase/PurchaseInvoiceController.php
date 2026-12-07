@@ -29,7 +29,8 @@ class PurchaseInvoiceController extends Controller
 
     public function __construct(
         private JournalService $journalService,
-        private \App\Services\PurchaseInvoiceService $purchaseInvoiceService
+        private \App\Services\PurchaseInvoiceService $purchaseInvoiceService,
+        private \App\Services\ApprovalService $approvalService
     ) {}
 
     public function index(Request $request): View
@@ -331,26 +332,42 @@ class PurchaseInvoiceController extends Controller
 
     public function post(PurchaseInvoice $invoice): RedirectResponse
     {
-        if (!$invoice->isDraft()) {
+        if (!$invoice->isEditable()) {
             return redirect()->route('purchase.invoices.show', $invoice)
-                ->with('error', 'Hanya invoice berstatus Draft yang dapat diposting.');
+                ->with('error', 'Hanya invoice berstatus Draft / Revisi yang dapat diajukan.');
         }
 
         try {
             return DB::transaction(function () use ($invoice) {
                 $invoice = PurchaseInvoice::lockForUpdate()->findOrFail($invoice->id);
-                if (!$invoice->isDraft()) {
-                    throw new \InvalidArgumentException('Invoice ini sudah pernah diposting.');
+                if (!$invoice->isEditable()) {
+                    throw new \InvalidArgumentException('Invoice ini sudah diajukan atau diposting.');
                 }
 
-                $this->purchaseInvoiceService->postInvoice($invoice);
+                if ($invoice->invoice_date) {
+                    app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($invoice->invoice_date);
+                }
 
-                return redirect()->route('purchase.invoices.index')
-                    ->with('success', "Invoice Pembelian #{$invoice->invoice_number} berhasil diposting dan Jurnal Akuntansi otomatis diterbitkan.");
+                $invoice->update(['status' => PurchaseInvoiceStatus::WaitingApproval]);
+                $this->approvalService->request(
+                    $invoice,
+                    'purchase_invoice',
+                    (float) $invoice->effective_total_amount,
+                    'Pengajuan posting Faktur Pembelian #' . $invoice->invoice_number
+                );
+
+                return redirect()->route('purchase.invoices.show', $invoice)
+                    ->with('success', "Faktur Pembelian #{$invoice->invoice_number} berhasil diajukan untuk approval.");
             });
         } catch (\InvalidArgumentException|\App\Exceptions\PeriodClosedException $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    public function processApproval(PurchaseInvoice $invoice, int $approverId): void
+    {
+        $invoice = PurchaseInvoice::lockForUpdate()->findOrFail($invoice->id);
+        $this->purchaseInvoiceService->postInvoice($invoice);
     }
 
     public function exportPdf(PurchaseInvoice $invoice)

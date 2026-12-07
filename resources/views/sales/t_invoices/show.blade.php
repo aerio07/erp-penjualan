@@ -309,7 +309,7 @@
     </div>
 
     {{-- Bottom Workflow Actions --}}
-    @if($invoice->isDraft())
+    @if($invoice->isEditable())
     <x-document-action-card>
         @can('sales.invoices.delete')
         <form id="form-delete-draft-invoice" action="{{ route('sales.invoices.destroy', $invoice) }}" method="POST" style="display:none;">

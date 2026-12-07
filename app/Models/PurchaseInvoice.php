@@ -167,6 +167,16 @@ class PurchaseInvoice extends Model
         return $this->status === PurchaseInvoiceStatus::Draft;
     }
 
+    public function isEditable(): bool
+    {
+        return $this->status->isEditable();
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return $this->status->isPendingApproval();
+    }
+
     public function isPosted(): bool
     {
         return in_array($this->status, [

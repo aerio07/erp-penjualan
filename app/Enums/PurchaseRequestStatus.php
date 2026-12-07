@@ -16,12 +16,12 @@ enum PurchaseRequestStatus: string
     {
         return match ($this) {
             self::Draft           => 'Draft',
-            self::Revised         => 'Perlu Revisi',
-            self::WaitingApproval => 'Menunggu Approval',
-            self::Confirmed       => 'Dikonfirmasi',
-            self::Done            => 'Selesai',
-            self::Rejected        => 'Ditolak',
-            self::Cancelled       => 'Dibatalkan',
+            self::Revised         => 'Need Revision',
+            self::WaitingApproval => 'In Approve',
+            self::Confirmed       => 'Approve',
+            self::Done            => 'Done',
+            self::Rejected        => 'Rejected',
+            self::Cancelled       => 'Cancelled',
         };
     }
 

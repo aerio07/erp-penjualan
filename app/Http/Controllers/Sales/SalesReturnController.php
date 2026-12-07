@@ -34,6 +34,7 @@ class SalesReturnController extends Controller
     public function __construct(
         private StockService $stockService,
         private JournalService $journalService,
+        private \App\Services\ApprovalService $approvalService,
     ) {}
 
     public function index(Request $request): View
@@ -293,42 +294,53 @@ class SalesReturnController extends Controller
     {
         return DB::transaction(function () use ($return) {
             $return = SalesReturn::with(['delivery', 'items.product'])->lockForUpdate()->findOrFail($return->id);
-            abort_if($return->status !== SalesReturnStatus::Draft, 403, 'Hanya retur berstatus draft yang dapat diterima fisiknya.');
+            abort_if(!$return->status->isEditable(), 403, 'Hanya retur berstatus draft / revisi yang dapat diajukan.');
             if ($return->return_date) {
                 app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($return->return_date);
             }
 
-            $delivery = $return->delivery;
+            $return->update(['status' => SalesReturnStatus::WaitingApproval]);
+            $this->approvalService->request(
+                $return,
+                'sales_return',
+                (float) ($return->total_amount ?? 0),
+                'Pengajuan Retur Penjualan #' . $return->return_number
+            );
 
-            foreach ($return->items as $item) {
-                $isGood = ($item->condition === 'baik');
-                $movementType = $isGood ? 'return_in' : 'return_in_damaged';
-                $conditionLabel = $isGood ? 'Kondisi Baik - Masuk Stok Siap Jual' : 'Kondisi Rusak - Masuk Gudang Reject';
-
-                // Record stock movement (return_in untuk baik, return_in_damaged untuk gudang reject)
-                $movingAvg = $this->stockService->getMovingAverageCost($item->product_id, $delivery->warehouse_id);
-                $this->stockService->recordMovement([
-                    'product_id'     => $item->product_id,
-                    'warehouse_id'   => $delivery->warehouse_id,
-                    'type'           => $movementType,
-                    'quantity'       => $item->qty,
-                    'unit_cost'      => $movingAvg,
-                    'reference_type' => SalesReturn::class,
-                    'reference_id'   => $return->id,
-                    'movement_date'  => now()->toDateString(),
-                    'notes'          => "Penerimaan Retur Customer [{$conditionLabel}] #{$return->return_number}",
-                    'user_id'        => Auth::id(),
-                ]);
-
-                if ($isGood) {
-                    $this->stockService->allocateStockToPendingDemands($item->product_id, $delivery->warehouse_id);
-                }
-            }
-
-            $return->update(['status' => SalesReturnStatus::Received]);
-
-            return back()->with('success', 'Fisik barang retur telah diterima di gudang. Barang kondisi baik masuk stok siap jual, dan barang rusak masuk gudang reject.');
+            return back()->with('success', 'Retur Penjualan berhasil diajukan untuk approval.');
         });
+    }
+
+    public function processApproval(SalesReturn $return, int $approverId): void
+    {
+        $return = SalesReturn::with(['delivery', 'items.product'])->lockForUpdate()->findOrFail($return->id);
+        $delivery = $return->delivery;
+
+        foreach ($return->items as $item) {
+            $isGood = ($item->condition === 'baik');
+            $movementType = $isGood ? 'return_in' : 'return_in_damaged';
+            $conditionLabel = $isGood ? 'Kondisi Baik - Masuk Stok Siap Jual' : 'Kondisi Rusak - Masuk Gudang Reject';
+
+            $movingAvg = $this->stockService->getMovingAverageCost($item->product_id, $delivery->warehouse_id);
+            $this->stockService->recordMovement([
+                'product_id'     => $item->product_id,
+                'warehouse_id'   => $delivery->warehouse_id,
+                'type'           => $movementType,
+                'quantity'       => $item->qty,
+                'unit_cost'      => $movingAvg,
+                'reference_type' => SalesReturn::class,
+                'reference_id'   => $return->id,
+                'movement_date'  => now()->toDateString(),
+                'notes'          => "Penerimaan Retur Customer [{$conditionLabel}] #{$return->return_number}",
+                'user_id'        => $approverId,
+            ]);
+
+            if ($isGood) {
+                $this->stockService->allocateStockToPendingDemands($item->product_id, $delivery->warehouse_id);
+            }
+        }
+
+        $return->update(['status' => SalesReturnStatus::Received]);
     }
 
     /**

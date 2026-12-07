@@ -5,21 +5,25 @@ namespace App\Enums;
 enum PurchaseOrderStatus: string
 {
     case Draft             = 'draft';
+    case Revised           = 'revised';
     case WaitingApproval   = 'waiting_approval';
     case Confirmed         = 'confirmed';
     case PartiallyReceived = 'partially_received';
     case Done              = 'done';
+    case Rejected          = 'rejected';
     case Cancelled         = 'cancelled';
 
     public function label(): string
     {
         return match ($this) {
             self::Draft             => 'Draft',
-            self::WaitingApproval   => 'Menunggu Approval',
-            self::Confirmed         => 'Dikonfirmasi',
-            self::PartiallyReceived => 'Diterima Sebagian',
-            self::Done              => 'Selesai',
-            self::Cancelled         => 'Dibatalkan',
+            self::Revised           => 'Need Revision',
+            self::WaitingApproval   => 'In Approve',
+            self::Confirmed         => 'Approve',
+            self::PartiallyReceived => 'Partially Received',
+            self::Done              => 'Done',
+            self::Rejected          => 'Rejected',
+            self::Cancelled         => 'Cancelled',
         };
     }
 
@@ -27,10 +31,12 @@ enum PurchaseOrderStatus: string
     {
         return match ($this) {
             self::Draft             => 'badge-secondary',
+            self::Revised           => 'badge-warning',
             self::WaitingApproval   => 'badge-warning',
             self::Confirmed         => 'badge-info',
             self::PartiallyReceived => 'badge-warning',
             self::Done              => 'badge-success',
+            self::Rejected          => 'badge-danger',
             self::Cancelled         => 'badge-dark',
         };
     }

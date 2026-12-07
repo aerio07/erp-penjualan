@@ -388,12 +388,35 @@ class CreditNoteController extends Controller
 
     public function post(CreditNote $creditNote): RedirectResponse
     {
-        try {
-            $this->cnService->post($creditNote);
-            return redirect()->back()->with('success', "Kredit Note #{$creditNote->cn_number} berhasil diposting ke jurnal akuntansi dan memotong saldo faktur terkait.");
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', "Gagal posting: " . $e->getMessage());
+        if ($creditNote->isPosted()) {
+            return redirect()->back()->with('error', 'Kredit Note sudah diposting.');
         }
+        if ($creditNote->status === 'waiting_approval') {
+            return redirect()->back()->with('error', 'Kredit Note sedang menunggu approval.');
+        }
+
+        try {
+            DB::transaction(function () use ($creditNote) {
+                $creditNote = CreditNote::lockForUpdate()->findOrFail($creditNote->id);
+                $creditNote->update(['status' => 'waiting_approval']);
+                app(\App\Services\ApprovalService::class)->request(
+                    $creditNote,
+                    'credit_note',
+                    (float) ($creditNote->total_amount ?? 0),
+                    'Pengajuan posting Kredit Note #' . $creditNote->cn_number
+                );
+            });
+            return redirect()->route('accounting.credit-notes.show', $creditNote)
+                ->with('success', "Kredit Note #{$creditNote->cn_number} berhasil diajukan untuk approval.");
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', "Gagal mengajukan approval: " . $e->getMessage());
+        }
+    }
+
+    public function processApproval(CreditNote $creditNote, int $approverId): void
+    {
+        $creditNote = CreditNote::lockForUpdate()->findOrFail($creditNote->id);
+        $this->cnService->post($creditNote, $approverId);
     }
 
     public function destroy(CreditNote $creditNote): RedirectResponse

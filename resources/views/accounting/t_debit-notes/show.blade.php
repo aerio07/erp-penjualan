@@ -5,7 +5,7 @@
 @section('content')
 <div class="animate-in">
     {{-- Hidden Forms for Actions --}}
-    @if($debitNote->isDraft())
+    @if(in_array($debitNote->status, ['draft', 'revised', 'rejected']))
     @can('accounting.debit-notes.post')
     <form id="form-post-dn" method="POST" action="{{ route('accounting.debit-notes.post', $debitNote) }}" style="display:none;">
         @csrf
@@ -37,19 +37,19 @@
             @endcan
             @endif
 
-            @if($debitNote->isDraft())
+            @if(in_array($debitNote->status, ['draft', 'revised', 'rejected']))
             @can('accounting.debit-notes.post')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-post-dn"
-                data-swal-title="Posting Debet Note"
-                data-swal-html="Posting Debet Note <strong>{{ $debitNote->dn_number }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi otomatis terbentuk dan saldo faktur terkait akan disesuaikan.</span>"
+                data-swal-title="Ajukan Approval Debet Note"
+                data-swal-html="Ajukan Debet Note <strong>{{ $debitNote->dn_number }}</strong> ke menu Approval?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi dan penyesuaian saldo faktur diproses setelah disetujui.</span>"
                 data-swal-icon="question"
                 data-swal-icon-color="#2563eb"
-                data-swal-btn-text="Ya, Posting Sekarang"
-                data-swal-btn-icon="fa-solid fa-check"
+                data-swal-btn-text="Ya, Ajukan Approval"
+                data-swal-btn-icon="fa-solid fa-paper-plane"
                 data-swal-btn-class="btn btn-primary"
             >
-                <i class="fa-solid fa-paper-plane"></i> Posting Sekarang
+                <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
             </button>
             @endcan
             @endif

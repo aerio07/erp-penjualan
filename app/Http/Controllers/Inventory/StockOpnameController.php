@@ -31,7 +31,8 @@ class StockOpnameController extends Controller
 
     public function __construct(
         private StockService $stockService,
-        private JournalService $journalService
+        private JournalService $journalService,
+        private \App\Services\ApprovalService $approvalService
     ) {}
 
     public function index(Request $request): View
@@ -216,38 +217,56 @@ class StockOpnameController extends Controller
         }
 
         return DB::transaction(function () use ($opname) {
-            $opname = StockOpname::with(['items.product', 'adjustmentAccount'])->lockForUpdate()->findOrFail($opname->id);
+            $opname = StockOpname::lockForUpdate()->findOrFail($opname->id);
             abort_if($opname->status === 'completed', 403, 'Stock Adjustment sudah diselesaikan.');
-
-            foreach ($opname->items as $item) {
-                if ($item->difference != 0) {
-                    $movingAvg = $this->stockService->getMovingAverageCost($item->product_id, $opname->warehouse_id);
-                    $this->stockService->recordMovement([
-                        'product_id'     => $item->product_id,
-                        'warehouse_id'   => $opname->warehouse_id,
-                        'type'           => 'adjustment',
-                        'quantity'       => $item->difference,
-                        'unit_cost'      => $movingAvg,
-                        'reference_type' => StockOpname::class,
-                        'reference_id'   => $opname->id,
-                        'movement_date'  => $opname->opname_date?->toDateString() ?? now()->toDateString(),
-                        'notes'          => "Penyesuaian Stock Adjustment #{$opname->opname_number} (Selisih: {$item->difference})",
-                        'user_id'        => Auth::id(),
-                    ]);
-
-                    if ($item->difference > 0) {
-                        $this->stockService->allocateStockToPendingDemands($item->product_id, $opname->warehouse_id);
-                    }
-                }
+            if ($opname->status === 'waiting_approval') {
+                return back()->with('error', 'Stock Adjustment ini sedang menunggu approval.');
             }
 
-            $opname->update(['status' => 'completed']);
+            $opname->update(['status' => 'waiting_approval']);
+            $this->approvalService->request(
+                $opname,
+                'stock_opname',
+                0,
+                'Pengajuan Stock Adjustment #' . $opname->opname_number
+            );
 
-            $this->journalService->createFromStockOpname($opname);
-
-            return redirect()->route('inventory.opname.index')
-                ->with('success', 'Stock Adjustment telah diselesaikan, penyesuaian stok dan jurnal penyesuaian otomatis dibuat.');
+            return redirect()->route('inventory.opname.show', $opname)
+                ->with('success', 'Stock Adjustment berhasil diajukan untuk approval.');
         });
+    }
+
+    public function processApproval(StockOpname $opname, int $approverId): void
+    {
+        $opname = StockOpname::with(['items.product', 'adjustmentAccount'])->lockForUpdate()->findOrFail($opname->id);
+        if ($opname->status === 'completed') {
+            return;
+        }
+
+        foreach ($opname->items as $item) {
+            if ($item->difference != 0) {
+                $movingAvg = $this->stockService->getMovingAverageCost($item->product_id, $opname->warehouse_id);
+                $this->stockService->recordMovement([
+                    'product_id'     => $item->product_id,
+                    'warehouse_id'   => $opname->warehouse_id,
+                    'type'           => 'adjustment',
+                    'quantity'       => $item->difference,
+                    'unit_cost'      => $movingAvg,
+                    'reference_type' => StockOpname::class,
+                    'reference_id'   => $opname->id,
+                    'movement_date'  => $opname->opname_date?->toDateString() ?? now()->toDateString(),
+                    'notes'          => "Penyesuaian Stock Adjustment #{$opname->opname_number} (Selisih: {$item->difference})",
+                    'user_id'        => $approverId,
+                ]);
+
+                if ($item->difference > 0) {
+                    $this->stockService->allocateStockToPendingDemands($item->product_id, $opname->warehouse_id);
+                }
+            }
+        }
+
+        $opname->update(['status' => 'completed']);
+        $this->journalService->createFromStockOpname($opname);
     }
 
     private function getInventoryAccount(): ?\App\Models\ChartOfAccount

@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="animate-in" x-data="{ showJournalModal: false }">
-    @if($opname->status === 'draft')
+    @if(in_array($opname->status, ['draft', 'revised', 'rejected']))
     @can('inventory.opname.complete')
     <form id="form-complete-opname" method="POST" action="{{ route('inventory.opname.complete', $opname) }}" style="display:none;">
         @csrf @method('PATCH')
@@ -20,19 +20,19 @@
             Gudang: <strong>{{ $opname->warehouse->name ?? '-' }}</strong> &bull; Tgl Adjustment: {{ $opname->opname_date ? $opname->opname_date->format('d/m/Y') : '-' }}
         </x-slot:subtitle>
         <x-slot:actions>
-            @if($opname->status === 'draft')
+            @if(in_array($opname->status, ['draft', 'revised', 'rejected']))
             @can('inventory.opname.complete')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-complete-opname"
-                data-swal-title="Posting Jurnal"
-                data-swal-html="Posting adjustment <strong>{{ $opname->opname_number }}</strong> dan sesuaikan stok otomatis di sistem?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal penyesuaian stok akan otomatis diterbitkan ke Akun Stock Adjustment.</span>"
+                data-swal-title="Ajukan Approval Stock Adjustment"
+                data-swal-html="Ajukan adjustment <strong>{{ $opname->opname_number }}</strong> ke menu Approval?<br><span style='font-size:12.5px; color:#64748b;'>Penyesuaian stok dan jurnal akan diproses setelah disetujui.</span>"
                 data-swal-icon="question"
                 data-swal-icon-color="#2563eb"
-                data-swal-btn-text="Ya, Posting Jurnal"
-                data-swal-btn-icon="fa-solid fa-check"
+                data-swal-btn-text="Ya, Ajukan Approval"
+                data-swal-btn-icon="fa-solid fa-paper-plane"
                 data-swal-btn-class="btn btn-primary"
             >
-                <i class="fa-solid fa-check"></i> Posting Jurnal
+                <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
             </button>
             @endcan
             @elseif($opname->status === 'completed' && $journal)

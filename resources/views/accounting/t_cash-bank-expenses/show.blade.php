@@ -5,7 +5,7 @@
 @section('content')
 <div class="animate-in">
     {{-- Hidden Forms for Actions --}}
-    @if($cashBankExpense->isDraft())
+    @if(in_array($cashBankExpense->status, ['draft', 'revised', 'rejected']))
     @can('accounting.cash-bank-expenses.post')
     <form id="form-post-expense" method="POST" action="{{ route('accounting.cash-bank-expenses.post', $cashBankExpense) }}" style="display:none;">
         @csrf
@@ -22,19 +22,19 @@
     >
         <x-slot:actions>
             <x-unpost-button :document="$cashBankExpense" />
-            @if($cashBankExpense->isDraft())
+            @if(in_array($cashBankExpense->status, ['draft', 'revised', 'rejected']))
                 @can('accounting.cash-bank-expenses.post')
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-expense"
-                    data-swal-title="Posting Cash Bank Expense"
-                    data-swal-html="Posting pengeluaran kas/bank sebesar <strong>Rp {{ number_format($cashBankExpense->amount, 0, ',', '.') }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi otomatis terbentuk di Buku Besar.</span>"
+                    data-swal-title="Ajukan Approval Cash Bank Expense"
+                    data-swal-html="Ajukan pengeluaran kas/bank sebesar <strong>Rp {{ number_format($cashBankExpense->amount, 0, ',', '.') }}</strong> ke menu Approval?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi akan tercatat setelah disetujui.</span>"
                     data-swal-icon="question"
                     data-swal-icon-color="#2563eb"
-                    data-swal-btn-text="Ya, Posting Sekarang"
-                    data-swal-btn-icon="fa-solid fa-check"
+                    data-swal-btn-text="Ya, Ajukan Approval"
+                    data-swal-btn-icon="fa-solid fa-paper-plane"
                     data-swal-btn-class="btn btn-primary"
                 >
-                    <i class="fa-solid fa-paper-plane"></i> Posting Pengeluaran
+                    <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
                 </button>
                 @endcan
             @elseif($cashBankExpense->isPosted())

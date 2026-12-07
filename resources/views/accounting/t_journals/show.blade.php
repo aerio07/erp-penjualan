@@ -7,18 +7,17 @@
     <x-detail-header 
         :title="$journal->entry_number"
         :back-url="route('accounting.journals.index')"
-        :badge-text="ucfirst($journal->status)"
-        :badge-class="'badge-' . ($journal->status === 'posted' ? 'posted' : 'draft')"
+        :status="$journal->status"
         :subtitle="'Tanggal: ' . $journal->entry_date->format('d/m/Y')"
     >
         <x-slot:actions>
             <x-unpost-button :document="$journal" />
-            @if($journal->status === 'draft')
+            @if(in_array($journal->status, ['draft', 'revised', 'rejected']))
             @can('accounting.journals.post')
-            <form method="POST" action="{{ route('accounting.journals.post', $journal) }}" style="display:inline;" onsubmit="return confirm('Posting jurnal ini? Jurnal yang diposting akan mempengaruhi buku besar dan laporan keuangan.')">
+            <form method="POST" action="{{ route('accounting.journals.post', $journal) }}" style="display:inline;" onsubmit="return confirm('Ajukan jurnal ini ke menu Approval?')">
                 @csrf @method('PATCH')
-                <button type="submit" class="btn btn-success">
-                    <i class="fa-solid fa-check"></i> Posting Jurnal
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
                 </button>
             </form>
             @endcan
@@ -37,9 +36,7 @@
     <div class="card" style="margin-bottom:20px;">
         <div class="card-header">
             <h3>Informasi Entri Jurnal</h3>
-            <span class="badge badge-{{ $journal->status === 'posted' ? 'posted' : 'draft' }}">
-                {{ ucfirst($journal->status) }}
-            </span>
+            <x-status-badge :status="$journal->status" />
         </div>
         <div class="card-body">
             <div class="form-row form-row-2">

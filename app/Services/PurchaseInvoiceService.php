@@ -220,8 +220,8 @@ class PurchaseInvoiceService
      */
     public function postInvoice(PurchaseInvoice $invoice): PurchaseInvoice
     {
-        if (!$invoice->isDraft()) {
-            throw new InvalidArgumentException("Hanya invoice berstatus Draft yang dapat diposting.");
+        if (!$invoice->isDraft() && !$invoice->isPendingApproval()) {
+            throw new InvalidArgumentException("Hanya invoice berstatus Draft atau In Approve yang dapat diposting.");
         }
 
         $invoice->update(['status' => PurchaseInvoiceStatus::Unpaid]);

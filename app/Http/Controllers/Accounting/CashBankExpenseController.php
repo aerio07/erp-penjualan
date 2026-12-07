@@ -318,6 +318,9 @@ class CashBankExpenseController extends Controller
     public function post(CashBankExpense $cashBankExpense): RedirectResponse
     {
         abort_if($cashBankExpense->isPosted(), 403, 'Dokumen sudah diposting.');
+        if ($cashBankExpense->status === 'waiting_approval') {
+            return back()->with('error', 'Dokumen ini sedang menunggu approval.');
+        }
 
         $cashBankExpense->loadMissing(['items', 'account']);
 
@@ -328,55 +331,75 @@ class CashBankExpenseController extends Controller
         app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cashBankExpense->transaction_date));
 
         return DB::transaction(function () use ($cashBankExpense) {
-            $userId = Auth::id() ?? $cashBankExpense->created_by ?? 1;
+            $cashBankExpense = CashBankExpense::lockForUpdate()->findOrFail($cashBankExpense->id);
+            $cashBankExpense->update(['status' => 'waiting_approval']);
 
-            $journalService = app(JournalService::class);
-            $entryNumber = $journalService->generateEntryNumber();
+            app(\App\Services\ApprovalService::class)->request(
+                $cashBankExpense,
+                'cash_bank_expense',
+                (float) $cashBankExpense->amount,
+                'Pengajuan Cash Bank Expense #' . $cashBankExpense->expense_number
+            );
 
-            $journalEntry = JournalEntry::create([
-                'entry_number'   => $entryNumber,
-                'entry_date'     => $cashBankExpense->transaction_date,
-                'reference_type' => CashBankExpense::class,
-                'reference_id'   => $cashBankExpense->id,
-                'description'    => "Pengeluaran Kas/Bank #{$cashBankExpense->expense_number}" . ($cashBankExpense->company_name ? " - {$cashBankExpense->company_name}" : '') . ($cashBankExpense->notes ? " ({$cashBankExpense->notes})" : ''),
-                'status'         => 'posted',
-                'created_by'     => $userId,
-                'posted_by'      => $userId,
-                'posted_at'      => now(),
-            ]);
+            return redirect()->route('accounting.cash-bank-expenses.show', $cashBankExpense)
+                ->with('success', "Cash Bank Expense {$cashBankExpense->expense_number} berhasil diajukan untuk approval.");
+        });
+    }
 
-            // Debet: Akun-akun Beban / Tujuan dari rincian item
-            foreach ($cashBankExpense->items as $item) {
-                $lineAmt = (float) $item->amount;
-                if ($lineAmt <= 0) continue;
+    public function processApproval(CashBankExpense $cashBankExpense, int $approverId): void
+    {
+        $cashBankExpense = CashBankExpense::with(['items', 'account'])->lockForUpdate()->findOrFail($cashBankExpense->id);
+        if ($cashBankExpense->isPosted()) {
+            return;
+        }
 
-                JournalLine::create([
-                    'journal_entry_id'    => $journalEntry->id,
-                    'chart_of_account_id' => $item->chart_of_account_id,
-                    'debit'               => $lineAmt,
-                    'credit'              => 0,
-                    'description'         => $item->notes ?: ($item->description ?: "Pengeluaran #{$cashBankExpense->expense_number}"),
-                ]);
-            }
+        app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cashBankExpense->transaction_date));
 
-            // Kredit: Akun Kas/Bank induk (sumber dana keluar)
+        $userId = $approverId ?: ($cashBankExpense->created_by ?? 1);
+        $journalService = app(JournalService::class);
+        $entryNumber = $journalService->generateEntryNumber();
+
+        $journalEntry = JournalEntry::create([
+            'entry_number'   => $entryNumber,
+            'entry_date'     => $cashBankExpense->transaction_date,
+            'reference_type' => CashBankExpense::class,
+            'reference_id'   => $cashBankExpense->id,
+            'description'    => "Pengeluaran Kas/Bank #{$cashBankExpense->expense_number}" . ($cashBankExpense->company_name ? " - {$cashBankExpense->company_name}" : '') . ($cashBankExpense->notes ? " ({$cashBankExpense->notes})" : ''),
+            'status'         => 'posted',
+            'created_by'     => $userId,
+            'posted_by'      => $userId,
+            'posted_at'      => now(),
+        ]);
+
+        // Debet: Akun-akun Beban / Tujuan dari rincian item
+        foreach ($cashBankExpense->items as $item) {
+            $lineAmt = (float) $item->amount;
+            if ($lineAmt <= 0) continue;
+
             JournalLine::create([
                 'journal_entry_id'    => $journalEntry->id,
-                'chart_of_account_id' => $cashBankExpense->chart_of_account_id,
-                'debit'               => 0,
-                'credit'              => (float) $cashBankExpense->amount,
-                'description'         => "Pengeluaran Kas/Bank #{$cashBankExpense->expense_number}" . ($cashBankExpense->company_name ? " - {$cashBankExpense->company_name}" : ''),
+                'chart_of_account_id' => $item->chart_of_account_id,
+                'debit'               => $lineAmt,
+                'credit'              => 0,
+                'description'         => $item->notes ?: ($item->description ?: "Pengeluaran #{$cashBankExpense->expense_number}"),
             ]);
+        }
 
-            $cashBankExpense->update([
-                'status'           => 'posted',
-                'journal_entry_id' => $journalEntry->id,
-                'posted_by'        => $userId,
-                'posted_at'        => now(),
-            ]);
+        // Kredit: Akun Kas/Bank induk (sumber dana keluar)
+        JournalLine::create([
+            'journal_entry_id'    => $journalEntry->id,
+            'chart_of_account_id' => $cashBankExpense->chart_of_account_id,
+            'debit'               => 0,
+            'credit'              => (float) $cashBankExpense->amount,
+            'description'         => "Pengeluaran Kas/Bank #{$cashBankExpense->expense_number}" . ($cashBankExpense->company_name ? " - {$cashBankExpense->company_name}" : ''),
+        ]);
 
-            return redirect()->route('accounting.cash-bank-expenses.index')->with('success', "Cash Bank Expense {$cashBankExpense->expense_number} berhasil diposting dan dijurnal ke Buku Besar.");
-        });
+        $cashBankExpense->update([
+            'status'           => 'posted',
+            'journal_entry_id' => $journalEntry->id,
+            'posted_by'        => $userId,
+            'posted_at'        => now(),
+        ]);
     }
 
     public function cancel(CashBankExpense $cashBankExpense): RedirectResponse

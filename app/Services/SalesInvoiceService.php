@@ -242,8 +242,8 @@ class SalesInvoiceService
      */
     public function postInvoice(SalesInvoice $invoice): SalesInvoice
     {
-        if (!$invoice->isDraft()) {
-            throw new InvalidArgumentException("Hanya invoice berstatus Draft yang dapat diposting.");
+        if (!$invoice->isDraft() && !$invoice->isPendingApproval()) {
+            throw new InvalidArgumentException("Hanya invoice berstatus Draft atau In Approve yang dapat diposting.");
         }
 
         app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($invoice->invoice_date);

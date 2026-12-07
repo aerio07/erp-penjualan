@@ -11,9 +11,9 @@ enum DeliveryStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::InTransit => 'Dalam Pengiriman',
-            self::Delivered => 'Telah Diterima',
-            self::Cancelled => 'Dibatalkan',
+            self::InTransit => 'In Transit',
+            self::Delivered => 'Delivered',
+            self::Cancelled => 'Cancelled',
         };
     }
 

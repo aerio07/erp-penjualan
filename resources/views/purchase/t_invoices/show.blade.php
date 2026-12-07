@@ -22,7 +22,7 @@
     $hasPoHeaderDiscount = (float) ($invoice->purchaseOrder->discount_amount ?? 0) > 0;
 @endphp
 <div class="animate-in" x-data="{ showJournalModal: false }">
-    @if($invoice->isDraft())
+    @if($invoice->isEditable())
     @can('purchase.invoices.post')
     <form id="form-post-draft-invoice" action="{{ route('purchase.invoices.post', $invoice) }}" method="POST" style="display:none;">
         @csrf
@@ -35,18 +35,18 @@
         :subtitle="'Ref PO: ' . ($invoice->purchaseOrder->po_number ?? '-') . ($invoice->goodsReceipt ? ' · Ref LPB: ' . $invoice->goodsReceipt->receipt_number : '') . ' · ' . ($invoice->purchaseOrder->supplier->name ?? '-')"
         :back-url="route('purchase.invoices.index')"
     >
-        @if($invoice->isDraft())
+        @if($invoice->isEditable())
         <x-slot:actions>
             <x-unpost-button :document="$invoice" />
             @can('purchase.invoices.post')
             <button type="button" class="btn btn-primary"
                 data-confirm-swal="form-post-draft-invoice"
-                data-swal-title="Posting Jurnal Invoice"
-                data-swal-html="Posting jurnal untuk invoice <strong>{{ $invoice->invoice_number }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Status invoice akan berubah menjadi Unpaid dan Jurnal Akuntansi otomatis diterbitkan ke buku besar.</span>"
+                data-swal-title="Ajukan Approval Faktur Pembelian"
+                data-swal-html="Ajukan faktur <strong>{{ $invoice->invoice_number }}</strong> ke menu Approval?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi akan diterbitkan setelah faktur disetujui.</span>"
                 data-swal-icon="question"
                 data-swal-icon-color="#2563eb"
-                data-swal-btn-text="Ya, Posting Jurnal"
-                data-swal-btn-icon="fa-solid fa-check"
+                data-swal-btn-text="Ya, Ajukan Approval"
+                data-swal-btn-icon="fa-solid fa-paper-plane"
                 data-swal-btn-class="btn btn-primary"
             >
                 <i class="fa-solid fa-check"></i> Posting Jurnal Sekarang

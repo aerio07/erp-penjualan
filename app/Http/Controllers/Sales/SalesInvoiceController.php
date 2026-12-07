@@ -29,7 +29,8 @@ class SalesInvoiceController extends Controller
 
     public function __construct(
         private JournalService $journalService,
-        private \App\Services\SalesInvoiceService $salesInvoiceService
+        private \App\Services\SalesInvoiceService $salesInvoiceService,
+        private \App\Services\ApprovalService $approvalService
     ) {}
 
     public function index(Request $request): View
@@ -335,26 +336,42 @@ class SalesInvoiceController extends Controller
 
     public function post(SalesInvoice $invoice): RedirectResponse
     {
-        if (!$invoice->isDraft()) {
+        if (!$invoice->isEditable()) {
             return redirect()->route('sales.invoices.show', $invoice)
-                ->with('error', 'Hanya invoice berstatus Draft yang dapat diposting.');
+                ->with('error', 'Hanya invoice berstatus Draft / Revisi yang dapat diajukan.');
         }
 
         try {
             return DB::transaction(function () use ($invoice) {
                 $invoice = SalesInvoice::lockForUpdate()->findOrFail($invoice->id);
-                if (!$invoice->isDraft()) {
-                    throw new \InvalidArgumentException('Invoice ini sudah pernah diposting.');
+                if (!$invoice->isEditable()) {
+                    throw new \InvalidArgumentException('Invoice ini sudah diajukan atau diposting.');
                 }
 
-                $this->salesInvoiceService->postInvoice($invoice);
+                if ($invoice->invoice_date) {
+                    app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($invoice->invoice_date);
+                }
 
-                return redirect()->route('sales.invoices.index')
-                    ->with('success', "Invoice Penjualan #{$invoice->invoice_number} berhasil diposting dan Jurnal Akuntansi otomatis diterbitkan.");
+                $invoice->update(['status' => SalesInvoiceStatus::WaitingApproval]);
+                $this->approvalService->request(
+                    $invoice,
+                    'sales_invoice',
+                    (float) $invoice->effective_total_amount,
+                    'Pengajuan posting Faktur Penjualan #' . $invoice->invoice_number
+                );
+
+                return redirect()->route('sales.invoices.show', $invoice)
+                    ->with('success', "Faktur Penjualan #{$invoice->invoice_number} berhasil diajukan untuk approval.");
             });
         } catch (\InvalidArgumentException|\App\Exceptions\PeriodClosedException $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    public function processApproval(SalesInvoice $invoice, int $approverId): void
+    {
+        $invoice = SalesInvoice::lockForUpdate()->findOrFail($invoice->id);
+        $this->salesInvoiceService->postInvoice($invoice);
     }
 
     public function updateTaxInvoice(Request $request, SalesInvoice $invoice): RedirectResponse

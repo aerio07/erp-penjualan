@@ -14,10 +14,10 @@ enum GoodsReceiptStatus: string
     {
         return match ($this) {
             self::Draft           => 'Draft',
-            self::WaitingApproval => 'Menunggu Approval',
-            self::Confirmed       => 'Disetujui',
-            self::Revised         => 'Perlu Revisi',
-            self::Rejected        => 'Ditolak',
+            self::WaitingApproval => 'In Approve',
+            self::Confirmed       => 'Approve',
+            self::Revised         => 'Need Revision',
+            self::Rejected        => 'Rejected',
         };
     }
 

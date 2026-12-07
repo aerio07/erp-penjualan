@@ -18,7 +18,10 @@ class JournalEntryController extends Controller
 {
     use HasListFilters;
 
-    public function __construct(private JournalService $journalService) {}
+    public function __construct(
+        private JournalService $journalService,
+        private \App\Services\ApprovalService $approvalService
+    ) {}
 
     public function index(Request $request): View
     {
@@ -198,12 +201,32 @@ class JournalEntryController extends Controller
 
     public function post(JournalEntry $journal): RedirectResponse
     {
+        if (!in_array($journal->status, ['draft', 'revised', 'rejected'], true)) {
+            return back()->with('error', 'Hanya Journal berstatus Draft / Revisi yang dapat diajukan.');
+        }
+
         try {
-            $this->journalService->postEntry($journal);
-            return back()->with('success', "Journal #{$journal->entry_number} berhasil diposting.");
+            DB::transaction(function () use ($journal) {
+                $journal = JournalEntry::lockForUpdate()->findOrFail($journal->id);
+                $journal->update(['status' => 'waiting_approval']);
+                $totalAmount = (float) $journal->lines()->sum('debit');
+                $this->approvalService->request(
+                    $journal,
+                    'journal_entry',
+                    $totalAmount,
+                    'Pengajuan posting Journal #' . $journal->entry_number
+                );
+            });
+            return back()->with('success', "Journal #{$journal->entry_number} berhasil diajukan untuk approval.");
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    public function processApproval(JournalEntry $journal, int $approverId): void
+    {
+        $journal = JournalEntry::lockForUpdate()->findOrFail($journal->id);
+        $this->journalService->postEntry($journal);
     }
 
     private function generateNumber(): string

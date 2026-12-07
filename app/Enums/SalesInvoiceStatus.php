@@ -4,34 +4,53 @@ namespace App\Enums;
 
 enum SalesInvoiceStatus: string
 {
-    case Draft   = 'draft';
-    case Unpaid  = 'unpaid';
-    case Partial = 'partial';
-    case Paid    = 'paid';
+    case Draft           = 'draft';
+    case WaitingApproval = 'waiting_approval';
+    case Revised         = 'revised';
+    case Rejected        = 'rejected';
+    case Unpaid          = 'unpaid';
+    case Partial         = 'partial';
+    case Paid            = 'paid';
 
     public function label(): string
     {
         return match ($this) {
-            self::Draft   => 'Draft',
-            self::Unpaid  => 'Belum Dibayar',
-            self::Partial => 'Dibayar Sebagian',
-            self::Paid    => 'Lunas',
+            self::Draft           => 'Draft',
+            self::WaitingApproval => 'In Approve',
+            self::Revised         => 'Need Revision',
+            self::Rejected        => 'Rejected',
+            self::Unpaid          => 'Unpaid',
+            self::Partial         => 'Partial',
+            self::Paid            => 'Paid',
         };
     }
 
     public function badge(): string
     {
         return match ($this) {
-            self::Draft   => 'badge-secondary',
-            self::Unpaid  => 'badge-danger',
-            self::Partial => 'badge-warning',
-            self::Paid    => 'badge-success',
+            self::Draft           => 'badge-secondary',
+            self::WaitingApproval => 'badge-warning',
+            self::Revised         => 'badge-warning',
+            self::Rejected        => 'badge-danger',
+            self::Unpaid          => 'badge-danger',
+            self::Partial         => 'badge-warning',
+            self::Paid            => 'badge-success',
         };
     }
 
     public function isDraft(): bool
     {
         return $this === self::Draft;
+    }
+
+    public function isEditable(): bool
+    {
+        return in_array($this, [self::Draft, self::Revised, self::Rejected]);
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return $this === self::WaitingApproval;
     }
 
     /** Apakah invoice sudah di-post (sudah membentuk jurnal akuntansi)? */

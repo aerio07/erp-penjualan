@@ -35,6 +35,7 @@ class PurchaseReturnController extends Controller
     public function __construct(
         private StockService $stockService,
         private JournalService $journalService,
+        private \App\Services\ApprovalService $approvalService,
     ) {}
 
     public function index(Request $request): View
@@ -334,7 +335,7 @@ class PurchaseReturnController extends Controller
     {
         return DB::transaction(function () use ($return) {
             $return = PurchaseReturn::with(['goodsReceipt', 'items.product', 'items.goodsReceiptItem'])->lockForUpdate()->findOrFail($return->id);
-            abort_if($return->status !== PurchaseReturnStatus::Draft, 403, 'Hanya retur draft yang dapat dikirim.');
+            abort_if(!$return->status->isEditable(), 403, 'Hanya retur draft / revisi yang dapat diajukan.');
             if ($return->return_date) {
                 app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($return->return_date);
             }
@@ -345,15 +346,70 @@ class PurchaseReturnController extends Controller
                     $warehouseId = $item->goodsReceiptItem?->warehouse_id ?? $grn->warehouse_id;
                     $onHand = $this->stockService->getOnHandStock($item->product_id, $warehouseId);
                     if ($item->qty > $onHand) {
-                        return back()->with('error', "Tidak dapat mengirim retur. Stok fisik '{$item->product->name}' di gudang saat ini ({$onHand}) tidak mencukupi untuk diretur ({$item->qty}).");
+                        return back()->with('error', "Tidak dapat mengajukan retur. Stok fisik '{$item->product->name}' di gudang saat ini ({$onHand}) tidak mencukupi untuk diretur ({$item->qty}).");
                     }
                 }
             }
 
-            $return->update(['status' => PurchaseReturnStatus::Sent]);
+            $return->update(['status' => PurchaseReturnStatus::WaitingApproval]);
+            $this->approvalService->request(
+                $return,
+                'purchase_return',
+                (float) ($return->total_amount ?? 0),
+                'Pengajuan Retur Pembelian #' . $return->return_number
+            );
 
-            return back()->with('success', 'Retur Pembelian berhasil ditandai sudah dikirim ke supplier.');
+            return back()->with('success', 'Retur Pembelian berhasil diajukan untuk approval.');
         });
+    }
+
+    public function processApproval(PurchaseReturn $return, int $approverId): void
+    {
+        $return = PurchaseReturn::with(['goodsReceipt', 'items.product', 'items.goodsReceiptItem'])->lockForUpdate()->findOrFail($return->id);
+        if ($return->status === PurchaseReturnStatus::Completed) {
+            return;
+        }
+        if ($return->return_date) {
+            app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($return->return_date);
+        }
+
+        $grn = $return->goodsReceipt;
+
+        // Lock involved products to serialize inventory deduction
+        $productIds = $return->items->pluck('product_id')->unique()->toArray();
+        Product::whereIn('id', $productIds)->lockForUpdate()->get();
+
+        foreach ($return->items as $item) {
+            if ($item->source_type === 'accepted') {
+                $warehouseId = $item->goodsReceiptItem?->warehouse_id ?? $grn->warehouse_id;
+                $currentOnHand = $this->stockService->getOnHandStock($item->product_id, $warehouseId);
+
+                if ($item->qty > $currentOnHand) {
+                    throw new \InvalidArgumentException("Gagal menyelesaikan retur. Stok fisik '{$item->product->name}' di gudang ({$currentOnHand}) tidak mencukupi untuk diretur ({$item->qty}).");
+                }
+
+                $this->stockService->recordMovement([
+                    'product_id'     => $item->product_id,
+                    'warehouse_id'   => $warehouseId,
+                    'type'           => 'return_out',
+                    'quantity'       => $item->qty,
+                    'unit_cost'      => $item->unit_cost,
+                    'reference_type' => PurchaseReturn::class,
+                    'reference_id'   => $return->id,
+                    'movement_date'  => now()->toDateString(),
+                    'notes'          => "Retur Pembelian #{$return->return_number}",
+                    'user_id'        => $approverId,
+                ]);
+            }
+        }
+
+        $entry = $this->journalService->createFromPurchaseReturn($return);
+        if ($entry) {
+            $this->journalService->postEntry($entry);
+        }
+
+        $return->update(['status' => PurchaseReturnStatus::Completed]);
+        $this->refreshAffectedInvoiceStatuses($return);
     }
 
     public function complete(PurchaseReturn $return): RedirectResponse
@@ -361,49 +417,39 @@ class PurchaseReturnController extends Controller
         return DB::transaction(function () use ($return) {
             $return = PurchaseReturn::with(['goodsReceipt', 'items.product', 'items.goodsReceiptItem'])->lockForUpdate()->findOrFail($return->id);
             abort_if($return->status === PurchaseReturnStatus::Completed, 403, 'Retur sudah selesai.');
+            if ($return->status === PurchaseReturnStatus::WaitingApproval) {
+                return back()->with('error', 'Retur ini sedang menunggu approval.');
+            }
             if ($return->return_date) {
                 app(\App\Services\AccountingPeriodService::class)->assertDateNotLocked($return->return_date);
             }
 
-            $grn = $return->goodsReceipt;
-
-            // Lock involved products to serialize inventory deduction
-            $productIds = $return->items->pluck('product_id')->unique()->toArray();
-            Product::whereIn('id', $productIds)->lockForUpdate()->get();
-
-            foreach ($return->items as $item) {
-                if ($item->source_type === 'accepted') {
-                    $warehouseId = $item->goodsReceiptItem?->warehouse_id ?? $grn->warehouse_id;
-                    $currentOnHand = $this->stockService->getOnHandStock($item->product_id, $warehouseId);
-
-                    if ($item->qty > $currentOnHand) {
-                        return back()->with('error', "Gagal menyelesaikan retur. Stok fisik '{$item->product->name}' di gudang ({$currentOnHand}) tidak mencukupi untuk diretur ({$item->qty}). Barang kemungkinan sudah terpakai untuk transaksi lain.");
+            if ($return->status->isEditable()) {
+                $grn = $return->goodsReceipt;
+                foreach ($return->items as $item) {
+                    if ($item->source_type === 'accepted') {
+                        $warehouseId = $item->goodsReceiptItem?->warehouse_id ?? $grn->warehouse_id;
+                        $currentOnHand = $this->stockService->getOnHandStock($item->product_id, $warehouseId);
+                        if ($item->qty > $currentOnHand) {
+                            return back()->with('error', "Gagal mengajukan retur. Stok fisik '{$item->product->name}' di gudang ({$currentOnHand}) tidak mencukupi untuk diretur ({$item->qty}).");
+                        }
                     }
-
-                    // Barang accepted pernah masuk stok, jadi saat retur stok harus dikurangi dari gudang tersebut.
-                    $this->stockService->recordMovement([
-                        'product_id'     => $item->product_id,
-                        'warehouse_id'   => $warehouseId,
-                        'type'           => 'return_out',
-                        'quantity'       => $item->qty,
-                        'unit_cost'      => $item->unit_cost,
-                        'reference_type' => PurchaseReturn::class,
-                        'reference_id'   => $return->id,
-                        'movement_date'  => now()->toDateString(),
-                        'notes'          => "Retur Pembelian #{$return->return_number}",
-                        'user_id'        => Auth::id(),
-                    ]);
                 }
+
+                $return->update(['status' => PurchaseReturnStatus::WaitingApproval]);
+                $this->approvalService->request(
+                    $return,
+                    'purchase_return',
+                    (float) ($return->total_amount ?? 0),
+                    'Pengajuan Retur Pembelian #' . $return->return_number
+                );
+
+                return redirect()->route('purchase.returns.show', $return)
+                    ->with('success', 'Retur Pembelian berhasil diajukan untuk approval.');
             }
 
-            // Auto-journaling: balik hutang/PPN/persediaan proporsional (skip jika belum di-invoice)
-            $entry = $this->journalService->createFromPurchaseReturn($return);
-            if ($entry) {
-                $this->journalService->postEntry($entry);
-            }
-
-            $return->update(['status' => PurchaseReturnStatus::Completed]);
-            $this->refreshAffectedInvoiceStatuses($return);
+            // Jika sudah berstatus Sent, selesaikan langsung
+            $this->processApproval($return, Auth::id());
 
             return redirect()->route('purchase.returns.index')
                 ->with('success', 'Retur Pembelian berhasil diselesaikan dan jurnal akuntansi otomatis diposting.');

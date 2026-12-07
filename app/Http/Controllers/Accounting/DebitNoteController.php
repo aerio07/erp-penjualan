@@ -400,13 +400,35 @@ class DebitNoteController extends Controller
 
     public function post(DebitNote $debitNote): RedirectResponse
     {
-        try {
-            $this->dnService->post($debitNote);
-            return redirect()->route('accounting.debit-notes.index')
-                ->with('success', "Debet Note #{$debitNote->dn_number} berhasil diposting ke jurnal akuntansi.");
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', "Gagal posting: " . $e->getMessage());
+        if ($debitNote->isPosted()) {
+            return redirect()->back()->with('error', 'Debet Note sudah diposting.');
         }
+        if ($debitNote->status === 'waiting_approval') {
+            return redirect()->back()->with('error', 'Debet Note sedang menunggu approval.');
+        }
+
+        try {
+            DB::transaction(function () use ($debitNote) {
+                $debitNote = DebitNote::lockForUpdate()->findOrFail($debitNote->id);
+                $debitNote->update(['status' => 'waiting_approval']);
+                app(\App\Services\ApprovalService::class)->request(
+                    $debitNote,
+                    'debit_note',
+                    (float) ($debitNote->total_amount ?? 0),
+                    'Pengajuan posting Debet Note #' . $debitNote->dn_number
+                );
+            });
+            return redirect()->route('accounting.debit-notes.show', $debitNote)
+                ->with('success', "Debet Note #{$debitNote->dn_number} berhasil diajukan untuk approval.");
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', "Gagal mengajukan approval: " . $e->getMessage());
+        }
+    }
+
+    public function processApproval(DebitNote $debitNote, int $approverId): void
+    {
+        $debitNote = DebitNote::lockForUpdate()->findOrFail($debitNote->id);
+        $this->dnService->post($debitNote, $approverId);
     }
 
     public function destroy(DebitNote $debitNote): RedirectResponse

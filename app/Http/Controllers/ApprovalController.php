@@ -3,21 +3,53 @@
 namespace App\Http\Controllers;
 
 use App\Enums\GoodsReceiptStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\PurchaseInvoiceStatus;
 use App\Enums\PurchaseOrderStatus;
 use App\Enums\PurchaseRequestStatus;
+use App\Enums\PurchaseReturnStatus;
+use App\Enums\SalesInvoiceStatus;
 use App\Enums\SalesOrderStatus;
-use App\Models\ApprovalRequest;
-use App\Models\GoodsReceipt;
-use App\Models\PurchaseOrder;
-use App\Models\PurchaseRequest;
-use App\Models\SalesOrder;
-use App\Models\StockOpnameCount;
+use App\Enums\SalesReturnStatus;
+use App\Http\Controllers\Accounting\CashBankExpenseController;
+use App\Http\Controllers\Accounting\CashBankReceiptController;
+use App\Http\Controllers\Accounting\CreditNoteController;
+use App\Http\Controllers\Accounting\DebitNoteController;
+use App\Http\Controllers\Accounting\JournalEntryController;
+use App\Http\Controllers\Inventory\StockOpnameController;
 use App\Http\Controllers\Inventory\StockOpnameCountController;
+use App\Http\Controllers\Inventory\WarehouseTransferController;
 use App\Http\Controllers\Purchase\GoodsReceiptController;
+use App\Http\Controllers\Purchase\PurchaseInvoiceController;
+use App\Http\Controllers\Purchase\PurchasePaymentController;
+use App\Http\Controllers\Purchase\PurchaseReturnController;
+use App\Http\Controllers\Sales\SalesInvoiceController;
+use App\Http\Controllers\Sales\SalesPaymentController;
+use App\Http\Controllers\Sales\SalesReturnController;
+use App\Models\ApprovalRequest;
+use App\Models\CashBankExpense;
+use App\Models\CashBankReceipt;
+use App\Models\CreditNote;
+use App\Models\DebitNote;
+use App\Models\GoodsReceipt;
+use App\Models\JournalEntry;
+use App\Models\PurchaseInvoice;
+use App\Models\PurchaseOrder;
+use App\Models\PurchasePayment;
+use App\Models\PurchaseRequest;
+use App\Models\PurchaseReturn;
+use App\Models\SalesInvoice;
+use App\Models\SalesOrder;
+use App\Models\SalesPayment;
+use App\Models\SalesReturn;
+use App\Models\StockOpname;
+use App\Models\StockOpnameCount;
+use App\Models\WarehouseTransfer;
 use App\Services\ApprovalService;
 use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 use App\Traits\HasListFilters;
@@ -55,32 +87,55 @@ class ApprovalController extends Controller
 
     public function approve(ApprovalRequest $approval): RedirectResponse
     {
-        $this->approvalService->approve($approval);
+        try {
+            DB::transaction(function () use ($approval) {
+                $this->approvalService->approve($approval);
 
-        // Update status dokumen terkait
-        $approvable = $approval->approvable;
-        if ($approvable && method_exists($approvable, 'update')) {
-            if ($approvable instanceof GoodsReceipt) {
-                app(GoodsReceiptController::class)->processApproval($approvable, auth()->id());
-            } elseif ($approvable instanceof StockOpnameCount) {
-                app(StockOpnameCountController::class)->processApproval($approvable, auth()->id());
-            } elseif ($approvable instanceof PurchaseRequest) {
-                $approvable->update([
-                    'status'      => PurchaseRequestStatus::Confirmed,
-                    'approved_by' => auth()->id(),
-                    'approved_at' => now(),
-                ]);
-            } else {
-                $status = ($approvable instanceof SalesOrder) ? SalesOrderStatus::Confirmed : PurchaseOrderStatus::Confirmed;
-                $approvable->update(['status' => $status]);
+                $approvable = $approval->approvable;
+                if ($approvable && method_exists($approvable, 'update')) {
+                    $approverId = auth()->id() ?? 1;
+                    $controllerMap = [
+                        GoodsReceipt::class      => GoodsReceiptController::class,
+                        StockOpnameCount::class  => StockOpnameCountController::class,
+                        PurchaseInvoice::class   => PurchaseInvoiceController::class,
+                        SalesInvoice::class      => SalesInvoiceController::class,
+                        PurchasePayment::class   => PurchasePaymentController::class,
+                        SalesPayment::class      => SalesPaymentController::class,
+                        PurchaseReturn::class    => PurchaseReturnController::class,
+                        SalesReturn::class       => SalesReturnController::class,
+                        StockOpname::class       => StockOpnameController::class,
+                        WarehouseTransfer::class => WarehouseTransferController::class,
+                        JournalEntry::class      => JournalEntryController::class,
+                        CashBankReceipt::class   => CashBankReceiptController::class,
+                        CashBankExpense::class   => CashBankExpenseController::class,
+                        DebitNote::class         => DebitNoteController::class,
+                        CreditNote::class        => CreditNoteController::class,
+                    ];
 
-                if ($approvable instanceof SalesOrder) {
-                    $this->stockService->allocateStockForSalesOrder($approvable);
+                    $class = get_class($approvable);
+                    if (isset($controllerMap[$class])) {
+                        app($controllerMap[$class])->processApproval($approvable, $approverId);
+                    } elseif ($approvable instanceof PurchaseRequest) {
+                        $approvable->update([
+                            'status'      => PurchaseRequestStatus::Confirmed,
+                            'approved_by' => $approverId,
+                            'approved_at' => now(),
+                        ]);
+                    } else {
+                        $status = ($approvable instanceof SalesOrder) ? SalesOrderStatus::Confirmed : PurchaseOrderStatus::Confirmed;
+                        $approvable->update(['status' => $status]);
+
+                        if ($approvable instanceof SalesOrder) {
+                            $this->stockService->allocateStockForSalesOrder($approvable);
+                        }
+                    }
                 }
-            }
-        }
+            });
 
-        return back()->with('success', "Approval #{$approval->request_number} berhasil disetujui.");
+            return back()->with('success', "Approval #{$approval->request_number} berhasil disetujui.");
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Gagal menyetujui approval: ' . $e->getMessage());
+        }
     }
 
     public function reject(Request $request, ApprovalRequest $approval): RedirectResponse
@@ -89,7 +144,6 @@ class ApprovalController extends Controller
 
         $this->approvalService->reject($approval, $request->rejection_reason);
 
-        // Ubah status dokumen terkait menjadi cancelled / rejected
         $approvable = $approval->approvable;
         if ($approvable && method_exists($approvable, 'update')) {
             if ($approvable instanceof GoodsReceipt) {
@@ -113,7 +167,7 @@ class ApprovalController extends Controller
                     'approved_by'      => auth()->id(),
                     'approved_at'      => now(),
                 ]);
-            } else {
+            } elseif ($approvable instanceof SalesOrder || $approvable instanceof PurchaseOrder) {
                 $status = ($approvable instanceof SalesOrder) ? SalesOrderStatus::Cancelled : PurchaseOrderStatus::Cancelled;
                 $approvable->update(['status' => $status]);
 
@@ -126,6 +180,17 @@ class ApprovalController extends Controller
                     ]);
                     $approvable->reopenPurchaseRequest();
                 }
+            } else {
+                $rejectStatus = match (true) {
+                    $approvable instanceof PurchaseInvoice => PurchaseInvoiceStatus::Rejected,
+                    $approvable instanceof SalesInvoice    => SalesInvoiceStatus::Rejected,
+                    $approvable instanceof PurchasePayment,
+                    $approvable instanceof SalesPayment    => PaymentStatus::Rejected,
+                    $approvable instanceof PurchaseReturn  => PurchaseReturnStatus::Rejected,
+                    $approvable instanceof SalesReturn     => SalesReturnStatus::Rejected,
+                    default                                => 'rejected',
+                };
+                $approvable->update(['status' => $rejectStatus]);
             }
         }
 
@@ -141,7 +206,6 @@ class ApprovalController extends Controller
 
         $this->approvalService->revise($approval, $request->revision_reason);
 
-        // Ubah status dokumen terkait untuk direvisi
         $approvable = $approval->approvable;
         if ($approvable && method_exists($approvable, 'update')) {
             if ($approvable instanceof GoodsReceipt) {
@@ -168,15 +232,23 @@ class ApprovalController extends Controller
                     'purchase_order_id' => null,
                     'status'            => 'pending',
                 ]);
-            } else {
+            } elseif ($approvable instanceof SalesOrder) {
                 $approvable->update([
                     'status'             => SalesOrderStatus::Draft,
                     'fulfillment_status' => 'pending',
                 ]);
-
-                if ($approvable instanceof SalesOrder) {
-                    $this->stockService->releaseReservationsForSalesOrder($approvable);
-                }
+                $this->stockService->releaseReservationsForSalesOrder($approvable);
+            } else {
+                $reviseStatus = match (true) {
+                    $approvable instanceof PurchaseInvoice => PurchaseInvoiceStatus::Revised,
+                    $approvable instanceof SalesInvoice    => SalesInvoiceStatus::Revised,
+                    $approvable instanceof PurchasePayment,
+                    $approvable instanceof SalesPayment    => PaymentStatus::Revised,
+                    $approvable instanceof PurchaseReturn  => PurchaseReturnStatus::Revised,
+                    $approvable instanceof SalesReturn     => SalesReturnStatus::Revised,
+                    default                                => 'revised',
+                };
+                $approvable->update(['status' => $reviseStatus]);
             }
         }
 

@@ -5,7 +5,7 @@
 @section('content')
 <div class="animate-in">
     {{-- Hidden Form for Post & Delete --}}
-    @if($payment->isDraft())
+    @if($payment->status->isEditable())
     @can('sales.payments.post')
     <form id="form-post-payment" method="POST" action="{{ route('sales.payments.post', $payment) }}" style="display:none;">
         @csrf
@@ -27,20 +27,20 @@
     >
         <x-slot:actions>
             <x-unpost-button :document="$payment" />
-            @if($payment->isDraft())
+            @if($payment->status->isEditable())
                 
                 @can('sales.payments.post')
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-payment"
-                    data-swal-title="Posting Penerimaan Piutang"
-                    data-swal-html="Posting penerimaan piutang sebesar <strong>Rp {{ number_format($payment->amount, 0, ',', '.') }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi otomatis terbentuk dan status tagihan invoice penjualan akan diperbarui.</span>"
+                    data-swal-title="Ajukan Approval Penerimaan Piutang"
+                    data-swal-html="Ajukan penerimaan piutang sebesar <strong>Rp {{ number_format($payment->amount, 0, ',', '.') }}</strong> ke menu Approval?<br><span style='font-size:12.5px; color:#64748b;'>Jurnal akuntansi akan tercatat setelah disetujui.</span>"
                     data-swal-icon="question"
                     data-swal-icon-color="#2563eb"
-                    data-swal-btn-text="Ya, Posting Pembayaran"
-                    data-swal-btn-icon="fa-solid fa-check"
+                    data-swal-btn-text="Ya, Ajukan Approval"
+                    data-swal-btn-icon="fa-solid fa-paper-plane"
                     data-swal-btn-class="btn btn-primary"
                 >
-                    <i class="fa-solid fa-paper-plane"></i> Posting Pembayaran
+                    <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
                 </button>
                 @endcan
 

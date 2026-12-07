@@ -328,6 +328,9 @@ class CashBankReceiptController extends Controller
     public function post(CashBankReceipt $cashBankReceipt): RedirectResponse
     {
         abort_if($cashBankReceipt->isPosted(), 403, 'Dokumen sudah diposting.');
+        if ($cashBankReceipt->status === 'waiting_approval') {
+            return back()->with('error', 'Dokumen ini sedang menunggu approval.');
+        }
 
         $cashBankReceipt->loadMissing(['items', 'account']);
 
@@ -338,56 +341,75 @@ class CashBankReceiptController extends Controller
         app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cashBankReceipt->transaction_date));
 
         return DB::transaction(function () use ($cashBankReceipt) {
-            $userId = Auth::id() ?? $cashBankReceipt->created_by ?? 1;
+            $cashBankReceipt = CashBankReceipt::lockForUpdate()->findOrFail($cashBankReceipt->id);
+            $cashBankReceipt->update(['status' => 'waiting_approval']);
 
-            $journalService = app(JournalService::class);
-            $entryNumber = $journalService->generateEntryNumber();
+            app(\App\Services\ApprovalService::class)->request(
+                $cashBankReceipt,
+                'cash_bank_receipt',
+                (float) $cashBankReceipt->amount,
+                'Pengajuan Cash Bank Receipt #' . $cashBankReceipt->receipt_number
+            );
 
-            $journalEntry = JournalEntry::create([
-                'entry_number'   => $entryNumber,
-                'entry_date'     => $cashBankReceipt->transaction_date,
-                'reference_type' => CashBankReceipt::class,
-                'reference_id'   => $cashBankReceipt->id,
-                'description'    => "Penerimaan Kas/Bank #{$cashBankReceipt->receipt_number}" . ($cashBankReceipt->company_name ? " - {$cashBankReceipt->company_name}" : '') . ($cashBankReceipt->notes ? " ({$cashBankReceipt->notes})" : ''),
-                'status'         => 'posted',
-                'created_by'     => $userId,
-                'posted_by'      => $userId,
-                'posted_at'      => now(),
-            ]);
+            return redirect()->route('accounting.cash-bank-receipts.show', $cashBankReceipt)
+                ->with('success', "Cash Bank Receipt {$cashBankReceipt->receipt_number} berhasil diajukan untuk approval.");
+        });
+    }
 
-            // Debet: Akun Kas/Bank induk di header (saldo kas bertambah)
+    public function processApproval(CashBankReceipt $cashBankReceipt, int $approverId): void
+    {
+        $cashBankReceipt = CashBankReceipt::with(['items', 'account'])->lockForUpdate()->findOrFail($cashBankReceipt->id);
+        if ($cashBankReceipt->isPosted()) {
+            return;
+        }
+
+        app(AccountingPeriodService::class)->assertDateNotLocked(Carbon::parse($cashBankReceipt->transaction_date));
+
+        $userId = $approverId ?: ($cashBankReceipt->created_by ?? 1);
+        $journalService = app(JournalService::class);
+        $entryNumber = $journalService->generateEntryNumber();
+
+        $journalEntry = JournalEntry::create([
+            'entry_number'   => $entryNumber,
+            'entry_date'     => $cashBankReceipt->transaction_date,
+            'reference_type' => CashBankReceipt::class,
+            'reference_id'   => $cashBankReceipt->id,
+            'description'    => "Penerimaan Kas/Bank #{$cashBankReceipt->receipt_number}" . ($cashBankReceipt->company_name ? " - {$cashBankReceipt->company_name}" : '') . ($cashBankReceipt->notes ? " ({$cashBankReceipt->notes})" : ''),
+            'status'         => 'posted',
+            'created_by'     => $userId,
+            'posted_by'      => $userId,
+            'posted_at'      => now(),
+        ]);
+
+        // Debet: Akun Kas/Bank induk di header (saldo kas bertambah)
+        JournalLine::create([
+            'journal_entry_id'    => $journalEntry->id,
+            'chart_of_account_id' => $cashBankReceipt->chart_of_account_id,
+            'debit'               => (float) $cashBankReceipt->amount,
+            'credit'              => 0,
+            'description'         => "Penerimaan Kas/Bank #{$cashBankReceipt->receipt_number}" . ($cashBankReceipt->company_name ? " - {$cashBankReceipt->company_name}" : ''),
+        ]);
+
+        // Kredit: Akun-akun Pendapatan / Sumber dana dari rincian item
+        foreach ($cashBankReceipt->items as $item) {
+            $lineAmt = (float) $item->amount;
+            if ($lineAmt <= 0) continue;
+
             JournalLine::create([
                 'journal_entry_id'    => $journalEntry->id,
-                'chart_of_account_id' => $cashBankReceipt->chart_of_account_id,
-                'debit'               => (float) $cashBankReceipt->amount,
-                'credit'              => 0,
-                'description'         => "Penerimaan Kas/Bank #{$cashBankReceipt->receipt_number}" . ($cashBankReceipt->company_name ? " - {$cashBankReceipt->company_name}" : ''),
+                'chart_of_account_id' => $item->chart_of_account_id,
+                'debit'               => 0,
+                'credit'              => $lineAmt,
+                'description'         => $item->notes ?: ($item->description ?: "Penerimaan #{$cashBankReceipt->receipt_number}"),
             ]);
+        }
 
-            // Kredit: Akun-akun Pendapatan / Sumber dana dari rincian item
-            foreach ($cashBankReceipt->items as $item) {
-                $lineAmt = (float) $item->amount;
-                if ($lineAmt <= 0) continue;
-
-                JournalLine::create([
-                    'journal_entry_id'    => $journalEntry->id,
-                    'chart_of_account_id' => $item->chart_of_account_id,
-                    'debit'               => 0,
-                    'credit'              => $lineAmt,
-                    'description'         => $item->notes ?: ($item->description ?: "Penerimaan #{$cashBankReceipt->receipt_number}"),
-                ]);
-            }
-
-            $cashBankReceipt->update([
-                'status'           => 'posted',
-                'journal_entry_id' => $journalEntry->id,
-                'posted_by'        => $userId,
-                'posted_at'        => now(),
-            ]);
-
-            return redirect()->route('accounting.cash-bank-receipts.index')
-                ->with('success', "Cash Bank Receipt {$cashBankReceipt->receipt_number} berhasil diposting dan dijurnal ke Buku Besar.");
-        });
+        $cashBankReceipt->update([
+            'status'           => 'posted',
+            'journal_entry_id' => $journalEntry->id,
+            'posted_by'        => $userId,
+            'posted_at'        => now(),
+        ]);
     }
 
     public function cancel(CashBankReceipt $cashBankReceipt): RedirectResponse

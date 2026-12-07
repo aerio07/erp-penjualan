@@ -22,7 +22,10 @@ class WarehouseTransferController extends Controller
 {
     use HasListFilters, GeneratesDocumentNumber;
 
-    public function __construct(private StockService $stockService) {}
+    public function __construct(
+        private StockService $stockService,
+        private \App\Services\ApprovalService $approvalService
+    ) {}
 
     public function index(Request $request): View
     {
@@ -230,13 +233,8 @@ class WarehouseTransferController extends Controller
     {
         return DB::transaction(function () use ($transfer) {
             $transfer = WarehouseTransfer::with(['fromWarehouse', 'toWarehouse', 'items.product'])->lockForUpdate()->findOrFail($transfer->id);
-            abort_if($transfer->status !== 'draft', 403, 'Hanya dokumen transfer berstatus Draft yang dapat dikirim.');
+            abort_if(!in_array($transfer->status, ['draft', 'revised', 'rejected'], true), 403, 'Hanya dokumen transfer berstatus Draft / Revisi yang dapat diajukan.');
 
-            // Lock all involved product rows to serialize stock checks
-            $productIds = $transfer->items->pluck('product_id')->unique()->toArray();
-            Product::whereIn('id', $productIds)->lockForUpdate()->get();
-
-            // Re-validate stock availability
             foreach ($transfer->items as $item) {
                 $currentStock = $this->stockService->getCurrentStock($item->product_id, $transfer->from_warehouse_id);
                 if ($currentStock < $item->qty) {
@@ -246,31 +244,53 @@ class WarehouseTransferController extends Controller
                 }
             }
 
-            // Record transfer_out movement (Moving Average dari gudang asal)
-            foreach ($transfer->items as $item) {
-                $movingAvg = $this->stockService->getMovingAverageCost($item->product_id, $transfer->from_warehouse_id);
-                $this->stockService->recordMovement([
-                    'product_id'     => $item->product_id,
-                    'warehouse_id'   => $transfer->from_warehouse_id,
-                    'type'           => 'transfer_out',
-                    'quantity'       => $item->qty,
-                    'unit_cost'      => $movingAvg,
-                    'reference_type' => WarehouseTransfer::class,
-                    'reference_id'   => $transfer->id,
-                    'movement_date'  => now()->toDateString(),
-                    'notes'          => "Transfer keluar ke {$transfer->toWarehouse->name} (Ref #{$transfer->transfer_number})",
-                    'user_id'        => Auth::id(),
-                ]);
-            }
+            $transfer->update(['status' => 'waiting_approval']);
+            $this->approvalService->request(
+                $transfer,
+                'warehouse_transfer',
+                0,
+                'Pengajuan Transfer Gudang #' . $transfer->transfer_number
+            );
 
-            $transfer->update([
-                'status'     => 'in_transit',
-                'shipped_by' => Auth::id(),
-                'shipped_at' => now(),
-            ]);
-
-            return back()->with('success', "Transfer Gudang #{$transfer->transfer_number} telah dikonfirmasi Kirim (In Transit) dan stok gudang asal telah dikurangi.");
+            return back()->with('success', "Transfer Gudang #{$transfer->transfer_number} berhasil diajukan untuk approval.");
         });
+    }
+
+    public function processApproval(WarehouseTransfer $transfer, int $approverId): void
+    {
+        $transfer = WarehouseTransfer::with(['fromWarehouse', 'toWarehouse', 'items.product'])->lockForUpdate()->findOrFail($transfer->id);
+
+        $productIds = $transfer->items->pluck('product_id')->unique()->toArray();
+        Product::whereIn('id', $productIds)->lockForUpdate()->get();
+
+        foreach ($transfer->items as $item) {
+            $currentStock = $this->stockService->getCurrentStock($item->product_id, $transfer->from_warehouse_id);
+            if ($currentStock < $item->qty) {
+                throw new \InvalidArgumentException("Stok produk '{$item->product->name}' di gudang asal tidak mencukupi (Tersedia: {$currentStock}, Dibutuhkan: {$item->qty}).");
+            }
+        }
+
+        foreach ($transfer->items as $item) {
+            $movingAvg = $this->stockService->getMovingAverageCost($item->product_id, $transfer->from_warehouse_id);
+            $this->stockService->recordMovement([
+                'product_id'     => $item->product_id,
+                'warehouse_id'   => $transfer->from_warehouse_id,
+                'type'           => 'transfer_out',
+                'quantity'       => $item->qty,
+                'unit_cost'      => $movingAvg,
+                'reference_type' => WarehouseTransfer::class,
+                'reference_id'   => $transfer->id,
+                'movement_date'  => now()->toDateString(),
+                'notes'          => "Transfer keluar ke {$transfer->toWarehouse->name} (Ref #{$transfer->transfer_number})",
+                'user_id'        => $approverId,
+            ]);
+        }
+
+        $transfer->update([
+            'status'     => 'in_transit',
+            'shipped_by' => $approverId,
+            'shipped_at' => now(),
+        ]);
     }
 
     public function receive(WarehouseTransfer $transfer): RedirectResponse
