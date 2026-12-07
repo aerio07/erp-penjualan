@@ -1366,7 +1366,7 @@
     <aside id="erp-sidebar" class="fixed left-0 top-0 h-full w-[240px] bg-[#03193c] z-50 flex flex-col overflow-hidden border-r border-[#1b2e52]">
         <!-- Brand Header (Fixed Top) -->
         <a id="erp-sidebar-logo" href="{{ route('dashboard') }}" class="shrink-0 flex items-center justify-center px-6 h-[68px] min-h-[68px] border-b border-[#1b2e52] hover:opacity-90 transition-opacity" style="flex-shrink: 0; min-height: 68px; height: 68px;">
-            <img src="{{ asset('assets/FlashSuitePro - white.png') }}" alt="FlashSuite Pro" class="h-[22px] max-h-[26px] w-auto max-w-[172px] object-contain shrink-0" style="flex-shrink: 0;">
+            <img src="{{ asset('assets/logo-white.png') }}" alt="FlashSuite Pro" class="h-[22px] max-h-[26px] w-auto max-w-[172px] object-contain shrink-0" style="height: 24px; width: auto; max-width: 172px; object-fit: contain; display: block; flex-shrink: 0;">
         </a>
 
         <!-- Sidebar Menu Search Filter -->
