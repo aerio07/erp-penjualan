@@ -1,17 +1,91 @@
+name: erp-express
+
+# ---------------------------------------------------------------------------
+# Catatan:
+#   - PostgreSQL 16 dijalankan sebagai container (service `postgres`).
+#   - Semua konfigurasi aplikasi dibaca dari file .env
+#     (salin dari .env.docker.example terlebih dahulu).
+#   - Data PostgreSQL disimpan di volume `postgres_data`.
+# ---------------------------------------------------------------------------
+
+x-app: &app
+  image: erp-express:latest
+  security_opt:
+      - seccomp=unconfined
+  restart: unless-stopped
+  env_file:
+    - .env
+  volumes:
+    # Upload / logo / file PDF / log tetap ada saat container di-rebuild.
+    - storage_data:/var/www/html/storage
+  networks:
+    - erp
+
 services:
   postgres:
-    image: postgres:16-alpine
-    container_name: erp_postgres
+    image: postgres:16
     restart: unless-stopped
-    ports:
-      - "5433:5432"
     environment:
       POSTGRES_DB: ${DB_DATABASE:-trading_erp}
-      POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_USER: ${DB_USERNAME:-erp_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi di file .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Hanya bisa diakses dari server itu sendiri (127.0.0.1), bukan publik.
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - erp
+
+  app:
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      RUN_MIGRATIONS: "true"
+    ports:
+      - "${APP_PORT:-8080}:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+  # Worker antrian (QUEUE_CONNECTION=database).
+  # Aman dijalankan walaupun belum ada job.
+#  queue:
+#    <<: *app
+#    environment:
+#      RUN_MIGRATIONS: "false"
+#    command:
+#      - php
+#      - artisan
+#      - queue:work
+#      - --sleep=3
+#      - --tries=3
+#      - --timeout=120
+#      - --max-time=3600
+#    depends_on:
+#      app:
+#        condition: service_healthy
+
+networks:
+  erp:
+    driver: bridge
 
 volumes:
   postgres_data:
+    driver: local
+  storage_data:
     driver: local
