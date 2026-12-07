@@ -13,13 +13,14 @@
 <body>
 @if($reportType === 'SUMMARY')
     <table>
-        <tr><td colspan="9" class="font-bold" style="font-size: 14px; border: none;">LAPORAN UMUR HUTANG (AP AGING) - SUMMARY</td></tr>
-        <tr><td colspan="9" style="border: none;">Supplier: {{ $selectedSupplierName }} | Kategori Umur: {{ $selectedBucketLabel }} | Per Tanggal: {{ now()->format('d/m/Y') }}</td></tr>
-        <tr><td colspan="9" style="border: none;"></td></tr>
+        <tr><td colspan="10" class="font-bold" style="font-size: 14px; border: none;">LAPORAN UMUR HUTANG (AP AGING) - SUMMARY</td></tr>
+        <tr><td colspan="10" style="border: none;">Supplier: {{ $selectedSupplierName }} | Kategori Umur: {{ $selectedBucketLabel }} | Per Tanggal: {{ now()->format('d/m/Y') }}</td></tr>
+        <tr><td colspan="10" style="border: none;"></td></tr>
         <thead>
             <tr>
                 <th class="text-center">No</th>
                 <th>Supplier</th>
+                <th class="text-right">Total Tagihan (Rp)</th>
                 <th class="text-right">Total Dibayar (Rp)</th>
                 <th class="text-right">Sisa Hutang (Rp)</th>
                 <th class="text-right">Belum Jatuh Tempo (Rp)</th>
@@ -34,34 +35,36 @@
             <tr>
                 <td class="text-center">{{ $i + 1 }}</td>
                 <td>{{ $row->supplier_code !== '-' ? $row->supplier_code . ' - ' : '' }}{{ $row->supplier_name }}</td>
-                <td class="text-right">{{ round($row->total_paid, 2) }}</td>
-                <td class="text-right">{{ round($row->total_payable, 2) }}</td>
-                <td class="text-right">{{ round($row->bucket_current, 2) }}</td>
-                <td class="text-right">{{ round($row->bucket_1_30, 2) }}</td>
-                <td class="text-right">{{ round($row->bucket_31_60, 2) }}</td>
-                <td class="text-right">{{ round($row->bucket_61_90, 2) }}</td>
-                <td class="text-right">{{ round($row->bucket_over_90, 2) }}</td>
+                <td class="text-right">{{ round($row->total_billed) }}</td>
+                <td class="text-right">{{ round($row->total_paid) }}</td>
+                <td class="text-right">{{ round($row->total_payable) }}</td>
+                <td class="text-right">{{ round($row->bucket_current) }}</td>
+                <td class="text-right">{{ round($row->bucket_1_30) }}</td>
+                <td class="text-right">{{ round($row->bucket_31_60) }}</td>
+                <td class="text-right">{{ round($row->bucket_61_90) }}</td>
+                <td class="text-right">{{ round($row->bucket_over_90) }}</td>
             </tr>
             @endforeach
         </tbody>
         <tfoot>
             <tr style="background-color: #f1f5f9;" class="font-bold">
                 <td colspan="2" class="text-right">TOTAL KESELURUHAN</td>
-                <td class="text-right">{{ round($totalPaid, 2) }}</td>
-                <td class="text-right">{{ round($totalOutstanding, 2) }}</td>
-                <td class="text-right">{{ round($bucketCurrent, 2) }}</td>
-                <td class="text-right">{{ round($bucket1to30, 2) }}</td>
-                <td class="text-right">{{ round($bucket31to60, 2) }}</td>
-                <td class="text-right">{{ round($bucket61to90, 2) }}</td>
-                <td class="text-right">{{ round($bucketOver90, 2) }}</td>
+                <td class="text-right">{{ round($totalBilled) }}</td>
+                <td class="text-right">{{ round($totalPaid) }}</td>
+                <td class="text-right">{{ round($totalOutstanding) }}</td>
+                <td class="text-right">{{ round($bucketCurrent) }}</td>
+                <td class="text-right">{{ round($bucket1to30) }}</td>
+                <td class="text-right">{{ round($bucket31to60) }}</td>
+                <td class="text-right">{{ round($bucket61to90) }}</td>
+                <td class="text-right">{{ round($bucketOver90) }}</td>
             </tr>
         </tfoot>
     </table>
 @else
     <table>
-        <tr><td colspan="12" class="font-bold" style="font-size: 14px; border: none;">LAPORAN UMUR HUTANG (AP AGING) - DETAIL</td></tr>
-        <tr><td colspan="12" style="border: none;">Supplier: {{ $selectedSupplierName }} | Kategori Umur: {{ $selectedBucketLabel }} | Per Tanggal: {{ now()->format('d/m/Y') }}</td></tr>
-        <tr><td colspan="12" style="border: none;"></td></tr>
+        <tr><td colspan="13" class="font-bold" style="font-size: 14px; border: none;">LAPORAN UMUR HUTANG (AP AGING) - DETAIL</td></tr>
+        <tr><td colspan="13" style="border: none;">Supplier: {{ $selectedSupplierName }} | Kategori Umur: {{ $selectedBucketLabel }} | Per Tanggal: {{ now()->format('d/m/Y') }}</td></tr>
+        <tr><td colspan="13" style="border: none;"></td></tr>
         <thead>
             <tr>
                 <th class="text-center">No</th>
@@ -69,6 +72,7 @@
                 <th>No. Invoice</th>
                 <th>Tgl Invoice</th>
                 <th>Jatuh Tempo</th>
+                <th class="text-right">Total Tagihan (Rp)</th>
                 <th class="text-right">Total Dibayar (Rp)</th>
                 <th class="text-right">Sisa Hutang (Rp)</th>
                 <th class="text-right">Belum Jatuh Tempo (Rp)</th>
@@ -87,13 +91,14 @@
                     <td>{{ $inv->invoice_number }}</td>
                     <td>{{ $inv->invoice_date ? $inv->invoice_date->format('d/m/Y') : '-' }}</td>
                     <td>{{ $inv->due_date ? $inv->due_date->format('d/m/Y') : '-' }}</td>
-                    <td class="text-right">{{ round($inv->total_paid, 2) }}</td>
-                    <td class="text-right">{{ round($inv->outstanding_amount, 2) }}</td>
-                    <td class="text-right">{{ $inv->aging_bucket === 'current' ? round($inv->outstanding_amount, 2) : 0 }}</td>
-                    <td class="text-right">{{ $inv->aging_bucket === '1_30' ? round($inv->outstanding_amount, 2) : 0 }}</td>
-                    <td class="text-right">{{ $inv->aging_bucket === '31_60' ? round($inv->outstanding_amount, 2) : 0 }}</td>
-                    <td class="text-right">{{ $inv->aging_bucket === '61_90' ? round($inv->outstanding_amount, 2) : 0 }}</td>
-                    <td class="text-right">{{ $inv->aging_bucket === 'over_90' ? round($inv->outstanding_amount, 2) : 0 }}</td>
+                    <td class="text-right">{{ round($inv->total_paid + $inv->outstanding_amount) }}</td>
+                    <td class="text-right">{{ round($inv->total_paid) }}</td>
+                    <td class="text-right">{{ round($inv->outstanding_amount) }}</td>
+                    <td class="text-right">{{ $inv->aging_bucket === 'current' ? round($inv->outstanding_amount) : 0 }}</td>
+                    <td class="text-right">{{ $inv->aging_bucket === '1_30' ? round($inv->outstanding_amount) : 0 }}</td>
+                    <td class="text-right">{{ $inv->aging_bucket === '31_60' ? round($inv->outstanding_amount) : 0 }}</td>
+                    <td class="text-right">{{ $inv->aging_bucket === '61_90' ? round($inv->outstanding_amount) : 0 }}</td>
+                    <td class="text-right">{{ $inv->aging_bucket === 'over_90' ? round($inv->outstanding_amount) : 0 }}</td>
                 </tr>
                 @endforeach
             @endforeach
@@ -101,13 +106,14 @@
         <tfoot>
             <tr style="background-color: #f1f5f9;" class="font-bold">
                 <td colspan="5" class="text-right">TOTAL KESELURUHAN</td>
-                <td class="text-right">{{ round($totalPaid, 2) }}</td>
-                <td class="text-right">{{ round($totalOutstanding, 2) }}</td>
-                <td class="text-right">{{ round($bucketCurrent, 2) }}</td>
-                <td class="text-right">{{ round($bucket1to30, 2) }}</td>
-                <td class="text-right">{{ round($bucket31to60, 2) }}</td>
-                <td class="text-right">{{ round($bucket61to90, 2) }}</td>
-                <td class="text-right">{{ round($bucketOver90, 2) }}</td>
+                <td class="text-right">{{ round($totalBilled) }}</td>
+                <td class="text-right">{{ round($totalPaid) }}</td>
+                <td class="text-right">{{ round($totalOutstanding) }}</td>
+                <td class="text-right">{{ round($bucketCurrent) }}</td>
+                <td class="text-right">{{ round($bucket1to30) }}</td>
+                <td class="text-right">{{ round($bucket31to60) }}</td>
+                <td class="text-right">{{ round($bucket61to90) }}</td>
+                <td class="text-right">{{ round($bucketOver90) }}</td>
             </tr>
         </tfoot>
     </table>

@@ -254,6 +254,7 @@
                         <tr>
                             <th style="width:45px; text-align:center;">No</th>
                             <th>Customer</th>
+                            <th style="text-align:right; white-space:nowrap;">Total Tagihan</th>
                             <th style="text-align:right; white-space:nowrap;">Total Diterima</th>
                             <th style="text-align:right; white-space:nowrap;">Sisa Piutang</th>
                             <th style="text-align:right; white-space:nowrap;">Belum Jatuh Tempo</th>
@@ -275,6 +276,9 @@
                                     {{ $row->invoice_count }} invoice belum lunas
                                 </div>
                             </td>
+                            <td style="text-align:right; font-weight:600; color:#334155;">
+                                Rp {{ number_format($row->total_billed, 0, ',', '.') }}
+                            </td>
                             <td style="text-align:right; font-weight:600; color:#059669;">
                                 Rp {{ number_format($row->total_received, 0, ',', '.') }}
                             </td>
@@ -289,7 +293,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="9" class="text-center py-8 text-slate-400 font-sans">
+                            <td colspan="10" class="text-center py-8 text-slate-400 font-sans">
                                 Tidak ada piutang beredar pada filter yang dipilih.
                             </td>
                         </tr>
@@ -299,6 +303,7 @@
                     <tfoot>
                         <tr style="background:#f1f5f9; font-weight:800;">
                             <td colspan="2" style="text-align:right;">TOTAL KESELURUHAN:</td>
+                            <td style="text-align:right; color:#334155;">Rp {{ number_format($totalBilled, 0, ',', '.') }}</td>
                             <td style="text-align:right; color:#059669;">Rp {{ number_format($totalReceived, 0, ',', '.') }}</td>
                             <td style="text-align:right; color:#0f172a;">Rp {{ number_format($totalOutstanding, 0, ',', '.') }}</td>
                             <td style="text-align:right;">Rp {{ number_format($bucketCurrent, 0, ',', '.') }}</td>
@@ -319,6 +324,7 @@
                             <th style="white-space:nowrap;">No. Invoice</th>
                             <th style="white-space:nowrap;">Tgl Invoice</th>
                             <th style="white-space:nowrap;">Jatuh Tempo</th>
+                            <th style="text-align:right; white-space:nowrap;">Total Tagihan</th>
                             <th style="text-align:right; white-space:nowrap;">Total Diterima</th>
                             <th style="text-align:right; white-space:nowrap;">Sisa Piutang</th>
                             <th style="text-align:right; white-space:nowrap;">Belum Jatuh Tempo</th>
@@ -347,6 +353,9 @@
                                 </td>
                                 <td style="white-space:nowrap;">{{ $inv->invoice_date ? $inv->invoice_date->format('d/m/Y') : '-' }}</td>
                                 <td style="white-space:nowrap;">{{ $inv->due_date ? $inv->due_date->format('d/m/Y') : '-' }}</td>
+                                <td style="text-align:right; font-weight:600; color:#334155; white-space:nowrap;">
+                                    Rp {{ number_format($inv->total_paid + $inv->outstanding_amount, 0, ',', '.') }}
+                                </td>
                                 <td style="text-align:right; font-weight:600; color:#059669; white-space:nowrap;">
                                     Rp {{ number_format($inv->total_paid, 0, ',', '.') }}
                                 </td>
@@ -372,7 +381,7 @@
                             @endforeach
                         @empty
                         <tr>
-                            <td colspan="12" class="text-center py-8 text-slate-400 font-sans">
+                            <td colspan="13" class="text-center py-8 text-slate-400 font-sans">
                                 Tidak ada piutang beredar pada filter yang dipilih.
                             </td>
                         </tr>
@@ -382,6 +391,7 @@
                     <tfoot>
                         <tr style="background:#f1f5f9; font-weight:800;">
                             <td colspan="5" style="text-align:right;">TOTAL KESELURUHAN:</td>
+                            <td style="text-align:right; color:#334155; white-space:nowrap;">Rp {{ number_format($totalBilled, 0, ',', '.') }}</td>
                             <td style="text-align:right; color:#059669; white-space:nowrap;">Rp {{ number_format($totalReceived, 0, ',', '.') }}</td>
                             <td style="text-align:right; color:#0f172a; white-space:nowrap;">Rp {{ number_format($totalOutstanding, 0, ',', '.') }}</td>
                             <td style="text-align:right; white-space:nowrap;">Rp {{ number_format($bucketCurrent, 0, ',', '.') }}</td>
