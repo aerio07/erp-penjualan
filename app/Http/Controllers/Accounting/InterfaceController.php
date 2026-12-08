@@ -32,9 +32,9 @@ class InterfaceController extends Controller
             $query->where('status', filter_var($request->status, FILTER_VALIDATE_BOOLEAN));
         }
 
-        // Search
-        if ($request->filled('search')) {
-            $search = trim($request->search);
+        // Search (mendukung parameter 'q' dari x-list-filter-bar dan 'search')
+        $search = trim((string) ($request->input('q') ?? $request->input('search', '')));
+        if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('notes', 'ilike', "%{$search}%")
                   ->orWhereHas('interfaceVariable', function ($v) use ($search) {

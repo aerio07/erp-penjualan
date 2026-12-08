@@ -53,7 +53,6 @@
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div>
                 <h3 class="text-lg font-bold text-slate-800">Edit Interface Header & Details</h3>
-                <p class="text-xs text-slate-500 font-mono">ID: {{ $interface->id }}</p>
             </div>
         </div>
 

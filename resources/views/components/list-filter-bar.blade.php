@@ -16,7 +16,7 @@
         'warehouse_id', 'from_warehouse_id', 'to_warehouse_id', 'product_id', 'type', 
         'method', 'qc_status', 'condition_status', 'resolution_type', 'approvable_type', 
         'category', 'category_id', 'is_active', 'sales_person_id', 'tax_type', 'is_invoiced',
-        'payment_status', 'billing_status', 'acquisition_type', 'days', 'period_months',
+        'payment_status', 'billing_status', 'acquisition_type', 'days', 'period_months', 'variable_id',
         $dateFromParam, $dateToParam
     ]);
 @endphp
