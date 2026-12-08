@@ -211,8 +211,8 @@ class JournalEntryController extends Controller
                 $journal->update(['status' => 'waiting_approval']);
                 $totalAmount = (float) $journal->lines()->sum('debit');
                 $this->approvalService->request(
-                    $journal,
-                    'journal_entry',
+                    JournalEntry::class,
+                    $journal->id,
                     $totalAmount,
                     'Pengajuan posting Journal #' . $journal->entry_number
                 );

@@ -322,8 +322,8 @@ class PurchasePaymentController extends Controller
 
             $payment->update(['status' => PaymentStatus::WaitingApproval]);
             $this->approvalService->request(
-                $payment,
-                'purchase_payment',
+                PurchasePayment::class,
+                $payment->id,
                 (float) $payment->amount,
                 'Pengajuan posting Pembayaran Hutang #' . ($payment->payment_number ?? $payment->voucher_number)
             );

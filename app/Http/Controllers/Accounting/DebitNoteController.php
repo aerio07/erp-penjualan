@@ -412,8 +412,8 @@ class DebitNoteController extends Controller
                 $debitNote = DebitNote::lockForUpdate()->findOrFail($debitNote->id);
                 $debitNote->update(['status' => 'waiting_approval']);
                 app(\App\Services\ApprovalService::class)->request(
-                    $debitNote,
-                    'debit_note',
+                    DebitNote::class,
+                    $debitNote->id,
                     (float) ($debitNote->total_amount ?? 0),
                     'Pengajuan posting Debet Note #' . $debitNote->dn_number
                 );

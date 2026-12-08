@@ -301,8 +301,8 @@ class SalesReturnController extends Controller
 
             $return->update(['status' => SalesReturnStatus::WaitingApproval]);
             $this->approvalService->request(
-                $return,
-                'sales_return',
+                SalesReturn::class,
+                $return->id,
                 (float) ($return->total_amount ?? 0),
                 'Pengajuan Retur Penjualan #' . $return->return_number
             );

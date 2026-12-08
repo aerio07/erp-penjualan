@@ -353,8 +353,8 @@ class PurchaseReturnController extends Controller
 
             $return->update(['status' => PurchaseReturnStatus::WaitingApproval]);
             $this->approvalService->request(
-                $return,
-                'purchase_return',
+                PurchaseReturn::class,
+                $return->id,
                 (float) ($return->total_amount ?? 0),
                 'Pengajuan Retur Pembelian #' . $return->return_number
             );
@@ -438,8 +438,8 @@ class PurchaseReturnController extends Controller
 
                 $return->update(['status' => PurchaseReturnStatus::WaitingApproval]);
                 $this->approvalService->request(
-                    $return,
-                    'purchase_return',
+                    PurchaseReturn::class,
+                    $return->id,
                     (float) ($return->total_amount ?? 0),
                     'Pengajuan Retur Pembelian #' . $return->return_number
                 );

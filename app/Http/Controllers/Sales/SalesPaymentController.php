@@ -304,8 +304,8 @@ class SalesPaymentController extends Controller
 
             $payment->update(['status' => PaymentStatus::WaitingApproval]);
             $this->approvalService->request(
-                $payment,
-                'sales_payment',
+                SalesPayment::class,
+                $payment->id,
                 (float) $payment->amount,
                 'Pengajuan posting Penerimaan Piutang #' . ($payment->payment_number ?? $payment->voucher_number)
             );

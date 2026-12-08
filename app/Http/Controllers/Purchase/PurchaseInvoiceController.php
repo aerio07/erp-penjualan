@@ -350,8 +350,8 @@ class PurchaseInvoiceController extends Controller
 
                 $invoice->update(['status' => PurchaseInvoiceStatus::WaitingApproval]);
                 $this->approvalService->request(
-                    $invoice,
-                    'purchase_invoice',
+                    PurchaseInvoice::class,
+                    $invoice->id,
                     (float) $invoice->effective_total_amount,
                     'Pengajuan posting Faktur Pembelian #' . $invoice->invoice_number
                 );

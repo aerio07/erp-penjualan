@@ -246,8 +246,8 @@ class WarehouseTransferController extends Controller
 
             $transfer->update(['status' => 'waiting_approval']);
             $this->approvalService->request(
-                $transfer,
-                'warehouse_transfer',
+                WarehouseTransfer::class,
+                $transfer->id,
                 0,
                 'Pengajuan Transfer Gudang #' . $transfer->transfer_number
             );

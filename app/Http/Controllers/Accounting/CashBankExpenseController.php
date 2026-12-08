@@ -335,8 +335,8 @@ class CashBankExpenseController extends Controller
             $cashBankExpense->update(['status' => 'waiting_approval']);
 
             app(\App\Services\ApprovalService::class)->request(
-                $cashBankExpense,
-                'cash_bank_expense',
+                CashBankExpense::class,
+                $cashBankExpense->id,
                 (float) $cashBankExpense->amount,
                 'Pengajuan Cash Bank Expense #' . $cashBankExpense->expense_number
             );

@@ -345,8 +345,8 @@ class CashBankReceiptController extends Controller
             $cashBankReceipt->update(['status' => 'waiting_approval']);
 
             app(\App\Services\ApprovalService::class)->request(
-                $cashBankReceipt,
-                'cash_bank_receipt',
+                CashBankReceipt::class,
+                $cashBankReceipt->id,
                 (float) $cashBankReceipt->amount,
                 'Pengajuan Cash Bank Receipt #' . $cashBankReceipt->receipt_number
             );

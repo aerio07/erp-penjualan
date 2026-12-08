@@ -400,8 +400,8 @@ class CreditNoteController extends Controller
                 $creditNote = CreditNote::lockForUpdate()->findOrFail($creditNote->id);
                 $creditNote->update(['status' => 'waiting_approval']);
                 app(\App\Services\ApprovalService::class)->request(
-                    $creditNote,
-                    'credit_note',
+                    CreditNote::class,
+                    $creditNote->id,
                     (float) ($creditNote->total_amount ?? 0),
                     'Pengajuan posting Kredit Note #' . $creditNote->cn_number
                 );

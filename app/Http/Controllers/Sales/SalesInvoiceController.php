@@ -354,8 +354,8 @@ class SalesInvoiceController extends Controller
 
                 $invoice->update(['status' => SalesInvoiceStatus::WaitingApproval]);
                 $this->approvalService->request(
-                    $invoice,
-                    'sales_invoice',
+                    SalesInvoice::class,
+                    $invoice->id,
                     (float) $invoice->effective_total_amount,
                     'Pengajuan posting Faktur Penjualan #' . $invoice->invoice_number
                 );

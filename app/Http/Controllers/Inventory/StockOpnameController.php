@@ -225,8 +225,8 @@ class StockOpnameController extends Controller
 
             $opname->update(['status' => 'waiting_approval']);
             $this->approvalService->request(
-                $opname,
-                'stock_opname',
+                StockOpname::class,
+                $opname->id,
                 0,
                 'Pengajuan Stock Adjustment #' . $opname->opname_number
             );
