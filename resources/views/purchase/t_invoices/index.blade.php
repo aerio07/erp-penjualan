@@ -88,12 +88,7 @@
                 </span>
             </td>
             <td style="text-align:right; font-weight:600;">
-                Rp {{ number_format($inv->effective_total_amount, 0, ',', '.') }}
-                @if($inv->total_reversed_amount > 0)
-                    <div style="font-size:11px; color:var(--text-secondary); font-weight:400;">
-                        Retur: Rp {{ number_format($inv->total_reversed_amount, 0, ',', '.') }}
-                    </div>
-                @endif
+                Rp {{ number_format($inv->total_amount, 0, ',', '.') }}
             </td>
             <td style="text-align:center;">
                 <x-status-badge :status="$inv->status" />

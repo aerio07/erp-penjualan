@@ -124,32 +124,10 @@
                         <span>Rp {{ number_format($invoice->tax_amount, 0, ',', '.') }}</span>
                     </div>
                     <hr style="border:none; border-top:1px solid var(--border);">
-                    <div style="display:flex; justify-content:space-between; font-weight:700;">
-                        <span>Total Tagihan Awal</span>
+                    <div style="display:flex; justify-content:space-between; font-weight:700; font-size:15px;">
+                        <span>Total Tagihan</span>
                         <span style="color:var(--primary);">Rp {{ number_format($invoice->total_amount, 0, ',', '.') }}</span>
                     </div>
-                    @if($invoice->total_reversed_amount > 0)
-                    <div style="display:flex; justify-content:space-between; color:var(--danger);">
-                        <span>Pengurang Retur</span>
-                        <span>- Rp {{ number_format($invoice->total_reversed_amount, 0, ',', '.') }}</span>
-                    </div>
-                    <div style="display:flex; justify-content:space-between; font-weight:700;">
-                        <span>Nominal Tagihan</span>
-                        <span style="color:var(--primary);">Rp {{ number_format($invoice->effective_total_amount, 0, ',', '.') }}</span>
-                    </div>
-                    @endif
-                    @if($invoice->total_debit_note_amount > 0)
-                    <div style="display:flex; justify-content:space-between; color:var(--danger);">
-                        <span>Potongan Debit Note</span>
-                        <span>- Rp {{ number_format($invoice->total_debit_note_amount, 0, ',', '.') }}</span>
-                    </div>
-                    @endif
-                    @if($invoice->total_credit_note_amount > 0)
-                    <div style="display:flex; justify-content:space-between; color:var(--danger);">
-                        <span>Potongan Credit Note</span>
-                        <span>- Rp {{ number_format($invoice->total_credit_note_amount, 0, ',', '.') }}</span>
-                    </div>
-                    @endif
                 </div>
             </div>
         </div>
@@ -207,51 +185,6 @@
                         </td>
                     </tr>
                     @endforeach
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {{-- History Pembayaran --}}
-    <div class="card">
-        <div class="card-header">
-            <h3>Riwayat Pembayaran</h3>
-        </div>
-        <div class="table-responsive">
-            <table class="erp-table">
-                <thead>
-                    <tr>
-                        <th>No. Pembayaran</th>
-                        <th>Tanggal Bayar</th>
-                        <th>Metode</th>
-                        <th>Ref / No. Cek</th>
-                        <th style="text-align:right;">Jumlah Dibayar</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($invoice->payments as $payment)
-                    <tr>
-                        <td style="font-weight:600; color:var(--primary);">
-                            @can('purchase.payments.view')
-                            <a href="{{ route('purchase.payments.show', $payment) }}" style="color:var(--primary); text-decoration:none;" title="Lihat Detail Pembayaran">
-                                {{ $payment->reference_number ?: ('PAY-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT)) }}
-                            </a>
-                            @endcan
-                        </td>
-                        <td>{{ $payment->payment_date->format('d/m/Y') }}</td>
-                        <td><span class="badge badge-confirmed">{{ strtoupper($payment->method) }}</span></td>
-                        <td>{{ $payment->reference_number ?? '-' }}</td>
-                        <td style="text-align:right; font-weight:600; color:var(--success);">
-                            Rp {{ number_format($payment->amount, 0, ',', '.') }}
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="5" style="text-align:center; padding:36px; color:var(--text-secondary);">
-                            Belum ada riwayat pembayaran untuk invoice ini.
-                        </td>
-                    </tr>
-                    @endforelse
                 </tbody>
             </table>
         </div>
