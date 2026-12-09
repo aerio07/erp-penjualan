@@ -77,12 +77,17 @@ class ApprovalRequest extends Model
         ];
 
         $meta = $map[$this->approvable_type] ?? ['DOC', 'badge-confirmed', null, false];
+        if ($this->approvable_type === JournalEntry::class && $doc?->reference_type === 'OpeningBalance') {
+            $meta = ['OPB', 'badge-info', 'accounting.opening-balance.index', false];
+        }
 
         return [
             'docNum'      => $docNum,
             'typeLabel'   => $meta[0],
             'badgeClass'  => $meta[1],
-            'docRoute'    => ($meta[2] && $id && \Illuminate\Support\Facades\Route::has($meta[2])) ? route($meta[2], $id) : '#',
+            'docRoute'    => ($meta[2] && \Illuminate\Support\Facades\Route::has($meta[2]))
+                ? ($meta[2] === 'accounting.opening-balance.index' ? route($meta[2]) : ($id ? route($meta[2], $id) : '#'))
+                : '#',
             'hasNoAmount' => $meta[3],
         ];
     }

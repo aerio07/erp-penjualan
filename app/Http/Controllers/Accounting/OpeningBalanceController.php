@@ -85,14 +85,22 @@ class OpeningBalanceController extends Controller
         ]);
 
         try {
-            $this->journalService->postOpeningBalance(
+            $entry = $this->journalService->postOpeningBalance(
                 lines: $request->input('lines', []),
                 date: $request->input('cut_off_date'),
                 notes: $request->input('notes')
             );
 
+            $totalDebit = (float) $entry->lines->sum('debit');
+            app(\App\Services\ApprovalService::class)->request(
+                JournalEntry::class,
+                $entry->id,
+                $totalDebit,
+                'Pengajuan Saldo Awal Neraca (' . $entry->entry_date->format('d/m/Y') . ')'
+            );
+
             return redirect()->route('accounting.opening-balance.index')
-                ->with('success', 'Saldo awal neraca berhasil disimpan dan jurnal pembuka telah terposting!');
+                ->with('success', 'Saldo awal neraca berhasil diajukan untuk approval.');
         } catch (\InvalidArgumentException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\Exception $e) {

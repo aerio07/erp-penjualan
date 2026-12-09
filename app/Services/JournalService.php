@@ -1119,9 +1119,9 @@ class JournalService
                 $entry->update([
                     'entry_date'  => $date,
                     'description' => $notes ?: 'Saldo Awal Neraca (Opening Balance)',
-                    'status'      => 'posted',
-                    'posted_by'   => Auth::id() ?? 1,
-                    'posted_at'   => now(),
+                    'status'      => 'waiting_approval',
+                    'posted_by'   => null,
+                    'posted_at'   => null,
                 ]);
                 $entry->lines()->delete();
             } else {
@@ -1131,10 +1131,10 @@ class JournalService
                     'reference_type' => 'OpeningBalance',
                     'reference_id'   => null,
                     'description'    => $notes ?: 'Saldo Awal Neraca (Opening Balance)',
-                    'status'         => 'posted',
+                    'status'         => 'waiting_approval',
                     'created_by'     => Auth::id() ?? 1,
-                    'posted_by'      => Auth::id() ?? 1,
-                    'posted_at'      => now(),
+                    'posted_by'      => null,
+                    'posted_at'      => null,
                 ]);
             }
 

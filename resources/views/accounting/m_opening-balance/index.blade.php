@@ -7,21 +7,14 @@
     <x-page-header
         title="Saldo Awal Neraca"
         subtitle="Konfigurasi cut-off saldo akun Aset, Kewajiban, dan Ekuitas"
-    >
-        <x-slot:actions>
-            @if($existingEntry)
-                <span class="badge badge-done" style="padding: 6px 12px; font-size: 12px;">
-                    <i class="fa-solid fa-circle-check" style="margin-right:4px;"></i>
-                    Terposting: #{{ $existingEntry->entry_number }} ({{ $existingEntry->entry_date->format('d/m/Y') }})
-                </span>
-            @else
-                <span class="badge badge-pending" style="padding: 6px 12px; font-size: 12px;">
-                    <i class="fa-solid fa-clock" style="margin-right:4px;"></i>
-                    Belum ada jurnal saldo awal
-                </span>
-            @endif
-        </x-slot:actions>
-    </x-page-header>
+    />
+
+    @if($existingEntry && $existingEntry->status === 'waiting_approval')
+    <div class="alert alert-warning" style="margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
+        <i class="fa-solid fa-clock" style="font-size: 18px;"></i>
+        <div>Saldo Awal Neraca (<strong>#{{ $existingEntry->entry_number }}</strong>) sedang berstatus <strong>In Approve</strong> dan menunggu persetujuan di menu Approval.</div>
+    </div>
+    @endif
 
     @if(session('success'))
     <div class="alert alert-success" style="margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
@@ -137,9 +130,6 @@
                                 </td>
                                 <td>
                                     <span style="font-weight:600; color:var(--text-primary);">{{ $acc->name }}</span>
-                                    @if($isOwnerCapital)
-                                        <span class="badge badge-done" style="font-size:10px; margin-left:6px;">Penyeimbang</span>
-                                    @endif
                                 </td>
                                 <td style="text-align:center;">
                                     <span class="badge {{ $acc->normal_balance === 'debit' ? 'badge-confirmed' : 'badge-pending' }}">
@@ -194,11 +184,8 @@
                 </div>
 
                 <div style="display:flex; align-items:center; gap:8px;">
-                    <button type="button" @click="autoBalanceToModal()" class="btn btn-secondary">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Balance ke Modal
-                    </button>
                     <button type="submit" class="btn btn-primary">
-                        <i class="fa-solid fa-floppy-disk"></i> Simpan & Posting Saldo Awal
+                        <i class="fa-solid fa-paper-plane"></i> Ajukan Approval Saldo Awal
                     </button>
                 </div>
             </div>
