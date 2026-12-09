@@ -194,10 +194,16 @@ class SalesPaymentController extends Controller
 
     public function show(SalesPayment $payment): View
     {
-        $payment->load(['salesInvoice.salesOrder.customer', 'user', 'chartOfAccount']);
+        $payment->load(['salesInvoice.salesOrder.customer', 'salesInvoice.payments', 'user', 'chartOfAccount']);
+        $invoice = $payment->salesInvoice;
+        $otherPaid = $invoice
+            ? (float) $invoice->payments->filter(fn($p) => $p->id !== $payment->id && $p->status === PaymentStatus::Posted)->sum('amount')
+            : 0;
+        $maxAllowed = $invoice ? max(0, $invoice->effective_total_amount - $otherPaid) : 0;
+
         $piutangConfigured = $this->getPiutangAccounts()->isNotEmpty();
 
-        return view('sales.payments.show', compact('payment', 'piutangConfigured'));
+        return view('sales.payments.show', compact('payment', 'invoice', 'otherPaid', 'maxAllowed', 'piutangConfigured'));
     }
 
     public function edit(SalesPayment $payment): View
@@ -207,7 +213,7 @@ class SalesPaymentController extends Controller
         $payment->load(['salesInvoice.salesOrder.customer', 'salesInvoice.payments', 'chartOfAccount']);
         $invoice = $payment->salesInvoice;
 
-        $otherPaid = (float) $invoice->payments->filter(fn($p) => $p->id !== $payment->id && $p->status !== PaymentStatus::Draft)->sum('amount');
+        $otherPaid = (float) $invoice->payments->filter(fn($p) => $p->id !== $payment->id && $p->status === PaymentStatus::Posted)->sum('amount');
         $maxAllowed = max(0, $invoice->effective_total_amount - $otherPaid);
 
         $kasAccounts = $this->getKasAccounts();

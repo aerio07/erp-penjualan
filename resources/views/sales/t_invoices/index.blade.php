@@ -43,7 +43,6 @@
                 <x-sortable-header column="invoice_date" title="Tgl Invoice" :isDefault="true" />
                 <x-sortable-header column="due_date" title="Jatuh Tempo" />
                 <x-sortable-header column="total_amount" title="Nilai Tagihan" align="right" />
-                <th style="text-align:right;">Sisa Piutang</th>
                 <x-sortable-header column="status" title="Status" align="center" />
                 <th class="text-center col-actions">Aksi</th>
             </tr>
@@ -88,15 +87,7 @@
                 </span>
             </td>
             <td style="text-align:right; font-weight:600;">
-                Rp {{ number_format($inv->effective_total_amount, 0, ',', '.') }}
-                @if($inv->total_reversed_amount > 0)
-                    <div style="font-size:11px; color:var(--text-secondary); font-weight:400;">
-                        Retur: Rp {{ number_format($inv->total_reversed_amount, 0, ',', '.') }}
-                    </div>
-                @endif
-            </td>
-            <td style="text-align:right; font-weight:600; color:{{ $inv->outstanding_amount > 0 ? 'var(--danger)' : 'var(--success)' }};">
-                Rp {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
+                Rp {{ number_format($inv->total_amount, 0, ',', '.') }}
             </td>
             <td style="text-align:center;">
                 <x-status-badge :status="$inv->status" />
@@ -113,7 +104,7 @@
         </tr>
         @empty
         <tr>
-            <td colspan="10" style="text-align:center; padding:48px; color:var(--text-secondary);">
+            <td colspan="9" style="text-align:center; padding:48px; color:var(--text-secondary);">
                 <i class="fa-solid fa-file-invoice-dollar" style="font-size:32px; margin-bottom:12px; display:block; opacity:0.4;"></i>
                 Belum ada invoice penjualan yang sesuai filter
             </td>
