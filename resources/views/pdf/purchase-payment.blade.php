@@ -36,11 +36,6 @@
                 <div class="section-heading">RINCIAN PEMBAYARAN</div>
                 <table class="details-table">
                     <tr>
-                        <td class="detail-label">No. Voucher</td>
-                        <td class="detail-colon">:</td>
-                        <td class="detail-value">{{ $payment->voucher_number }}</td>
-                    </tr>
-                    <tr>
                         <td class="detail-label">Tanggal Pembayaran</td>
                         <td class="detail-colon">:</td>
                         <td class="detail-value">{{ $payment->payment_date ? $payment->payment_date->format('d/m/Y') : '-' }}</td>

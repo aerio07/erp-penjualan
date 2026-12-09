@@ -52,18 +52,8 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Invoice Pembelian Terkait</label>
-                        <div style="padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
-                            <div>
-                                <span style="font-weight:700; color:var(--primary);">{{ $invoice->invoice_number }}</span>
-                                <span style="color:var(--text-secondary); font-size:13px; margin-left:6px;">— {{ $invoice->purchaseOrder->supplier->name ?? '-' }}</span>
-                            </div>
-                            @can('purchase.invoices.view')
-                            <a href="{{ route('purchase.invoices.show', $invoice) }}" target="_blank" class="btn btn-secondary btn-sm" style="font-size:11px; padding:2px 8px;">
-                                <i class="fa-solid fa-arrow-up-right-from-square"></i> Lihat Invoice
-                            </a>
-                            @endcan
-                        </div>
+                        <label class="form-label">No. Invoice</label>
+                        <input type="text" class="form-control" value="{{ $invoice->invoice_number }}" readonly style="background:var(--bg-muted, #f1f5f9); color:var(--primary); font-weight:700; height:42px;">
                     </div>
 
                     <div class="form-group">

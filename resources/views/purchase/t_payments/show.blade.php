@@ -35,11 +35,6 @@
         <x-slot:actions>
             <x-unpost-button :document="$payment" />
             @if($payment->status->isEditable())
-                @can('purchase.payments.edit')
-                <a href="{{ route('purchase.payments.edit', $payment) }}" class="btn btn-secondary">
-                    <i class="fa-solid fa-pen"></i> Edit
-                </a>
-                @endcan
                 @can('purchase.payments.post')
                 <button type="button" class="btn btn-primary"
                     data-confirm-swal="form-post-payment"
@@ -108,23 +103,8 @@
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Invoice Pembelian Terkait</label>
-                    <div style="padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                        <div>
-                            <span style="font-weight:700; color:var(--primary);">{{ $inv->invoice_number ?? '-' }}</span>
-                            @if($inv?->supplier_invoice_number)
-                                <span style="color:var(--text-secondary); font-size:12.5px; margin-left:4px;">(#{{ $inv->supplier_invoice_number }})</span>
-                            @endif
-                            <span style="color:var(--text-secondary); font-size:13px; margin-left:6px;">— {{ $inv->purchaseOrder->supplier->name ?? '-' }}</span>
-                        </div>
-                        @if($inv)
-                        @can('purchase.invoices.view')
-                        <a href="{{ route('purchase.invoices.show', $inv) }}" target="_blank" class="btn btn-secondary btn-sm" style="font-size:11px; padding:2px 8px;">
-                            <i class="fa-solid fa-arrow-up-right-from-square"></i> Lihat Invoice
-                        </a>
-                        @endcan
-                        @endif
-                    </div>
+                    <label class="form-label">No. Invoice</label>
+                    <input type="text" class="form-control" value="{{ $inv->invoice_number ?? '-' }}" readonly style="background:var(--bg-muted, #f1f5f9); color:var(--primary); font-weight:700; height:42px;">
                 </div>
 
                 <div class="form-group">
