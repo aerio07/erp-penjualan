@@ -59,6 +59,22 @@ class OpeningBalanceController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        $rawLines = $request->input('lines', []);
+        if (is_array($rawLines)) {
+            foreach ($rawLines as $idx => $line) {
+                foreach (['debit', 'credit'] as $field) {
+                    if (isset($line[$field]) && $line[$field] !== '') {
+                        $clean = preg_replace('/[^0-9,.-]/', '', (string) $line[$field]);
+                        $clean = str_contains($clean, ',')
+                            ? str_replace(',', '.', str_replace('.', '', $clean))
+                            : str_replace('.', '', $clean);
+                        $rawLines[$idx][$field] = $clean === '' ? 0 : $clean;
+                    }
+                }
+            }
+            $request->merge(['lines' => $rawLines]);
+        }
+
         $request->validate([
             'cut_off_date' => 'required|date',
             'lines'        => 'required|array',
