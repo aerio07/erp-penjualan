@@ -312,7 +312,7 @@ function invForm() {
                         ...grn,
                         total_qty: totalQty,
                         total_returned: totalReturned,
-                        display_label: `${grn.receipt_number} · Tgl: ${tgl} · Ditagih: ${totalQty} unit${retInfo}`
+                        display_label: `${grn.receipt_number} · Tgl: ${tgl}${retInfo}`
                     };
                 });
         },
