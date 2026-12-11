@@ -10,11 +10,12 @@ class StockMovement extends Model
     protected $fillable = [
         'product_id', 'warehouse_id', 'type', 'quantity',
         'unit_cost', 'reference_type', 'reference_id',
-        'movement_date', 'notes', 'user_id',
+        'movement_date', 'expired_date', 'batch_number', 'notes', 'user_id',
     ];
 
     protected $casts = [
         'movement_date' => 'date',
+        'expired_date' => 'date',
         'unit_cost' => 'decimal:2',
     ];
 

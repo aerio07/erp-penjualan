@@ -1,0 +1,10 @@
+"legacy_id","code","name","contact_person","phone","address","email","payment_term","npwp","ktp","is_active","notes"
+1,SUP0000001,PT SEJAHTERA LESTARI FARMA,.,"0343-6586934","Dusun Talun, Desa Gunung Gangsir,Kec. Beji, PASURUAN",selesfarma@yahoo.com,CASH,,.,true,
+2,SPL0000002,PT MAXI AURUM,audrey,"08122033707",JL JEND SUDIRMAN NO.73 SUKABUMI,audrey.clarissa@imedco-djaja.com,CASH,,"000",true,
+3,SPL0000003,PT PENTA CERIA MEDIKA,"0","0","Dusun Blimbing RT 03 RW 10, Kel.Bulusari, Kec.Gempol, Kab.Pasuruan",a@a.com,CASH,"0","0",true,
+4,SPL0000004,PT SUKORINTEX,"0","0",JAWA TENGAH,a@a.com,CASH,"0","0",true,
+5,SPL0000005,PT SERITI MAS,"0","0",SURABAYA,a@a.com,CASH,,"0",true,
+6,SPL0000006,PT ITAMA RANORAYA TBK,,"0",JL. OTTO ISKANDARDINATA RAYA NO.390 GEDUNG MT HARYONO SQUARE LT.1 JATINEGARA JAKARTA TIMUR,,CASH,,,true,
+7,SPL0000007,JAMU NYONYA MIPIS PT,"0","0","JL. Raya Menganti 842-844, Lidah Kulon, Lakarsantri, Surabaya, 60213, Wiyung, Surabaya",a@a.com,CASH,,"0",true,
+8,SPL0000008,MATAHARI PUTRA MAKMUR PT,"0","0","JL RAYA GEMPOL BANGIL CANGKRING MALANG, BEJI KAB PASURUAN",a@a.com,CASH,,"0",true,
+9,SPL0000009,BAKSOS,"0","0",.,a@a.com,CASH,,"0",true,

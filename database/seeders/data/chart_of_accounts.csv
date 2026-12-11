@@ -1,0 +1,254 @@
+"legacy_id","code","name","type","normal_balance","is_active","is_cash_bank","is_leaf"
+1,"1",AKTIVA,asset,debit,true,false,false
+2,"101",AKTIVA LANCAR,asset,debit,true,false,false
+3,"10101",KAS,asset,debit,true,true,false
+4,"1010101",KAS KECIL,asset,debit,true,true,true
+5,"1010102",KAS BESAR,asset,debit,true,true,true
+235,"1010103",KAS BON,asset,debit,true,true,true
+6,"10102",BANK,asset,debit,true,true,false
+7,"1010201",BANK BCA,asset,debit,true,true,false
+8,"101020101",BANK BCA 411 029 0999,asset,debit,true,true,true
+240,"101020102",BANK BCA 411 400 9000,asset,debit,true,true,true
+241,"101020103",BANK BCA 411 029 1000,asset,debit,true,true,true
+242,"101020104",BANK BCA 018 392 6991,asset,debit,true,true,true
+253,"101020105",BANK BCA 048 477 2777,asset,debit,true,true,true
+9,"1010202",BANK MANDIRI,asset,debit,true,true,false
+10,"101020201",BANK MANDIRI 142 002 404 5444,asset,debit,true,true,true
+11,"1010203",BANK BNI,asset,debit,true,true,false
+12,"101020301",BANK BNI 500 030 0100,asset,debit,true,true,true
+250,"101020401",BANK MNC 1000 108900 28671,asset,debit,true,true,true
+13,"10103",BG MASUK,asset,debit,true,false,false
+14,"1010301",BG MASUK,asset,debit,true,false,true
+15,"10104",PIUTANG,asset,debit,true,false,false
+16,"1010401",PIUTANG USAHA,asset,debit,true,false,false
+17,"101040101",PIUTANG USAHA,asset,debit,true,false,true
+18,"1010402",PIUTANG KARYAWAN,asset,debit,true,false,false
+19,"101040201",PIUTANG KARYAWAN,asset,debit,true,false,true
+20,"1010403",PIUTANG LAIN-LAIN,asset,debit,true,false,false
+21,"101040301",PIUTANG LAIN-LAIN,asset,debit,true,false,true
+22,"1010404",CADANGAN PIUTANG GANTUNG,asset,debit,true,false,false
+23,"101040401",CADANGAN PIUTANG GANTUNG,asset,debit,true,false,true
+24,"1010405",BON SEMENTARA,asset,debit,true,false,false
+25,"101040501",BON SEMENTARA,asset,debit,true,false,true
+26,"1010406",PIUTANG EKSPEDISI,asset,debit,true,false,false
+27,"101040601",PIUTANG EKSPEDISI,asset,debit,true,false,true
+28,"10105",PERSEDIAAN,asset,debit,true,false,false
+29,"1010501",PERSEDIAAN BARANG DAGANGAN,asset,debit,true,false,false
+30,"101050101",PERSEDIAAN BARANG DAGANGAN,asset,debit,true,false,true
+31,"1010502",PERSEDIAAN NON JUAL,asset,debit,true,false,false
+32,"101050201",PERSEDIAAN NON JUAL,asset,debit,true,false,true
+33,"1010503",PERSEDIAAN BARANG DAGANGAN DALAM PERJALANAN,asset,debit,true,false,false
+34,"101050301",PERSEDIAAN BARANG DAGANGAN DALAM PERJALANAN,asset,debit,true,false,true
+35,"10106",UANG MUKA PEMBELIAN,asset,debit,true,false,false
+36,"1010601",UANG MUKA PEMBELIAN,asset,debit,true,false,true
+37,"10107",BIAYA DIBAYAR DIMUKA,asset,debit,true,false,false
+38,"1010701",BIAYA DIBAYAR DIMUKA,asset,debit,true,false,true
+39,"10108",SEWA DIBAYAR DIMUKA,asset,debit,true,false,false
+40,"1010801",SEWA DIBAYAR DIMUKA,asset,debit,true,false,true
+41,"10109",ASURANSI DIBAYAR DIMUKA,asset,debit,true,false,false
+42,"1010901",ASURANSI DIBAYAR DIMUKA,asset,debit,true,false,true
+43,"10110",PAJAK DIBAYAR DIMUKA,asset,debit,true,false,false
+44,"1011001",PAJAK DIBAYAR DIMUKA PS.22,asset,debit,true,false,false
+45,"101100101",PAJAK DIBAYAR DIMUKA PS.22,asset,debit,true,false,true
+46,"1011002",PAJAK DIBAYAR DIMUKA PS.25,asset,debit,true,false,false
+47,"101100201",PAJAK DIBAYAR DIMUKA PS.25,asset,debit,true,false,true
+48,"1011003",PAJAK DIBAYAR DIMUKA REKLAME,asset,debit,true,false,false
+49,"101100301",PAJAK DIBAYAR DIMUKA REKLAME,asset,debit,true,false,true
+50,"10111",AYAT SILANG,asset,debit,true,false,true
+51,"102",AKTIVA TETAP,asset,debit,true,false,false
+52,"10201",TANAH,asset,debit,true,false,true
+53,"10202",BANGUNAN,asset,debit,true,false,false
+54,"1020201",BANGUNAN,asset,debit,true,false,true
+55,"10203",KENDARAAN,asset,debit,true,false,false
+56,"1020301",KENDARAAN,asset,debit,true,false,true
+57,"10204",INVENTARIS,asset,debit,true,false,false
+58,"1020401",INVENTARIS,asset,debit,true,false,true
+59,"103",AKM.PENYUSUTAN AKTIVA,asset,debit,true,false,false
+60,"10301",AKM.PENYUSUTAN BANGUNAN,asset,debit,true,false,false
+61,"1030101",AKM.PENYUSUTAN BANGUNAN,asset,debit,true,false,true
+62,"10302",AKM.PENYUSUTAN KENDARAAN,asset,debit,true,false,false
+63,"1030201",AKM.PENYUSUTAN KENDARAAN,asset,debit,true,false,true
+64,"10303",AKM.PENYUSUTAN INVENTARIS,asset,debit,true,false,false
+65,"1030301",AKM.PENYUSUTAN INVENTARIS,asset,debit,true,false,true
+66,"2",PASIVA,liability,credit,true,false,false
+67,"201",HUTANG LANCAR,liability,credit,true,false,false
+68,"20101",HUTANG USAHA,liability,credit,true,false,false
+69,"2010101",HUTANG USAHA ,liability,credit,true,false,true
+70,"20102",UANG MUKA PENJUALAN,liability,credit,true,false,false
+71,"2010201",UANG MUKA PENJUALAN ,liability,credit,true,false,true
+72,"20103",HUTANG BANK,liability,credit,true,false,false
+73,"2010301",HUTANG BANK BCA IDR,liability,credit,true,false,false
+74,"201030101",HUTANG BANK BCA IDR ,liability,credit,true,false,true
+77,"2010303",HUTANG BANK  IDR,liability,credit,true,false,false
+75,"2010303",HUTANG BANK BRI IDR,liability,credit,true,false,false
+79,"2010303",HUTANG BANK BII IDR,liability,credit,true,false,false
+76,"201030301",HUTANG BANK BRI IDR ,liability,credit,true,false,true
+78,"201030301",HUTANG BANK BII IDR ,liability,credit,true,false,true
+80,"201030301",HUTANG BANK BII IDR ,liability,credit,true,false,true
+81,"20104",HUTANG LAIN-LAIN,liability,credit,true,false,false
+82,"2010401",HUTANG LAIN-LAIN ,liability,credit,true,false,true
+83,"20105",UANG MUKA PENJUALAN SEMENTARA,liability,credit,true,false,false
+84,"2010501",UANG MUKA PENJUALAN SEMENTARA ,liability,credit,true,false,true
+251,"20106",HUTANG SLF,liability,credit,true,false,false
+252,"2010601",HUTANG SLF,liability,credit,true,false,true
+85,"202",HUTANG JANGKA PANJANG,liability,credit,true,false,true
+86,"3",EKUITAS,equity,credit,true,false,false
+87,"301",MODAL USAHA,equity,credit,true,false,true
+88,"302",DEVIDEN,equity,credit,true,false,true
+89,"303",LABA/RUGI DI TAHAN,equity,credit,true,false,true
+90,"304",LABA/RUGI BERJALAN,equity,credit,true,false,false
+91,"30401",LABA/RUGI TAHUN BERJALAN,equity,credit,true,false,true
+92,"30402",LABA/RUGI BULAN BERJALAN,equity,credit,true,false,true
+93,"305",PRIVE,equity,credit,true,false,true
+94,"4",PENDAPATAN,revenue,credit,true,false,false
+95,"401",PENJUALAN USAHA,revenue,credit,true,false,false
+96,"40101",PENJUALAN USAHA ,revenue,credit,true,false,true
+97,"402",PENJUALAN LAIN-LAIN,revenue,credit,true,false,false
+98,"40201",PENJUALAN LAIN-LAIN ,revenue,credit,true,false,true
+99,"403",PENGURANG PENDAPATAN,revenue,credit,true,false,false
+100,"40301",RETUR PENJUALAN,revenue,credit,true,false,false
+101,"4030101",RETUR PENJUALAN ,revenue,credit,true,false,true
+102,"40302",POTONGAN PENJUALAN,revenue,credit,true,false,false
+103,"4030201",POTONGAN PENJUALAN ,revenue,credit,true,false,true
+104,"40303",KOMISI PENJUALAN,revenue,credit,true,false,false
+105,"4030301",KOMISI PENJUALAN ,revenue,credit,true,false,true
+106,"5",PENGURANG PEMBELIAN,revenue,credit,true,false,false
+107,"501",POTONGAN PEMBELIAN,revenue,credit,true,false,false
+108,"50101",POTONGAN PEMBELIAN,revenue,credit,true,false,true
+109,"502",ONGKOS ANGKUT PEMBELIAN,revenue,credit,true,false,false
+110,"50201",ONGKOS ANGKUT PEMBELIAN,revenue,credit,true,false,true
+111,"503",BIAYA BONGKAR MUAT BARANG,revenue,credit,true,false,false
+112,"50301",BIAYA BONGKAR MUAT BARANG,revenue,credit,true,false,true
+113,"6",HARGA POKOK PENJUALAN,expense,credit,true,false,false
+114,"601",HARGA POKOK PENJUALAN,expense,credit,true,false,true
+115,"7",BIAYA,expense,debit,true,false,false
+116,"701",GAJI,expense,debit,true,false,false
+117,"70101",GAJI,expense,debit,true,false,true
+118,"702",UANG MAKAN KARYAWAN,expense,debit,true,false,false
+119,"70201",UANG MAKAN KARYAWAN,expense,debit,true,false,true
+120,"703",BIAYA LEMBUR,expense,debit,true,false,false
+121,"70301",BIAYA LEMBUR DRIVER & HELPER,expense,debit,true,false,false
+122,"7030101",BIAYA LEMBUR DRIVER & HELPER,expense,debit,true,false,true
+123,"70302",BIAYA LEMBUR GUDANG,expense,debit,true,false,false
+124,"7030201",BIAYA LEMBUR GUDANG,expense,debit,true,false,true
+125,"70303",BIAYA LEMBUR ADMINISTRASI,expense,debit,true,false,false
+126,"7030301",BIAYA LEMBUR ADMINISTRASI,expense,debit,true,false,true
+127,"70304",BIAYA LEMBUR LAIN-LAIN,expense,debit,true,false,false
+128,"7030401",BIAYA LEMBUR LAIN-LAIN,expense,debit,true,false,true
+129,"704",TUNJANGAN HARI RAYA,expense,debit,true,false,false
+130,"70401",TUNJANGAN HARI RAYA,expense,debit,true,false,true
+131,"705",BIAYA PENGIRIMAN DAN EKSPEDISI,expense,debit,true,false,false
+132,"70501",BIAYA PENGIRIMAN DAN EKSPEDISI,expense,debit,true,false,true
+133,"706",BIAYA PENYUSUTAN AKTIVA,expense,debit,true,false,false
+134,"70601",BIAYA PENYUSUTAN BANGUNAN,expense,debit,true,false,false
+135,"7060101",BIAYA PENYUSUTAN BANGUNAN,expense,debit,true,false,true
+136,"70602",BIAYA PENYUSUTAN KENDARAAN,expense,debit,true,false,false
+137,"7060201",BIAYA PENYUSUTAN KENDARAAN,expense,debit,true,false,true
+138,"70603",BIAYA PENYUSUTAN INVENTARIS,expense,debit,true,false,false
+139,"7060301",BIAYA PENYUSUTAN INVENTARIS,expense,debit,true,false,true
+140,"707",BIAYA BAHAN BAKAR KENDARAAN,expense,debit,true,false,false
+141,"70701",BIAYA BAHAN BAKAR KENDARAAN MOBIL,expense,debit,true,false,false
+142,"7070101",BIAYA BAHAN BAKAR MOBIL,expense,debit,true,false,true
+143,"70702",BIAYA BAHAN BAKAR KENDARAAN MOTOR,expense,debit,true,false,false
+144,"7070201",BIAYA BAHAN BAKAR MOTOR,expense,debit,true,false,true
+145,"70703",BIAYA BAHAN BAKAR KENDARAAN KANVAS,expense,debit,true,false,false
+146,"7070301",BIAYA BAHAN BAKAR KENDARAAN KANVAS,expense,debit,true,false,true
+147,"708",BIAYA RETRIBUSI DAN PARKIR,expense,debit,true,false,false
+148,"70801",BIAYA RETRIBUSI PARKIR DAN TOL,expense,debit,true,false,true
+149,"709",BIAYA TELEPON,expense,debit,true,false,false
+150,"70901",BIAYA TELEPON DAN FAX,expense,debit,true,false,false
+151,"7090101",BIAYA TELEPON DAN FAX,expense,debit,true,false,true
+152,"70902",BIAYA SPEEDY,expense,debit,true,false,false
+153,"7090201",BIAYA SPEEDY,expense,debit,true,false,true
+154,"710",BIAYA POS DAN MATERAI,expense,debit,true,false,false
+155,"71001",BIAYA POS DAN MATERAI,expense,debit,true,false,true
+156,"711",BIAYA PERJALANAN DINAS,expense,debit,true,false,false
+157,"71101",BIAYA PERJALANAN DINAS,expense,debit,true,false,true
+158,"712",BIAYA IKLAN DAN ADVERTENSI,expense,debit,true,false,false
+159,"71201",BIAYA IKLAN DAN ADVERTENSI,expense,debit,true,false,true
+160,"713",BIAYA SURAT-SURAT KENDARAAN,expense,debit,true,false,false
+161,"71301",BIAYA SURAT-SURAT KENDARAAN,expense,debit,true,false,true
+162,"714",BIAYA PAMERAN,expense,debit,true,false,false
+163,"71401",BIAYA PAMERAN,expense,debit,true,false,true
+164,"715",BIAYA PAJAK,expense,debit,true,false,false
+165,"71501",BIAYA PAJAK PPH 21,expense,debit,true,false,false
+166,"7150101",BIAYA PAJAK PPH 21,expense,debit,true,false,true
+167,"71502",BIAYA PAJAK PS.4 AY.2,expense,debit,true,false,false
+168,"7150201",BIAYA PAJAK PS.4 AY.2,expense,debit,true,false,true
+169,"71503",BIAYA PAJAK PERTAMBAHAN NILAI (PPN),expense,debit,true,false,false
+170,"7150301",BIAYA PAJAK PERTAMBAHAN NILAI (PPN),expense,debit,true,false,true
+171,"71504",PBB,expense,debit,true,false,false
+172,"7150401",PBB,expense,debit,true,false,true
+236,"71505",BIAYA PAJAK PPH 25,expense,debit,true,false,true
+245,"71506",BIAYA SPT TAHUNAN,expense,debit,true,false,true
+247,"71507",BIAYA PAJAK PPH 22,expense,debit,true,false,true
+248,"71508",BIAYA PAJAK SEWA,expense,debit,true,false,true
+249,"71509",BIAYA PAJAK PPH 23,expense,debit,true,false,true
+173,"716",ALAT TULIS KANTOR/FOTOCOPY,expense,debit,true,false,false
+174,"71601",ALAT TULIS KANTOR/FOTOCOPY,expense,debit,true,false,true
+175,"717",BIAYA PERBAIKAN AKTIVA,expense,debit,true,false,false
+176,"71701",BIAYA PERBAIKAN BANGUNAN,expense,debit,true,false,false
+177,"7170101",BIAYA PERBAIKAN BANGUNAN,expense,debit,true,false,true
+178,"71702",BIAYA PERBAIKAN KENDARAAN,expense,debit,true,false,false
+179,"7170201",BIAYA PERBAIKAN KENDARAAN,expense,debit,true,false,true
+180,"71703",BIAYA PERBAIKAN INVENTARIS,expense,debit,true,false,false
+181,"7170301",BIAYA PERBAIKAN INVENTARIS,expense,debit,true,false,true
+182,"718",BIAYA LISTRIK,expense,debit,true,false,false
+183,"71801",BIAYA LISTRIK,expense,debit,true,false,true
+184,"719",BIAYA PDAM,expense,debit,true,false,false
+185,"71901",BIAYA PDAM,expense,debit,true,false,true
+186,"720",BIAYA KEAMANAN,expense,debit,true,false,false
+187,"72001",BIAYA KEAMANAN,expense,debit,true,false,true
+188,"721",BIAYA SAMPAH,expense,debit,true,false,false
+189,"72101",BIAYA SAMPAH,expense,debit,true,false,true
+190,"722",BIAYA ENTERTAINMENT,expense,debit,true,false,false
+191,"72201",BIAYA ENTERTAINMENT,expense,debit,true,false,true
+192,"723",BIAYA SUMBANGAN,expense,debit,true,false,false
+193,"72301",BIAYA SUMBANGAN,expense,debit,true,false,true
+194,"724",BIAYA KONSUMSI KANTOR,expense,debit,true,false,false
+195,"72401",BIAYA KONSUMSI KANTOR,expense,debit,true,false,true
+196,"725",BIAYA SEWA,expense,debit,true,false,false
+197,"72501",BIAYA SEWA,expense,debit,true,false,true
+198,"726",BIAYA ASURANSI,expense,debit,true,false,false
+199,"72601",BIAYA ASURANSI,expense,debit,true,false,true
+200,"727",BIAYA INSTALASI/PEMASANGAN,expense,debit,true,false,false
+201,"72701",BIAYA INSTALASI/PEMASANGAN,expense,debit,true,false,true
+202,"728",BIAYA BONUS,expense,debit,true,false,false
+203,"72801",BIAYA BONUS,expense,debit,true,false,true
+204,"729",BIAYA KONSULTAN,expense,debit,true,false,false
+205,"72901",BIAYA KONSULTAN,expense,debit,true,false,true
+206,"730",BIAYA PENGOBATAN KARYAWAN,expense,debit,true,false,false
+207,"73001",BIAYA PENGOBATAN KARYAWAN,expense,debit,true,false,true
+208,"731",BIAYA PENGURUSAN IJIN DAN LEGALITAS,expense,debit,true,false,false
+209,"73101",BIAYA PENGURUSAN IJIN LEGALITAS,expense,debit,true,false,true
+210,"732",BIAYA ADMINISTRASI BANK,expense,debit,true,false,false
+211,"73201",BIAYA ADMINISTRASI BANK,expense,debit,true,false,true
+212,"733",BIAYA ADMINISTRASI LAIN,expense,debit,true,false,false
+213,"73301",BIAYA ADMINISTRASI LAIN ,expense,debit,true,false,true
+214,"734",SELISIH STOCK OPNAME,expense,debit,true,false,false
+215,"73401",BIAYA SELISIH STOCK OPNAME,expense,debit,true,false,false
+216,"7340101",BIAYA SELISIH STOCK OPNAME ,expense,debit,true,false,true
+237,"735",BIAYA BPJS,expense,debit,true,false,true
+238,"736",JASA PROFESIONAL/ SEMINAR/ AUDIT,expense,debit,true,false,true
+239,"737",BIAYA PERALATAN KANTOR,expense,debit,true,false,true
+243,"738",BIAYA KEBERSIHAN,expense,debit,true,false,true
+246,"739",BIAYA PERLENGKAPAN PENDUKUNG PRODUKSI,expense,debit,true,false,true
+217,"8",PENDAPATAN NON OPERASI,revenue,credit,true,false,false
+218,"801",PENDAPATAN BUNGA BANK,revenue,credit,true,false,false
+219,"80101",PENDAPATAN BUNGA BANK,revenue,credit,true,false,true
+220,"802",PENDAPATAN BUNGA LAIN-LAIN,revenue,credit,true,false,false
+221,"80201",PENDAPATAN BUNGA LAIN-LAIN,revenue,credit,true,false,true
+222,"803",LABA/RUGI PENJUALAN AKTIVA,revenue,credit,true,false,false
+223,"80301",LABA/RUGI PENJUALAN AKTIVA,revenue,credit,true,false,true
+224,"804",PENDAPATAN NON OPERASI LAIN,revenue,credit,true,false,false
+225,"80401",PENDAPATAN NON OPERASI LAIN,revenue,credit,true,false,true
+226,"9",BIAYA NON OPERASI,expense,debit,true,false,false
+227,"901",BIAYA BUNGA BANK,expense,debit,true,false,false
+228,"90101",BIAYA BUNGA BANK,expense,debit,true,false,true
+229,"902",BIAYA ADMINISTRASI BANK LAIN,expense,debit,true,false,false
+230,"90201",BIAYA ADMINISTRASI BANK LAIN,expense,debit,true,false,true
+231,"903",BIAYA NON OPERASI LAIN,expense,debit,true,false,false
+232,"90301",BIAYA NON OPERASI LAIN,expense,debit,true,false,true
+233,"904",KURANG LEBIH BAYAR,expense,debit,true,false,false
+234,"90401",KURANG LEBIH BAYAR,expense,debit,true,false,true
+244,"905",BIAYA PAJAK JASA GIRO,expense,debit,true,false,true
