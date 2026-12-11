@@ -219,17 +219,29 @@ class MigrateFromSgfSeeder extends Seeder
             return;
         }
 
+        // Bersihkan opening_balance khusus hasil migrasi SGF menggunakan penanda reference_type eksplisit
+        StockMovement::where('type', 'opening_balance')
+            ->where('reference_type', 'SgfMigration')
+            ->delete();
+
         $products = Product::pluck('id', 'sku');
         $warehouses = Warehouse::pluck('id', 'code');
         $inserted = 0;
 
-        foreach ($rows as $row) {
+        foreach ($rows as $index => $row) {
+            $line = $index + 2;
             $sku = trim($row['sku'] ?? '');
             $whCode = trim($row['warehouse_code'] ?? '');
             $qty = (int) ($row['quantity'] ?? 0);
 
-            if ($qty <= 0 || !isset($products[$sku]) || !isset($warehouses[$whCode])) {
+            if ($qty <= 0) {
                 continue;
+            }
+            if (!isset($warehouses[$whCode])) {
+                throw new \RuntimeException("Baris {$line}: warehouse_code '{$whCode}' tidak ditemukan di tabel warehouses.");
+            }
+            if (!isset($products[$sku])) {
+                throw new \RuntimeException("Baris {$line}: SKU '{$sku}' tidak ditemukan di tabel products.");
             }
 
             StockMovement::create([
@@ -238,6 +250,8 @@ class MigrateFromSgfSeeder extends Seeder
                 'type' => 'opening_balance',
                 'quantity' => $qty,
                 'unit_cost' => (float) ($row['unit_cost'] ?: 0),
+                'reference_type' => 'SgfMigration',
+                'reference_id' => null,
                 'movement_date' => !empty($row['movement_date']) ? $row['movement_date'] : date('Y-m-d'),
                 'expired_date' => !empty($row['expired_date']) ? $row['expired_date'] : null,
                 'batch_number' => !empty($row['batch_number']) ? trim($row['batch_number']) : null,
