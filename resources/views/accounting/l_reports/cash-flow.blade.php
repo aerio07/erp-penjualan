@@ -148,7 +148,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Saldo Awal</div>
-                <div class="stat-value">Rp {{ number_format($openingBalance, 0, ',', '.') }}</div>
+                <div class="stat-value">{{ number_format($openingBalance, 0, ',', '.') }}</div>
             </div>
         </div>
 
@@ -158,7 +158,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Total Kas Masuk</div>
-                <div class="stat-value" style="color:var(--success);">+ Rp {{ number_format($totalInflow, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:var(--success);">+{{ number_format($totalInflow, 0, ',', '.') }}</div>
             </div>
         </div>
 
@@ -168,7 +168,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Total Kas Keluar</div>
-                <div class="stat-value" style="color:var(--danger);">- Rp {{ number_format($totalOutflow, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:var(--danger);">-{{ number_format($totalOutflow, 0, ',', '.') }}</div>
             </div>
         </div>
 
@@ -178,7 +178,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Saldo Akhir</div>
-                <div class="stat-value" style="color:var(--primary);">Rp {{ number_format($closingBalance, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:var(--primary);">{{ number_format($closingBalance, 0, ',', '.') }}</div>
             </div>
         </div>
     </div>
@@ -229,7 +229,7 @@
                             <td style="color:var(--text-secondary); font-weight:500;">Posisi saldo sebelum {{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }}</td>
                             <td style="text-align:right;">-</td>
                             <td style="text-align:right;">-</td>
-                            <td style="text-align:right; color:var(--primary);">Rp {{ number_format($openingBalance, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:var(--primary);">{{ number_format($openingBalance, 0, ',', '.') }}</td>
                         </tr>
                         @forelse($mutations as $i => $m)
                         <tr>
@@ -255,13 +255,13 @@
                             </td>
                             <td>{{ $m->description }}</td>
                             <td style="text-align:right; font-weight:600; color:#059669;">
-                                {{ $m->debit > 0 ? 'Rp ' . number_format($m->debit, 0, ',', '.') : '-' }}
+                                {{ $m->debit > 0 ? number_format($m->debit, 0, ',', '.') : '-' }}
                             </td>
                             <td style="text-align:right; font-weight:600; color:#dc2626;">
-                                {{ $m->credit > 0 ? 'Rp ' . number_format($m->credit, 0, ',', '.') : '-' }}
+                                {{ $m->credit > 0 ? number_format($m->credit, 0, ',', '.') : '-' }}
                             </td>
                             <td style="text-align:right; font-weight:700; color:#0f172a;">
-                                Rp {{ number_format($m->running_balance, 0, ',', '.') }}
+                                {{ number_format($m->running_balance, 0, ',', '.') }}
                             </td>
                         </tr>
                         @empty
@@ -277,9 +277,9 @@
                 <tfoot>
                     <tr style="background:#f1f5f9; font-weight:700;">
                         <td colspan="6" style="text-align:right;">TOTAL MUTASI &amp; SALDO AKHIR:</td>
-                        <td style="text-align:right; color:#059669;">Rp {{ number_format($totalInflow, 0, ',', '.') }}</td>
-                        <td style="text-align:right; color:#dc2626;">Rp {{ number_format($totalOutflow, 0, ',', '.') }}</td>
-                        <td style="text-align:right; color:var(--primary); font-size:14px;">Rp {{ number_format($closingBalance, 0, ',', '.') }}</td>
+                        <td style="text-align:right; color:#059669;">{{ number_format($totalInflow, 0, ',', '.') }}</td>
+                        <td style="text-align:right; color:#dc2626;">{{ number_format($totalOutflow, 0, ',', '.') }}</td>
+                        <td style="text-align:right; color:var(--primary); font-size:14px;">{{ number_format($closingBalance, 0, ',', '.') }}</td>
                     </tr>
                 </tfoot>
                 @endif
@@ -295,7 +295,7 @@
                 <h3 class="flex items-center gap-2">
                     <i class="fa-solid fa-circle-down text-emerald-600"></i> Ringkasan Penerimaan (Masuk)
                 </h3>
-                <span class="font-bold text-emerald-600">Rp {{ number_format($totalInflow, 0, ',', '.') }}</span>
+                <span class="font-bold text-emerald-600">{{ number_format($totalInflow, 0, ',', '.') }}</span>
             </div>
             <div class="table-responsive mb-0">
                 <table class="erp-table">
@@ -309,7 +309,7 @@
                         @forelse($inflows as $source => $amount)
                         <tr>
                             <td class="font-medium">{{ $source }}</td>
-                            <td style="text-align:right;" class="font-bold text-emerald-600">Rp {{ number_format($amount, 0, ',', '.') }}</td>
+                            <td style="text-align:right;" class="font-bold text-emerald-600">{{ number_format($amount, 0, ',', '.') }}</td>
                         </tr>
                         @empty
                         <tr>
@@ -326,7 +326,7 @@
                 <h3 class="flex items-center gap-2">
                     <i class="fa-solid fa-circle-up text-red-600"></i> Ringkasan Pengeluaran (Keluar)
                 </h3>
-                <span class="font-bold text-red-600">Rp {{ number_format($totalOutflow, 0, ',', '.') }}</span>
+                <span class="font-bold text-red-600">{{ number_format($totalOutflow, 0, ',', '.') }}</span>
             </div>
             <div class="table-responsive mb-0">
                 <table class="erp-table">
@@ -340,7 +340,7 @@
                         @forelse($outflows as $purpose => $amount)
                         <tr>
                             <td class="font-medium">{{ $purpose }}</td>
-                            <td style="text-align:right;" class="font-bold text-red-600">Rp {{ number_format($amount, 0, ',', '.') }}</td>
+                            <td style="text-align:right;" class="font-bold text-red-600">{{ number_format($amount, 0, ',', '.') }}</td>
                         </tr>
                         @empty
                         <tr>

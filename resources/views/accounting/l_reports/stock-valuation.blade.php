@@ -24,7 +24,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Total Nilai Persediaan</div>
-                <div class="stat-value text-purple-700">Rp {{ number_format($totalValue, 0, ',', '.') }}</div>
+                <div class="stat-value text-purple-700">{{ number_format($totalValue, 0, ',', '.') }}</div>
             </div>
         </div>
     </div>
@@ -49,9 +49,9 @@
                         <td style="font-weight:500;">{{ $p->name }}</td>
                         <td>{{ $p->category ?? '-' }}</td>
                         <td style="text-align:right; font-weight:600;">{{ number_format($p->current_stock) }} {{ $p->unit }}</td>
-                        <td style="text-align:right;">Rp {{ number_format($p->avg_cost, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($p->avg_cost, 0, ',', '.') }}</td>
                         <td style="text-align:right; font-weight:700; color:var(--primary);">
-                            Rp {{ number_format($p->stock_value, 0, ',', '.') }}
+                            {{ number_format($p->stock_value, 0, ',', '.') }}
                         </td>
                     </tr>
                     @empty

@@ -68,7 +68,7 @@
             <div style="text-align:right;">
                 <div style="font-size:12px; color:var(--text-secondary);">Saldo Awal (sebelum {{ Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }}):</div>
                 <div style="font-size:16px; font-weight:700; color:var(--primary);">
-                    Rp {{ number_format($openingBalance, 0, ',', '.') }}
+                    {{ number_format($openingBalance, 0, ',', '.') }}
                 </div>
             </div>
         </div>
@@ -92,7 +92,7 @@
                         <td style="text-align:right;">-</td>
                         <td style="text-align:right;">-</td>
                         <td style="text-align:right; font-weight:700; color:var(--primary);">
-                            Rp {{ number_format($openingBalance, 0, ',', '.') }}
+                            {{ number_format($openingBalance, 0, ',', '.') }}
                         </td>
                     </tr>
 
@@ -110,13 +110,13 @@
                             <div>{{ $line->description ?? $line->journalEntry->description }}</div>
                         </td>
                         <td style="text-align:right; font-weight:600; {{ $line->debit > 0 ? 'color:var(--success);' : '' }}">
-                            {{ $line->debit > 0 ? 'Rp ' . number_format($line->debit, 0, ',', '.') : '-' }}
+                            {{ $line->debit > 0 ? number_format($line->debit, 0, ',', '.') : '-' }}
                         </td>
                         <td style="text-align:right; font-weight:600; {{ $line->credit > 0 ? 'color:var(--danger);' : '' }}">
-                            {{ $line->credit > 0 ? 'Rp ' . number_format($line->credit, 0, ',', '.') : '-' }}
+                            {{ $line->credit > 0 ? number_format($line->credit, 0, ',', '.') : '-' }}
                         </td>
                         <td style="text-align:right; font-weight:700; font-size:14px; color:var(--text-primary);">
-                            Rp {{ number_format($line->running_balance, 0, ',', '.') }}
+                            {{ number_format($line->running_balance, 0, ',', '.') }}
                         </td>
                     </tr>
                     @empty
@@ -130,9 +130,9 @@
                 <tfoot>
                     <tr>
                         <td colspan="3" style="text-align:right; font-weight:800;">Total Mutasi Periode</td>
-                        <td style="text-align:right; font-weight:800;">Rp {{ number_format($periodDebit, 0, ',', '.') }}</td>
-                        <td style="text-align:right; font-weight:800;">Rp {{ number_format($periodCredit, 0, ',', '.') }}</td>
-                        <td style="text-align:right; font-weight:800;">Rp {{ number_format($endingBalance, 0, ',', '.') }}</td>
+                        <td style="text-align:right; font-weight:800;">{{ number_format($periodDebit, 0, ',', '.') }}</td>
+                        <td style="text-align:right; font-weight:800;">{{ number_format($periodCredit, 0, ',', '.') }}</td>
+                        <td style="text-align:right; font-weight:800;">{{ number_format($endingBalance, 0, ',', '.') }}</td>
                     </tr>
                 </tfoot>
             </table>

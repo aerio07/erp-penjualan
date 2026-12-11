@@ -36,7 +36,7 @@
                     </span>
                 @else
                     <span class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-sm font-bold shadow-sm">
-                        <i class="fa-solid fa-triangle-exclamation text-rose-600 text-base"></i> UNBALANCED! Selisih: Rp {{ number_format(abs($totalAssets - $totalLiabilitiesAndEquity), 0, ',', '.') }}
+                        <i class="fa-solid fa-triangle-exclamation text-rose-600 text-base"></i> UNBALANCED! Selisih: {{ number_format(abs($totalAssets - $totalLiabilitiesAndEquity), 0, ',', '.') }}
                     </span>
                 @endif
             </div>
@@ -64,7 +64,7 @@
                                 <div style="font-weight:600;">{{ $ast['code'] }} - {{ $ast['name'] }}</div>
                             </td>
                             <td style="text-align:right; font-weight:600;">
-                                Rp {{ number_format($ast['balance'], 0, ',', '.') }}
+                                {{ number_format($ast['balance'], 0, ',', '.') }}
                             </td>
                         </tr>
                         @endforeach
@@ -73,7 +73,7 @@
                         <tr style="background:#eff6ff; font-size:15px; font-weight:800; border-top:2px solid var(--primary);">
                             <td>TOTAL ASET:</td>
                             <td style="text-align:right; color:var(--primary);">
-                                Rp {{ number_format($totalAssets, 0, ',', '.') }}
+                                {{ number_format($totalAssets, 0, ',', '.') }}
                             </td>
                         </tr>
                     </tfoot>
@@ -103,7 +103,7 @@
                                     <div style="font-weight:600;">{{ $lia['code'] }} - {{ $lia['name'] }}</div>
                                 </td>
                                 <td style="text-align:right; font-weight:600;">
-                                    Rp {{ number_format($lia['balance'], 0, ',', '.') }}
+                                    {{ number_format($lia['balance'], 0, ',', '.') }}
                                 </td>
                             </tr>
                             @endforeach
@@ -112,7 +112,7 @@
                             <tr style="background:#fef2f2; font-size:14px; font-weight:700;">
                                 <td>TOTAL KEWAJIBAN:</td>
                                 <td style="text-align:right; color:var(--danger);">
-                                    Rp {{ number_format($totalLiabilities, 0, ',', '.') }}
+                                    {{ number_format($totalLiabilities, 0, ',', '.') }}
                                 </td>
                             </tr>
                         </tfoot>
@@ -136,11 +136,11 @@
                         <tbody>
                             <tr>
                                 <td><div style="font-weight:600;">3-1100 - Modal Pemilik</div></td>
-                                <td style="text-align:right; font-weight:600;">Rp {{ number_format($ownerCapital, 0, ',', '.') }}</td>
+                                <td style="text-align:right; font-weight:600;">{{ number_format($ownerCapital, 0, ',', '.') }}</td>
                             </tr>
                             <tr>
                                 <td><div style="font-weight:600;">3-1200 - Laba Ditahan</div></td>
-                                <td style="text-align:right; font-weight:600;">Rp {{ number_format($retainedEarnings, 0, ',', '.') }}</td>
+                                <td style="text-align:right; font-weight:600;">{{ number_format($retainedEarnings, 0, ',', '.') }}</td>
                             </tr>
                             <tr>
                                 <td>
@@ -148,7 +148,7 @@
                                     <div style="font-size:11px; color:var(--text-secondary);">Akumulasi Laba/Rugi hingga {{ Carbon\Carbon::parse($asOfDate)->format('d/m/Y') }}</div>
                                 </td>
                                 <td style="text-align:right; font-weight:700; color:var(--primary);">
-                                    Rp {{ number_format($currentProfit, 0, ',', '.') }}
+                                    {{ number_format($currentProfit, 0, ',', '.') }}
                                 </td>
                             </tr>
                         </tbody>
@@ -156,13 +156,13 @@
                             <tr style="background:#f0fdf4; font-size:14px; font-weight:700;">
                                 <td>TOTAL EKUITAS:</td>
                                 <td style="text-align:right; color:var(--success);">
-                                    Rp {{ number_format($totalEquity, 0, ',', '.') }}
+                                    {{ number_format($totalEquity, 0, ',', '.') }}
                                 </td>
                             </tr>
                             <tr style="background:#e0f2fe; font-size:15px; font-weight:800; border-top:2px solid var(--primary);">
                                 <td>TOTAL KEWAJIBAN + EKUITAS:</td>
                                 <td style="text-align:right; color:var(--primary);">
-                                    Rp {{ number_format($totalLiabilitiesAndEquity, 0, ',', '.') }}
+                                    {{ number_format($totalLiabilitiesAndEquity, 0, ',', '.') }}
                                 </td>
                             </tr>
                         </tfoot>

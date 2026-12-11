@@ -36,7 +36,7 @@
                     </span>
                 @else
                     <span class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-sm font-bold shadow-sm">
-                        <i class="fa-solid fa-triangle-exclamation text-rose-600 text-base"></i> UNBALANCED (Selisih: Rp {{ number_format(abs($grandTotalDebit - $grandTotalCredit), 0, ',', '.') }})
+                        <i class="fa-solid fa-triangle-exclamation text-rose-600 text-base"></i> UNBALANCED (Selisih: {{ number_format(abs($grandTotalDebit - $grandTotalCredit), 0, ',', '.') }})
                     </span>
                 @endif
             </div>
@@ -71,10 +71,10 @@
                         </td>
                         <td><span class="badge badge-draft">{{ ucfirst($acc->type) }}</span></td>
                         <td style="text-align:right; font-weight:600; {{ $acc->total_debit > 0 ? 'color:var(--success);' : '' }}">
-                            {{ $acc->total_debit > 0 ? 'Rp ' . number_format($acc->total_debit, 0, ',', '.') : '0' }}
+                            {{ $acc->total_debit > 0 ? number_format($acc->total_debit, 0, ',', '.') : '0' }}
                         </td>
                         <td style="text-align:right; font-weight:600; {{ $acc->total_credit > 0 ? 'color:var(--danger);' : '' }}">
-                            {{ $acc->total_credit > 0 ? 'Rp ' . number_format($acc->total_credit, 0, ',', '.') : '0' }}
+                            {{ $acc->total_credit > 0 ? number_format($acc->total_credit, 0, ',', '.') : '0' }}
                         </td>
                     </tr>
                     @endforeach
@@ -83,10 +83,10 @@
                     <tr style="background:#f8fafc; font-size:15px; font-weight:800; border-top:2px solid var(--border);">
                         <td colspan="3" style="text-align:right;">TOTAL KESELURUHAN:</td>
                         <td style="text-align:right; color: {{ $isBalanced ? 'var(--success)' : 'var(--danger)' }};">
-                            Rp {{ number_format($grandTotalDebit, 0, ',', '.') }}
+                            {{ number_format($grandTotalDebit, 0, ',', '.') }}
                         </td>
                         <td style="text-align:right; color: {{ $isBalanced ? 'var(--success)' : 'var(--danger)' }};">
-                            Rp {{ number_format($grandTotalCredit, 0, ',', '.') }}
+                            {{ number_format($grandTotalCredit, 0, ',', '.') }}
                         </td>
                     </tr>
                 </tfoot>

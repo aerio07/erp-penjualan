@@ -148,7 +148,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Total Hutang Mendekati Jatuh Tempo</div>
-                <div class="stat-value" style="color:#dc2626;">Rp {{ number_format($totalUpcomingAmount, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:#dc2626;">{{ number_format($totalUpcomingAmount, 0, ',', '.') }}</div>
                 <div style="font-size: 11.5px; color: var(--text-secondary);">Sisa tagihan bersih ({{ $daysLabel }})</div>
             </div>
         </div>
@@ -170,7 +170,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Jatuh Tempo &le; 7 Hari</div>
-                <div class="stat-value" style="color:#dc2626;">Rp {{ number_format($dueWithin7DaysAmount, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:#dc2626;">{{ number_format($dueWithin7DaysAmount, 0, ',', '.') }}</div>
                 <div style="font-size: 11.5px; color: var(--text-secondary);">{{ $dueWithin7DaysCount }} invoice &bull; Rata-rata sisa {{ $avgDaysRemaining }} hari</div>
             </div>
         </div>
@@ -252,16 +252,16 @@
                                 </span>
                             </td>
                             <td style="text-align: right; color: var(--text-secondary);">
-                                Rp {{ number_format($inv->total_amount, 0, ',', '.') }}
+                                {{ number_format($inv->total_amount, 0, ',', '.') }}
                             </td>
                             <td style="text-align: right; color: #059669;">
-                                {{ $inv->total_reversed_amount > 0 ? 'Rp ' . number_format($inv->total_reversed_amount, 0, ',', '.') : '–' }}
+                                {{ $inv->total_reversed_amount > 0 ? number_format($inv->total_reversed_amount, 0, ',', '.') : '–' }}
                             </td>
                             <td style="text-align: right; color: #0284c7;">
-                                {{ $inv->total_paid > 0 ? 'Rp ' . number_format($inv->total_paid, 0, ',', '.') : '–' }}
+                                {{ $inv->total_paid > 0 ? number_format($inv->total_paid, 0, ',', '.') : '–' }}
                             </td>
                             <td style="text-align: right; font-weight: 700; color: #dc2626; font-size: 13.5px;">
-                                Rp {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
+                                {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
                             </td>
                             <td style="text-align: center;">
                                 @can('purchase.invoices.view')
@@ -284,10 +284,10 @@
                 <tfoot>
                     <tr style="background: #f1f5f9; font-weight: 800;">
                         <td colspan="5" style="text-align: right;">TOTAL KESELURUHAN:</td>
-                        <td style="text-align: right;">Rp {{ number_format($totalInvoiceAmount, 0, ',', '.') }}</td>
-                        <td style="text-align: right; color: #059669;">{{ $totalReversedAmount > 0 ? 'Rp ' . number_format($totalReversedAmount, 0, ',', '.') : '–' }}</td>
-                        <td style="text-align: right; color: #0284c7;">{{ $totalPaidAmount > 0 ? 'Rp ' . number_format($totalPaidAmount, 0, ',', '.') : '–' }}</td>
-                        <td style="text-align: right; color: #dc2626; font-size: 14px;">Rp {{ number_format($totalUpcomingAmount, 0, ',', '.') }}</td>
+                        <td style="text-align: right;">{{ number_format($totalInvoiceAmount, 0, ',', '.') }}</td>
+                        <td style="text-align: right; color: #059669;">{{ $totalReversedAmount > 0 ? number_format($totalReversedAmount, 0, ',', '.') : '–' }}</td>
+                        <td style="text-align: right; color: #0284c7;">{{ $totalPaidAmount > 0 ? number_format($totalPaidAmount, 0, ',', '.') : '–' }}</td>
+                        <td style="text-align: right; color: #dc2626; font-size: 14px;">{{ number_format($totalUpcomingAmount, 0, ',', '.') }}</td>
                         <td></td>
                     </tr>
                 </tfoot>

@@ -120,7 +120,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Pendapatan Bersih</div>
-                <div class="stat-value text-emerald-600">Rp {{ number_format($netRevenue, 0, ',', '.') }}</div>
+                <div class="stat-value text-emerald-600">{{ number_format($netRevenue, 0, ',', '.') }}</div>
             </div>
         </div>
 
@@ -130,7 +130,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Total HPP (COGS)</div>
-                <div class="stat-value text-rose-600">Rp {{ number_format($totalCogs, 0, ',', '.') }}</div>
+                <div class="stat-value text-rose-600">{{ number_format($totalCogs, 0, ',', '.') }}</div>
             </div>
         </div>
 
@@ -140,7 +140,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Laba Kotor</div>
-                <div class="stat-value text-purple-700">Rp {{ number_format($grossProfit, 0, ',', '.') }}</div>
+                <div class="stat-value text-purple-700">{{ number_format($grossProfit, 0, ',', '.') }}</div>
             </div>
         </div>
 
@@ -151,7 +151,7 @@
             <div class="stat-info">
                 <div class="stat-label">Laba / (Rugi) Bersih</div>
                 <div class="stat-value {{ $netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
-                    Rp {{ number_format($netProfit, 0, ',', '.') }}
+                    {{ number_format($netProfit, 0, ',', '.') }}
                 </div>
             </div>
         </div>
@@ -181,39 +181,39 @@
                     </tr>
                     <tr>
                         <td style="padding-left:32px;">4-1100 Penjualan Barang</td>
-                        <td style="text-align:right;">Rp {{ number_format($salesRevenue, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($salesRevenue, 0, ',', '.') }}</td>
                         <td></td>
                     </tr>
                     <tr>
                         <td style="padding-left:32px;">4-1400 Pendapatan Penjualan Reject</td>
-                        <td style="text-align:right;">Rp {{ number_format($rejectRevenue, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($rejectRevenue, 0, ',', '.') }}</td>
                         <td></td>
                     </tr>
                     @if($otherRevenue > 0)
                     <tr>
                         <td style="padding-left:32px;">4-9100 Pendapatan Lain-lain</td>
-                        <td style="text-align:right;">Rp {{ number_format($otherRevenue, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($otherRevenue, 0, ',', '.') }}</td>
                         <td></td>
                     </tr>
                     @endif
                     @if($salesReturn > 0)
                     <tr>
                         <td style="padding-left:32px;" class="text-rose-600">4-1200 Dikurangi: Retur Penjualan</td>
-                        <td style="text-align:right;" class="text-rose-600">(Rp {{ number_format($salesReturn, 0, ',', '.') }})</td>
+                        <td style="text-align:right;" class="text-rose-600">({{ number_format($salesReturn, 0, ',', '.') }})</td>
                         <td></td>
                     </tr>
                     @endif
                     @if($salesDiscount > 0)
                     <tr>
                         <td style="padding-left:32px;" class="text-rose-600">4-1300 Dikurangi: Potongan Penjualan</td>
-                        <td style="text-align:right;" class="text-rose-600">(Rp {{ number_format($salesDiscount, 0, ',', '.') }})</td>
+                        <td style="text-align:right;" class="text-rose-600">({{ number_format($salesDiscount, 0, ',', '.') }})</td>
                         <td></td>
                     </tr>
                     @endif
                     <tr class="font-bold bg-emerald-50">
                         <td style="padding-left:32px;">TOTAL PENDAPATAN BERSIH:</td>
                         <td></td>
-                        <td style="text-align:right;" class="text-emerald-700 text-sm font-bold">Rp {{ number_format($netRevenue, 0, ',', '.') }}</td>
+                        <td style="text-align:right;" class="text-emerald-700 text-sm font-bold">{{ number_format($netRevenue, 0, ',', '.') }}</td>
                     </tr>
 
                     {{-- 2. HPP --}}
@@ -222,24 +222,24 @@
                     </tr>
                     <tr>
                         <td style="padding-left:32px;">5-1100 HPP Penjualan Utama</td>
-                        <td style="text-align:right;">Rp {{ number_format($cogsNormal, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($cogsNormal, 0, ',', '.') }}</td>
                         <td></td>
                     </tr>
                     <tr>
                         <td style="padding-left:32px;">5-1400 HPP Penjualan Reject</td>
-                        <td style="text-align:right;">Rp {{ number_format($cogsReject, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($cogsReject, 0, ',', '.') }}</td>
                         <td></td>
                     </tr>
                     <tr class="font-bold bg-rose-50">
                         <td style="padding-left:32px;">TOTAL BEBAN POKOK PENJUALAN:</td>
                         <td></td>
-                        <td style="text-align:right;" class="text-rose-700 text-sm font-bold">(Rp {{ number_format($totalCogs, 0, ',', '.') }})</td>
+                        <td style="text-align:right;" class="text-rose-700 text-sm font-bold">({{ number_format($totalCogs, 0, ',', '.') }})</td>
                     </tr>
 
                     {{-- LABA KOTOR --}}
                     <tr class="bg-purple-100 text-base font-extrabold">
                         <td colspan="2" class="text-purple-900">LABA KOTOR (GROSS PROFIT):</td>
-                        <td style="text-align:right;" class="text-purple-800">Rp {{ number_format($grossProfit, 0, ',', '.') }}</td>
+                        <td style="text-align:right;" class="text-purple-800">{{ number_format($grossProfit, 0, ',', '.') }}</td>
                     </tr>
 
                     {{-- 3. BEBAN OPERASIONAL --}}
@@ -248,34 +248,34 @@
                     </tr>
                     <tr>
                         <td style="padding-left:32px;">5-1300 Kerugian Persediaan Rusak (Write-off)</td>
-                        <td style="text-align:right;">Rp {{ number_format($damagedExpense, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($damagedExpense, 0, ',', '.') }}</td>
                         <td></td>
                     </tr>
                     @if($purchaseReturn > 0)
                     <tr>
                         <td style="padding-left:32px;" class="text-emerald-700">5-1200 Pengurang Beban: Retur Pembelian</td>
-                        <td style="text-align:right;" class="text-emerald-700">(Rp {{ number_format($purchaseReturn, 0, ',', '.') }})</td>
+                        <td style="text-align:right;" class="text-emerald-700">({{ number_format($purchaseReturn, 0, ',', '.') }})</td>
                         <td></td>
                     </tr>
                     @endif
                     @if($otherExpenses > 0)
                     <tr>
                         <td style="padding-left:32px;">Beban Operasional Lainnya (Gaji/Sewa/Listrik/Lain-lain)</td>
-                        <td style="text-align:right;">Rp {{ number_format($otherExpenses, 0, ',', '.') }}</td>
+                        <td style="text-align:right;">{{ number_format($otherExpenses, 0, ',', '.') }}</td>
                         <td></td>
                     </tr>
                     @endif
                     <tr class="font-bold bg-rose-50">
                         <td style="padding-left:32px;">TOTAL BEBAN OPERASIONAL:</td>
                         <td></td>
-                        <td style="text-align:right;" class="text-rose-700 text-sm font-bold">(Rp {{ number_format($totalOperatingExpense, 0, ',', '.') }})</td>
+                        <td style="text-align:right;" class="text-rose-700 text-sm font-bold">({{ number_format($totalOperatingExpense, 0, ',', '.') }})</td>
                     </tr>
 
                     {{-- LABA/RUGI BERSIH --}}
                     <tr style="background:{{ $netProfit >= 0 ? '#d1fae5' : '#fee2e2' }};" class="text-base font-extrabold border-t-2 border-slate-300">
                         <td colspan="2" style="color:{{ $netProfit >= 0 ? '#065f46' : '#991b1b' }};">LABA / (RUGI) BERSIH:</td>
                         <td style="text-align:right; color:{{ $netProfit >= 0 ? '#166534' : '#991b1b' }}; font-size:1.125rem;">
-                            Rp {{ number_format($netProfit, 0, ',', '.') }}
+                            {{ number_format($netProfit, 0, ',', '.') }}
                         </td>
                     </tr>
                 </tbody>

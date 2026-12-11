@@ -145,7 +145,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Total Saldo Piutang Usaha</div>
-                <div class="stat-value" style="color:#0284c7;">Rp {{ number_format($totalAllReceivable, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:#0284c7;">{{ number_format($totalAllReceivable, 0, ',', '.') }}</div>
                 <div style="font-size: 11.5px; color: #0284c7;">Tagihan belum tertagih dari customer</div>
             </div>
         </div>
@@ -156,7 +156,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Rata-rata Piutang per Customer</div>
-                <div class="stat-value" style="color:#059669;">Rp {{ number_format($totalCustomers > 0 ? ($totalAllReceivable / $totalCustomers) : 0, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:#059669;">{{ number_format($totalCustomers > 0 ? ($totalAllReceivable / $totalCustomers) : 0, 0, ',', '.') }}</div>
                 <div style="font-size: 11.5px; color: var(--text-secondary);">Eksposur piutang per pelanggan</div>
             </div>
         </div>
@@ -217,7 +217,7 @@
                                 @endif
                             </td>
                             <td style="text-align: right; font-weight: 700; color: {{ $c->total_receivable > 0 ? '#0284c7' : '#059669' }}; font-size: 13.5px;">
-                                Rp {{ number_format($c->total_receivable, 0, ',', '.') }}
+                                {{ number_format($c->total_receivable, 0, ',', '.') }}
                             </td>
                             <td>
                                 @if($c->oldest_invoice_number)
@@ -275,7 +275,7 @@
                     <tr style="background: #f1f5f9; font-weight: 800;">
                         <td>TOTAL KESELURUHAN ({{ $customers->count() }} CUSTOMER)</td>
                         <td style="text-align: center;">{{ number_format($totalOpenInvoices) }} Inv</td>
-                        <td style="text-align: right; color: #0284c7; font-size: 14px;">Rp {{ number_format($totalAllReceivable, 0, ',', '.') }}</td>
+                        <td style="text-align: right; color: #0284c7; font-size: 14px;">{{ number_format($totalAllReceivable, 0, ',', '.') }}</td>
                         <td colspan="4"></td>
                     </tr>
                 </tfoot>

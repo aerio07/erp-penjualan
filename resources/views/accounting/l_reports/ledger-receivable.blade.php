@@ -30,7 +30,7 @@
                 Saldo Awal {{ $dateFrom ? '(' . date('d/m/Y', strtotime($dateFrom)) . ')' : '' }}
             </div>
             <div style="font-size: 22px; font-weight: 700; color: var(--text-primary); margin-top: 4px;">
-                Rp {{ number_format($beginningBalance, 0, ',', '.') }}
+                {{ number_format($beginningBalance, 0, ',', '.') }}
             </div>
             <div style="font-size: 11.5px; color: var(--text-secondary); margin-top: 4px;">
                 Saldo piutang sebelum periode filter
@@ -42,7 +42,7 @@
                 Penambahan Piutang (+)
             </div>
             <div style="font-size: 22px; font-weight: 700; color: #0284c7; margin-top: 4px;">
-                Rp {{ number_format($totalDebit, 0, ',', '.') }}
+                {{ number_format($totalDebit, 0, ',', '.') }}
             </div>
             <div style="font-size: 11.5px; color: #0284c7; margin-top: 4px; font-weight: 500;">
                 <i class="fa-solid fa-file-invoice-dollar"></i> Tagihan Invoice Baru
@@ -54,7 +54,7 @@
                 Pengurangan Piutang (-)
             </div>
             <div style="font-size: 22px; font-weight: 700; color: #059669; margin-top: 4px;">
-                Rp {{ number_format($totalCredit, 0, ',', '.') }}
+                {{ number_format($totalCredit, 0, ',', '.') }}
             </div>
             <div style="font-size: 11.5px; color: #059669; margin-top: 4px; font-weight: 500;">
                 <i class="fa-solid fa-circle-check"></i> Pembayaran & Retur Jual
@@ -66,7 +66,7 @@
                 Saldo Akhir Piutang
             </div>
             <div style="font-size: 22px; font-weight: 700; color: {{ $endingBalance > 0 ? '#0284c7' : '#059669' }}; margin-top: 4px;">
-                Rp {{ number_format($endingBalance, 0, ',', '.') }}
+                {{ number_format($endingBalance, 0, ',', '.') }}
             </div>
             <div style="font-size: 11.5px; color: var(--text-secondary); margin-top: 4px;">
                 Sisa tagihan piutang berjalan
@@ -132,7 +132,7 @@
                         <td style="text-align: right; color: var(--text-secondary);">-</td>
                         <td style="text-align: right; color: var(--text-secondary);">-</td>
                         <td style="text-align: right; font-weight: 700; color: {{ $beginningBalance > 0 ? '#0284c7' : 'var(--text-primary)' }};">
-                            Rp {{ number_format($beginningBalance, 0, ',', '.') }}
+                            {{ number_format($beginningBalance, 0, ',', '.') }}
                         </td>
                     </tr>
 
@@ -165,13 +165,13 @@
                             </div>
                         </td>
                         <td style="text-align: right; font-weight: 600; color: {{ $t->debit > 0 ? '#0284c7' : 'var(--text-secondary)' }};">
-                            {{ $t->debit > 0 ? 'Rp ' . number_format($t->debit, 0, ',', '.') : '-' }}
+                            {{ $t->debit > 0 ? number_format($t->debit, 0, ',', '.') : '-' }}
                         </td>
                         <td style="text-align: right; font-weight: 600; color: {{ $t->credit > 0 ? '#059669' : 'var(--text-secondary)' }};">
-                            {{ $t->credit > 0 ? 'Rp ' . number_format($t->credit, 0, ',', '.') : '-' }}
+                            {{ $t->credit > 0 ? number_format($t->credit, 0, ',', '.') : '-' }}
                         </td>
                         <td style="text-align: right; font-weight: 700; color: {{ $t->running_balance > 0 ? '#0284c7' : '#059669' }};">
-                            Rp {{ number_format($t->running_balance, 0, ',', '.') }}
+                            {{ number_format($t->running_balance, 0, ',', '.') }}
                         </td>
                     </tr>
                     @empty
@@ -186,15 +186,15 @@
                 <tfoot>
                     <tr style="background: #f1f5f9; font-weight: 700; border-top: 2px solid #cbd5e1;">
                         <td colspan="5" style="text-align: right;">TOTAL MUTASI PERIODE INI:</td>
-                        <td style="text-align: right; color: #0284c7;">Rp {{ number_format($totalDebit, 0, ',', '.') }}</td>
-                        <td style="text-align: right; color: #059669;">Rp {{ number_format($totalCredit, 0, ',', '.') }}</td>
+                        <td style="text-align: right; color: #0284c7;">{{ number_format($totalDebit, 0, ',', '.') }}</td>
+                        <td style="text-align: right; color: #059669;">{{ number_format($totalCredit, 0, ',', '.') }}</td>
                         <td style="text-align: right; color: {{ $endingBalance > 0 ? '#0284c7' : '#059669' }}; font-size: 14px;">
-                            Rp {{ number_format($endingBalance, 0, ',', '.') }}
+                            {{ number_format($endingBalance, 0, ',', '.') }}
                         </td>
                     </tr>
                     <tr style="background: #ffffff; font-size: 12px; color: var(--text-secondary);">
                         <td colspan="8" style="padding: 10px 16px; text-align: right;">
-                            Formula: <strong>Saldo Akhir</strong> = Saldo Awal (Rp {{ number_format($beginningBalance, 0, ',', '.') }}) + Penambahan (Rp {{ number_format($totalDebit, 0, ',', '.') }}) − Pengurangan (Rp {{ number_format($totalCredit, 0, ',', '.') }}) = <strong>Rp {{ number_format($endingBalance, 0, ',', '.') }}</strong>
+                            Formula: <strong>Saldo Akhir</strong> = Saldo Awal ({{ number_format($beginningBalance, 0, ',', '.') }}) + Penambahan ({{ number_format($totalDebit, 0, ',', '.') }}) − Pengurangan ({{ number_format($totalCredit, 0, ',', '.') }}) = <strong>{{ number_format($endingBalance, 0, ',', '.') }}</strong>
                         </td>
                     </tr>
                 </tfoot>

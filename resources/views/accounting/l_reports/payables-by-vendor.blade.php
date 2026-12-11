@@ -164,7 +164,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Total Saldo Hutang Usaha</div>
-                <div class="stat-value" style="color:#dc2626;">Rp {{ number_format($totalAllPayable, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:#dc2626;">{{ number_format($totalAllPayable, 0, ',', '.') }}</div>
                 <div style="font-size: 11.5px; color: #dc2626;">Tagihan belum dibayar ke vendor</div>
             </div>
         </div>
@@ -175,7 +175,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Sudah Lewat Jatuh Tempo</div>
-                <div class="stat-value" style="color:#d97706;">Rp {{ number_format($overduePayableAmount, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:#d97706;">{{ number_format($overduePayableAmount, 0, ',', '.') }}</div>
                 <div style="font-size: 11.5px; color: var(--text-secondary);">{{ number_format($overdueInvoicesCount) }} invoice melewati jatuh tempo</div>
             </div>
         </div>
@@ -237,7 +237,7 @@
                                 @endif
                             </td>
                             <td style="text-align: right; font-weight: 700; color: {{ $s->total_payable > 0 ? '#dc2626' : '#059669' }}; font-size: 13.5px;">
-                                Rp {{ number_format($s->total_payable, 0, ',', '.') }}
+                                {{ number_format($s->total_payable, 0, ',', '.') }}
                             </td>
                             <td>
                                 @if($s->oldest_invoice_number)
@@ -295,7 +295,7 @@
                     <tr style="background: #f1f5f9; font-weight: 800;">
                         <td>TOTAL KESELURUHAN ({{ $suppliers->count() }} VENDOR)</td>
                         <td style="text-align: center;">{{ number_format($totalOpenInvoices) }} Inv</td>
-                        <td style="text-align: right; color: #dc2626; font-size: 14px;">Rp {{ number_format($totalAllPayable, 0, ',', '.') }}</td>
+                        <td style="text-align: right; color: #dc2626; font-size: 14px;">{{ number_format($totalAllPayable, 0, ',', '.') }}</td>
                         <td colspan="4"></td>
                     </tr>
                 </tfoot>

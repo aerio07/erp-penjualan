@@ -183,7 +183,7 @@
                 </div>
                 <div class="stat-info">
                     <div class="stat-label">Total Debit</div>
-                    <div class="stat-value" style="color:var(--success);">Rp {{ number_format($grandTotalDebit, 0, ',', '.') }}</div>
+                    <div class="stat-value" style="color:var(--success);">{{ number_format($grandTotalDebit, 0, ',', '.') }}</div>
                 </div>
             </div>
             <div class="stat-card border-l-4 border-[#dc2626]">
@@ -192,7 +192,7 @@
                 </div>
                 <div class="stat-info">
                     <div class="stat-label">Total Kredit</div>
-                    <div class="stat-value" style="color:var(--danger);">Rp {{ number_format($grandTotalCredit, 0, ',', '.') }}</div>
+                    <div class="stat-value" style="color:var(--danger);">{{ number_format($grandTotalCredit, 0, ',', '.') }}</div>
                 </div>
             </div>
             <div class="stat-card border-l-4 {{ $isBalanced ? 'border-[#16a34a]' : 'border-[#dc2626]' }}">
@@ -263,10 +263,10 @@
                                     @endif
                                 </td>
                                 <td style="text-align:right; font-weight:600; color:#059669;">
-                                    {{ $line->debit > 0 ? 'Rp ' . number_format($line->debit, 0, ',', '.') : '-' }}
+                                    {{ $line->debit > 0 ? number_format($line->debit, 0, ',', '.') : '-' }}
                                 </td>
                                 <td style="text-align:right; font-weight:600; color:#dc2626;">
-                                    {{ $line->credit > 0 ? 'Rp ' . number_format($line->credit, 0, ',', '.') : '-' }}
+                                    {{ $line->credit > 0 ? number_format($line->credit, 0, ',', '.') : '-' }}
                                 </td>
                             </tr>
                             @endforeach
@@ -281,8 +281,8 @@
                     <tfoot>
                         <tr style="background:#f1f5f9; font-weight:800;">
                             <td colspan="5" style="text-align:right;">TOTAL KESELURUHAN:</td>
-                            <td style="text-align:right; color:#059669;">Rp {{ number_format($grandTotalDebit, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#dc2626;">Rp {{ number_format($grandTotalCredit, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#059669;">{{ number_format($grandTotalDebit, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#dc2626;">{{ number_format($grandTotalCredit, 0, ',', '.') }}</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -304,7 +304,7 @@
                     <div class="stat-label">{{ $selectedAccount ? 'Saldo Awal' : 'Jumlah Akun Aktif' }}</div>
                     <div class="stat-value">
                         @if($selectedAccount)
-                            Rp {{ number_format($openingBalance, 0, ',', '.') }}
+                            {{ number_format($openingBalance, 0, ',', '.') }}
                         @else
                             {{ $ledgerGroups->count() }} Akun
                         @endif
@@ -317,7 +317,7 @@
                 </div>
                 <div class="stat-info">
                     <div class="stat-label">Total Debit Periode</div>
-                    <div class="stat-value" style="color:var(--success);">Rp {{ number_format($grandTotalDebit, 0, ',', '.') }}</div>
+                    <div class="stat-value" style="color:var(--success);">{{ number_format($grandTotalDebit, 0, ',', '.') }}</div>
                 </div>
             </div>
             <div class="stat-card border-l-4 border-[#dc2626]">
@@ -326,7 +326,7 @@
                 </div>
                 <div class="stat-info">
                     <div class="stat-label">Total Kredit Periode</div>
-                    <div class="stat-value" style="color:var(--danger);">Rp {{ number_format($grandTotalCredit, 0, ',', '.') }}</div>
+                    <div class="stat-value" style="color:var(--danger);">{{ number_format($grandTotalCredit, 0, ',', '.') }}</div>
                 </div>
             </div>
             <div class="stat-card border-l-4 border-[#7e22ce]">
@@ -335,7 +335,7 @@
                 </div>
                 <div class="stat-info">
                     <div class="stat-label">{{ $selectedAccount ? 'Saldo Akhir' : 'Total Saldo Akhir' }}</div>
-                    <div class="stat-value" style="color:var(--primary);">Rp {{ number_format($endingBalance, 0, ',', '.') }}</div>
+                    <div class="stat-value" style="color:var(--primary);">{{ number_format($endingBalance, 0, ',', '.') }}</div>
                 </div>
             </div>
         </div>
@@ -374,7 +374,7 @@
                             <td><em>Saldo Awal Periode</em></td>
                             <td style="text-align:right;">-</td>
                             <td style="text-align:right;">-</td>
-                            <td style="text-align:right; color:var(--primary);">Rp {{ number_format($group->openingBalance, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:var(--primary);">{{ number_format($group->openingBalance, 0, ',', '.') }}</td>
                         </tr>
                         @forelse($group->lines as $line)
                         <tr>
@@ -388,13 +388,13 @@
                             </td>
                             <td>{{ $line->description ?? $line->journalEntry->description }}</td>
                             <td style="text-align:right; font-weight:600; color:#059669;">
-                                {{ $line->debit > 0 ? 'Rp ' . number_format($line->debit, 0, ',', '.') : '-' }}
+                                {{ $line->debit > 0 ? number_format($line->debit, 0, ',', '.') : '-' }}
                             </td>
                             <td style="text-align:right; font-weight:600; color:#dc2626;">
-                                {{ $line->credit > 0 ? 'Rp ' . number_format($line->credit, 0, ',', '.') : '-' }}
+                                {{ $line->credit > 0 ? number_format($line->credit, 0, ',', '.') : '-' }}
                             </td>
                             <td style="text-align:right; font-weight:700; color:#0f172a;">
-                                Rp {{ number_format($line->running_balance, 0, ',', '.') }}
+                                {{ number_format($line->running_balance, 0, ',', '.') }}
                             </td>
                         </tr>
                         @empty
@@ -408,9 +408,9 @@
                     <tfoot>
                         <tr style="background:#f1f5f9; font-weight:800;">
                             <td colspan="3" style="text-align:right;">TOTAL MUTASI &amp; SALDO AKHIR:</td>
-                            <td style="text-align:right; color:#059669;">Rp {{ number_format($group->totalDebit, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#dc2626;">Rp {{ number_format($group->totalCredit, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:var(--primary);">Rp {{ number_format($group->endingBalance, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#059669;">{{ number_format($group->totalDebit, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#dc2626;">{{ number_format($group->totalCredit, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:var(--primary);">{{ number_format($group->endingBalance, 0, ',', '.') }}</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -440,7 +440,7 @@
                 </div>
                 <div class="stat-info">
                     <div class="stat-label">Total Debit</div>
-                    <div class="stat-value" style="color:var(--success);">Rp {{ number_format($grandTotalDebit, 0, ',', '.') }}</div>
+                    <div class="stat-value" style="color:var(--success);">{{ number_format($grandTotalDebit, 0, ',', '.') }}</div>
                 </div>
             </div>
             <div class="stat-card border-l-4 border-[#dc2626]">
@@ -449,7 +449,7 @@
                 </div>
                 <div class="stat-info">
                     <div class="stat-label">Total Kredit</div>
-                    <div class="stat-value" style="color:var(--danger);">Rp {{ number_format($grandTotalCredit, 0, ',', '.') }}</div>
+                    <div class="stat-value" style="color:var(--danger);">{{ number_format($grandTotalCredit, 0, ',', '.') }}</div>
                 </div>
             </div>
             <div class="stat-card border-l-4 {{ $isBalanced ? 'border-[#16a34a]' : 'border-[#dc2626]' }}">
@@ -497,10 +497,10 @@
                             </td>
                             <td><span class="badge badge-draft">{{ ucfirst($acc->type) }}</span></td>
                             <td style="text-align:right; font-weight:600; color:#059669;">
-                                {{ $acc->total_debit > 0 ? 'Rp ' . number_format($acc->total_debit, 0, ',', '.') : '0' }}
+                                {{ $acc->total_debit > 0 ? number_format($acc->total_debit, 0, ',', '.') : '0' }}
                             </td>
                             <td style="text-align:right; font-weight:600; color:#dc2626;">
-                                {{ $acc->total_credit > 0 ? 'Rp ' . number_format($acc->total_credit, 0, ',', '.') : '0' }}
+                                {{ $acc->total_credit > 0 ? number_format($acc->total_credit, 0, ',', '.') : '0' }}
                             </td>
                         </tr>
                         @endforeach
@@ -509,10 +509,10 @@
                         <tr style="background:#f1f5f9; font-size:14px; font-weight:800;">
                             <td colspan="3" style="text-align:right;">TOTAL KESELURUHAN:</td>
                             <td style="text-align:right; color:{{ $isBalanced ? '#059669' : '#dc2626' }};">
-                                Rp {{ number_format($grandTotalDebit, 0, ',', '.') }}
+                                {{ number_format($grandTotalDebit, 0, ',', '.') }}
                             </td>
                             <td style="text-align:right; color:{{ $isBalanced ? '#059669' : '#dc2626' }};">
-                                Rp {{ number_format($grandTotalCredit, 0, ',', '.') }}
+                                {{ number_format($grandTotalCredit, 0, ',', '.') }}
                             </td>
                         </tr>
                     </tfoot>

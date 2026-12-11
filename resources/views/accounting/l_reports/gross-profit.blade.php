@@ -61,7 +61,7 @@
                 Total Omset Bersih (Revenue)
             </div>
             <div style="font-size: 22px; font-weight: 700; color: #0284c7; margin-top: 4px;">
-                Rp {{ number_format($totalRevenue, 0, ',', '.') }}
+                {{ number_format($totalRevenue, 0, ',', '.') }}
             </div>
             <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
                 {{ $periodMonths }} bulan terakhir (minus retur)
@@ -73,7 +73,7 @@
                 Total HPP (COGS)
             </div>
             <div style="font-size: 22px; font-weight: 700; color: #dc2626; margin-top: 4px;">
-                Rp {{ number_format($totalCogs, 0, ',', '.') }}
+                {{ number_format($totalCogs, 0, ',', '.') }}
             </div>
             <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
                 Beban pokok barang terjual
@@ -85,7 +85,7 @@
                 Total Laba Kotor (Gross Profit)
             </div>
             <div style="font-size: 22px; font-weight: 700; color: #059669; margin-top: 4px;">
-                Rp {{ number_format($totalGrossProfit, 0, ',', '.') }}
+                {{ number_format($totalGrossProfit, 0, ',', '.') }}
             </div>
             <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
                 Selisih omset dikurangi HPP
@@ -146,13 +146,13 @@
                                 <strong>{{ $m->label }}</strong>
                             </td>
                             <td style="text-align: right; color: #0284c7;">
-                                Rp {{ number_format($m->revenue, 0, ',', '.') }}
+                                {{ number_format($m->revenue, 0, ',', '.') }}
                             </td>
                             <td style="text-align: right; color: #dc2626;">
-                                Rp {{ number_format($m->cogs, 0, ',', '.') }}
+                                {{ number_format($m->cogs, 0, ',', '.') }}
                             </td>
                             <td style="text-align: right; font-weight: 700; color: #059669;">
-                                Rp {{ number_format($m->gross_profit, 0, ',', '.') }}
+                                {{ number_format($m->gross_profit, 0, ',', '.') }}
                             </td>
                             <td style="text-align: right;">
                                 <span style="display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 11.5px; font-weight: 700; background: {{ $m->margin_pct >= 20 ? '#d1fae5' : ($m->margin_pct > 0 ? '#fef3c7' : '#fee2e2') }}; color: {{ $m->margin_pct >= 20 ? '#059669' : ($m->margin_pct > 0 ? '#d97706' : '#dc2626') }};">
@@ -198,13 +198,13 @@
                                 <strong>{{ $c->name }}</strong>
                             </td>
                             <td style="text-align: right; color: #0284c7;">
-                                Rp {{ number_format($c->revenue, 0, ',', '.') }}
+                                {{ number_format($c->revenue, 0, ',', '.') }}
                             </td>
                             <td style="text-align: right; color: #dc2626;">
-                                Rp {{ number_format($c->cogs, 0, ',', '.') }}
+                                {{ number_format($c->cogs, 0, ',', '.') }}
                             </td>
                             <td style="text-align: right; font-weight: 700; color: #059669;">
-                                Rp {{ number_format($c->gross_profit, 0, ',', '.') }}
+                                {{ number_format($c->gross_profit, 0, ',', '.') }}
                             </td>
                             <td style="text-align: right;">
                                 <span style="display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 11.5px; font-weight: 700; background: {{ $c->margin_pct >= 20 ? '#d1fae5' : ($c->margin_pct > 0 ? '#fef3c7' : '#fee2e2') }}; color: {{ $c->margin_pct >= 20 ? '#059669' : ($c->margin_pct > 0 ? '#d97706' : '#dc2626') }};">
@@ -300,7 +300,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     position: 'left',
                     ticks: {
                         callback: function(value) {
-                            return 'Rp ' + (value / 1000000).toLocaleString('id-ID') + ' jt';
+                            return (value / 1000000).toLocaleString('id-ID') + ' jt';
                         }
                     },
                     grid: {
@@ -339,7 +339,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             if (context.dataset.yAxisID === 'y1') {
                                 label += context.parsed.y + '%';
                             } else {
-                                label += 'Rp ' + context.parsed.y.toLocaleString('id-ID');
+                                label += context.parsed.y.toLocaleString('id-ID');
                             }
                             return label;
                         }

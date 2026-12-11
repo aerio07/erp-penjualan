@@ -155,7 +155,7 @@
             <div class="stat-info" style="min-width: 0;">
                 <div class="stat-label" style="font-size: 10.5px !important; margin-bottom: 2px !important;">Total Hutang</div>
                 <div class="stat-value text-slate-900" style="font-size: 13px !important; font-weight: 700 !important; white-space: nowrap !important;">
-                    Rp {{ number_format($totalOutstanding, 0, ',', '.') }}
+                    {{ number_format($totalOutstanding, 0, ',', '.') }}
                 </div>
             </div>
         </div>
@@ -167,7 +167,7 @@
             <div class="stat-info" style="min-width: 0;">
                 <div class="stat-label" style="font-size: 10.5px !important; margin-bottom: 2px !important;">Belum Jatuh Tempo</div>
                 <div class="stat-value text-slate-900" style="font-size: 13px !important; font-weight: 700 !important; white-space: nowrap !important;">
-                    Rp {{ number_format($bucketCurrent, 0, ',', '.') }}
+                    {{ number_format($bucketCurrent, 0, ',', '.') }}
                 </div>
             </div>
         </div>
@@ -179,7 +179,7 @@
             <div class="stat-info" style="min-width: 0;">
                 <div class="stat-label" style="font-size: 10.5px !important; margin-bottom: 2px !important;">1 - 30 Hari</div>
                 <div class="stat-value text-[#d97706]" style="font-size: 13px !important; font-weight: 700 !important; white-space: nowrap !important;">
-                    Rp {{ number_format($bucket1to30, 0, ',', '.') }}
+                    {{ number_format($bucket1to30, 0, ',', '.') }}
                 </div>
             </div>
         </div>
@@ -191,7 +191,7 @@
             <div class="stat-info" style="min-width: 0;">
                 <div class="stat-label" style="font-size: 10.5px !important; margin-bottom: 2px !important;">31 - 60 Hari</div>
                 <div class="stat-value text-[#ea580c]" style="font-size: 13px !important; font-weight: 700 !important; white-space: nowrap !important;">
-                    Rp {{ number_format($bucket31to60, 0, ',', '.') }}
+                    {{ number_format($bucket31to60, 0, ',', '.') }}
                 </div>
             </div>
         </div>
@@ -203,7 +203,7 @@
             <div class="stat-info" style="min-width: 0;">
                 <div class="stat-label" style="font-size: 10.5px !important; margin-bottom: 2px !important;">61 - 90 Hari</div>
                 <div class="stat-value text-[#dc2626]" style="font-size: 13px !important; font-weight: 700 !important; white-space: nowrap !important;">
-                    Rp {{ number_format($bucket61to90, 0, ',', '.') }}
+                    {{ number_format($bucket61to90, 0, ',', '.') }}
                 </div>
             </div>
         </div>
@@ -215,7 +215,7 @@
             <div class="stat-info" style="min-width: 0;">
                 <div class="stat-label" style="font-size: 10.5px !important; margin-bottom: 2px !important;">&gt; 90 Hari</div>
                 <div class="stat-value text-[#991b1b]" style="font-size: 13px !important; font-weight: 700 !important; white-space: nowrap !important;">
-                    Rp {{ number_format($bucketOver90, 0, ',', '.') }}
+                    {{ number_format($bucketOver90, 0, ',', '.') }}
                 </div>
             </div>
         </div>
@@ -277,19 +277,19 @@
                                 </div>
                             </td>
                             <td style="text-align:right; font-weight:600; color:#334155;">
-                                Rp {{ number_format($row->total_billed, 0, ',', '.') }}
+                                {{ number_format($row->total_billed, 0, ',', '.') }}
                             </td>
                             <td style="text-align:right; font-weight:600; color:#059669;">
-                                Rp {{ number_format($row->total_paid, 0, ',', '.') }}
+                                {{ number_format($row->total_paid, 0, ',', '.') }}
                             </td>
                             <td style="text-align:right; font-weight:700; color:#0f172a;">
-                                Rp {{ number_format($row->total_payable, 0, ',', '.') }}
+                                {{ number_format($row->total_payable, 0, ',', '.') }}
                             </td>
-                            <td style="text-align:right;">Rp {{ number_format($row->bucket_current, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:{{ $row->bucket_1_30 > 0 ? '#d97706' : 'inherit' }};">Rp {{ number_format($row->bucket_1_30, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:{{ $row->bucket_31_60 > 0 ? '#ea580c' : 'inherit' }};">Rp {{ number_format($row->bucket_31_60, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:{{ $row->bucket_61_90 > 0 ? '#dc2626' : 'inherit' }};">Rp {{ number_format($row->bucket_61_90, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:{{ $row->bucket_over_90 > 0 ? '#991b1b' : 'inherit' }};">Rp {{ number_format($row->bucket_over_90, 0, ',', '.') }}</td>
+                            <td style="text-align:right;">{{ number_format($row->bucket_current, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:{{ $row->bucket_1_30 > 0 ? '#d97706' : 'inherit' }};">{{ number_format($row->bucket_1_30, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:{{ $row->bucket_31_60 > 0 ? '#ea580c' : 'inherit' }};">{{ number_format($row->bucket_31_60, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:{{ $row->bucket_61_90 > 0 ? '#dc2626' : 'inherit' }};">{{ number_format($row->bucket_61_90, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:{{ $row->bucket_over_90 > 0 ? '#991b1b' : 'inherit' }};">{{ number_format($row->bucket_over_90, 0, ',', '.') }}</td>
                         </tr>
                         @empty
                         <tr>
@@ -303,14 +303,14 @@
                     <tfoot>
                         <tr style="background:#f1f5f9; font-weight:800;">
                             <td colspan="2" style="text-align:right;">TOTAL KESELURUHAN:</td>
-                            <td style="text-align:right; color:#334155;">Rp {{ number_format($totalBilled, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#059669;">Rp {{ number_format($totalPaid, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#0f172a;">Rp {{ number_format($totalOutstanding, 0, ',', '.') }}</td>
-                            <td style="text-align:right;">Rp {{ number_format($bucketCurrent, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#d97706;">Rp {{ number_format($bucket1to30, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#ea580c;">Rp {{ number_format($bucket31to60, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#dc2626;">Rp {{ number_format($bucket61to90, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#991b1b;">Rp {{ number_format($bucketOver90, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#334155;">{{ number_format($totalBilled, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#059669;">{{ number_format($totalPaid, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#0f172a;">{{ number_format($totalOutstanding, 0, ',', '.') }}</td>
+                            <td style="text-align:right;">{{ number_format($bucketCurrent, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#d97706;">{{ number_format($bucket1to30, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#ea580c;">{{ number_format($bucket31to60, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#dc2626;">{{ number_format($bucket61to90, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#991b1b;">{{ number_format($bucketOver90, 0, ',', '.') }}</td>
                         </tr>
                     </tfoot>
                     @endif
@@ -354,28 +354,28 @@
                                 <td style="white-space:nowrap;">{{ $inv->invoice_date ? $inv->invoice_date->format('d/m/Y') : '-' }}</td>
                                 <td style="white-space:nowrap;">{{ $inv->due_date ? $inv->due_date->format('d/m/Y') : '-' }}</td>
                                 <td style="text-align:right; font-weight:600; color:#334155; white-space:nowrap;">
-                                    Rp {{ number_format($inv->total_paid + $inv->outstanding_amount, 0, ',', '.') }}
+                                    {{ number_format($inv->total_paid + $inv->outstanding_amount, 0, ',', '.') }}
                                 </td>
                                 <td style="text-align:right; font-weight:600; color:#059669; white-space:nowrap;">
-                                    Rp {{ number_format($inv->total_paid, 0, ',', '.') }}
+                                    {{ number_format($inv->total_paid, 0, ',', '.') }}
                                 </td>
                                 <td style="text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">
-                                    Rp {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
+                                    {{ number_format($inv->outstanding_amount, 0, ',', '.') }}
                                 </td>
                                 <td style="text-align:right; white-space:nowrap;">
-                                    Rp {{ number_format($inv->aging_bucket === 'current' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
+                                    {{ number_format($inv->aging_bucket === 'current' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
                                 </td>
                                 <td style="text-align:right; white-space:nowrap; color:{{ $inv->aging_bucket === '1_30' ? '#d97706' : 'inherit' }};">
-                                    Rp {{ number_format($inv->aging_bucket === '1_30' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
+                                    {{ number_format($inv->aging_bucket === '1_30' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
                                 </td>
                                 <td style="text-align:right; white-space:nowrap; color:{{ $inv->aging_bucket === '31_60' ? '#ea580c' : 'inherit' }};">
-                                    Rp {{ number_format($inv->aging_bucket === '31_60' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
+                                    {{ number_format($inv->aging_bucket === '31_60' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
                                 </td>
                                 <td style="text-align:right; white-space:nowrap; color:{{ $inv->aging_bucket === '61_90' ? '#dc2626' : 'inherit' }};">
-                                    Rp {{ number_format($inv->aging_bucket === '61_90' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
+                                    {{ number_format($inv->aging_bucket === '61_90' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
                                 </td>
                                 <td style="text-align:right; white-space:nowrap; color:{{ $inv->aging_bucket === 'over_90' ? '#991b1b' : 'inherit' }};">
-                                    Rp {{ number_format($inv->aging_bucket === 'over_90' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
+                                    {{ number_format($inv->aging_bucket === 'over_90' ? $inv->outstanding_amount : 0, 0, ',', '.') }}
                                 </td>
                             </tr>
                             @endforeach
@@ -391,14 +391,14 @@
                     <tfoot>
                         <tr style="background:#f1f5f9; font-weight:800;">
                             <td colspan="5" style="text-align:right;">TOTAL KESELURUHAN:</td>
-                            <td style="text-align:right; color:#334155; white-space:nowrap;">Rp {{ number_format($totalBilled, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#059669; white-space:nowrap;">Rp {{ number_format($totalPaid, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#0f172a; white-space:nowrap;">Rp {{ number_format($totalOutstanding, 0, ',', '.') }}</td>
-                            <td style="text-align:right; white-space:nowrap;">Rp {{ number_format($bucketCurrent, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#d97706; white-space:nowrap;">Rp {{ number_format($bucket1to30, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#ea580c; white-space:nowrap;">Rp {{ number_format($bucket31to60, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#dc2626; white-space:nowrap;">Rp {{ number_format($bucket61to90, 0, ',', '.') }}</td>
-                            <td style="text-align:right; color:#991b1b; white-space:nowrap;">Rp {{ number_format($bucketOver90, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#334155; white-space:nowrap;">{{ number_format($totalBilled, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#059669; white-space:nowrap;">{{ number_format($totalPaid, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#0f172a; white-space:nowrap;">{{ number_format($totalOutstanding, 0, ',', '.') }}</td>
+                            <td style="text-align:right; white-space:nowrap;">{{ number_format($bucketCurrent, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#d97706; white-space:nowrap;">{{ number_format($bucket1to30, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#ea580c; white-space:nowrap;">{{ number_format($bucket31to60, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#dc2626; white-space:nowrap;">{{ number_format($bucket61to90, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:#991b1b; white-space:nowrap;">{{ number_format($bucketOver90, 0, ',', '.') }}</td>
                         </tr>
                     </tfoot>
                     @endif

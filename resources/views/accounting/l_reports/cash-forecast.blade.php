@@ -148,7 +148,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Saldo Kas Awal</div>
-                <div class="stat-value">Rp {{ number_format($openingBalance, 0, ',', '.') }}</div>
+                <div class="stat-value">{{ number_format($openingBalance, 0, ',', '.') }}</div>
             </div>
         </div>
 
@@ -158,7 +158,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Est. Piutang Masuk</div>
-                <div class="stat-value" style="color:var(--success);">+ Rp {{ number_format($totalInflow, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:var(--success);">+{{ number_format($totalInflow, 0, ',', '.') }}</div>
             </div>
         </div>
 
@@ -168,7 +168,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Est. Hutang Keluar</div>
-                <div class="stat-value" style="color:var(--danger);">- Rp {{ number_format($totalOutflow, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:var(--danger);">-{{ number_format($totalOutflow, 0, ',', '.') }}</div>
             </div>
         </div>
 
@@ -178,7 +178,7 @@
             </div>
             <div class="stat-info">
                 <div class="stat-label">Proyeksi Saldo Akhir</div>
-                <div class="stat-value" style="color:{{ $closingBalance < 0 ? 'var(--danger)' : 'var(--primary)' }};">Rp {{ number_format($closingBalance, 0, ',', '.') }}</div>
+                <div class="stat-value" style="color:{{ $closingBalance < 0 ? 'var(--danger)' : 'var(--primary)' }};">{{ number_format($closingBalance, 0, ',', '.') }}</div>
             </div>
         </div>
     </div>
@@ -229,7 +229,7 @@
                             <td style="text-align:center;">-</td>
                             <td style="text-align:right;">-</td>
                             <td style="text-align:right;">-</td>
-                            <td style="text-align:right; color:var(--primary);">Rp {{ number_format($openingBalance, 0, ',', '.') }}</td>
+                            <td style="text-align:right; color:var(--primary);">{{ number_format($openingBalance, 0, ',', '.') }}</td>
                         </tr>
                         @forelse($items as $i => $item)
                         <tr>
@@ -248,13 +248,13 @@
                                 <span class="badge badge-{{ $item->is_overdue ? 'pending' : 'confirmed' }}">{{ $item->status_label }}</span>
                             </td>
                             <td style="text-align:right; font-weight:600; color:#059669;">
-                                {{ $item->inflow > 0 ? 'Rp ' . number_format($item->inflow, 0, ',', '.') : '-' }}
+                                {{ $item->inflow > 0 ? number_format($item->inflow, 0, ',', '.') : '-' }}
                             </td>
                             <td style="text-align:right; font-weight:600; color:#dc2626;">
-                                {{ $item->outflow > 0 ? 'Rp ' . number_format($item->outflow, 0, ',', '.') : '-' }}
+                                {{ $item->outflow > 0 ? number_format($item->outflow, 0, ',', '.') : '-' }}
                             </td>
                             <td style="text-align:right; font-weight:700; color:{{ $item->running_balance < 0 ? '#dc2626' : '#0f172a' }};">
-                                Rp {{ number_format($item->running_balance, 0, ',', '.') }}
+                                {{ number_format($item->running_balance, 0, ',', '.') }}
                             </td>
                         </tr>
                         @empty
@@ -270,9 +270,9 @@
                 <tfoot>
                     <tr style="background:#f1f5f9; font-weight:700;">
                         <td colspan="6" style="text-align:right;">TOTAL PROYEKSI &amp; SALDO AKHIR:</td>
-                        <td style="text-align:right; color:#059669;">Rp {{ number_format($totalInflow, 0, ',', '.') }}</td>
-                        <td style="text-align:right; color:#dc2626;">Rp {{ number_format($totalOutflow, 0, ',', '.') }}</td>
-                        <td style="text-align:right; color:{{ $closingBalance < 0 ? '#dc2626' : 'var(--primary)' }}; font-size:14px;">Rp {{ number_format($closingBalance, 0, ',', '.') }}</td>
+                        <td style="text-align:right; color:#059669;">{{ number_format($totalInflow, 0, ',', '.') }}</td>
+                        <td style="text-align:right; color:#dc2626;">{{ number_format($totalOutflow, 0, ',', '.') }}</td>
+                        <td style="text-align:right; color:{{ $closingBalance < 0 ? '#dc2626' : 'var(--primary)' }}; font-size:14px;">{{ number_format($closingBalance, 0, ',', '.') }}</td>
                     </tr>
                 </tfoot>
                 @endif
