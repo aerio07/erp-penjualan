@@ -104,7 +104,7 @@ class MigrateFromSgfSeeder extends Seeder
                     'email' => $row['email'] ?: null,
                     'payment_term' => $row['payment_term'] ?: 'CASH',
                     'npwp' => $row['npwp'] ?: null,
-                    'ktp' => $row['ktp'] ?: null,
+                    'ktp_number' => ($row['ktp_number'] ?? $row['ktp'] ?? null) ?: null,
                     'is_active' => $this->toBool($row['is_active'] ?? true),
                     'notes' => $row['notes'] ?: null,
                 ]
