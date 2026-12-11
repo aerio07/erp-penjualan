@@ -209,7 +209,7 @@ class StockOpnameCountController extends Controller
             }
         });
 
-        return redirect()->route('inventory.stock-opnames.show', $stockOpname)
+        return redirect()->route('inventory.stock-opnames.index')
             ->with('success', "Draft Stock Opname {$stockOpname->opname_number} berhasil diperbarui.");
     }
 

@@ -341,7 +341,7 @@ class PurchaseOrderController extends Controller
             }
         });
 
-        return redirect()->route('purchase.orders.show', $order)
+        return redirect()->route('purchase.orders.index')
             ->with('success', 'Purchase Order berhasil diperbarui.');
     }
 

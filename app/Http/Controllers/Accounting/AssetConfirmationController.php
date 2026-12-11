@@ -294,7 +294,7 @@ class AssetConfirmationController extends Controller
                 'notes'                    => $validated['notes'] ?? null,
             ]);
 
-            return redirect()->route('accounting.asset-confirmations.show', $assetConfirmation)
+            return redirect()->route('accounting.asset-confirmations.index')
                 ->with('success', "Asset Confirmation {$assetConfirmation->confirmation_number} berhasil diperbarui.");
         });
     }

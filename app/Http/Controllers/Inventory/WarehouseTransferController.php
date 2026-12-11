@@ -214,7 +214,7 @@ class WarehouseTransferController extends Controller
             }
         });
 
-        return redirect()->route('inventory.transfers.show', $transfer)
+        return redirect()->route('inventory.transfers.index')
             ->with('success', "Draft Transfer Gudang #{$transfer->transfer_number} berhasil diperbarui.");
     }
 

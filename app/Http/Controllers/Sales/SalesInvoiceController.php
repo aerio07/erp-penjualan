@@ -285,7 +285,7 @@ class SalesInvoiceController extends Controller
                     $item->update(['tax_amount' => $itemTax]);
                 }
 
-                return redirect()->route('sales.invoices.show', $invoice)
+                return redirect()->route('sales.invoices.index')
                     ->with('success', "Draft Invoice Penjualan #{$invoice->invoice_number} berhasil diperbarui.");
             });
         } catch (\Exception $e) {

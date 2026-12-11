@@ -185,7 +185,7 @@ class JournalEntryController extends Controller
             }
         });
 
-        return redirect()->route('accounting.journals.show', $journal)
+        return redirect()->route('accounting.journals.index')
             ->with('success', "Journal Entry {$journal->entry_number} berhasil diperbarui.");
     }
 
