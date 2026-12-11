@@ -32,55 +32,103 @@ class MigrateFromSgfSeeder extends Seeder
         $this->command->info('=== MIGRASI SELESAI ===');
     }
 
-    private function readCsv(string $path): array
+    private function readCsv(string $path, bool $required = true): array
     {
         if (!File::exists($path)) {
-            $this->command->warn("Lewati (file tidak ditemukan): {$path}");
+            if ($required) {
+                throw new \RuntimeException("File CSV wajib tidak ditemukan: {$path}");
+            }
+            $this->command->warn("Lewati (file opsional tidak ditemukan): {$path}");
             return [];
         }
 
         $rows = [];
-        if (($handle = fopen($path, 'r')) !== false) {
-            $header = fgetcsv($handle);
-            if (!$header) {
-                fclose($handle);
-                return [];
-            }
-
-            $header = array_map(fn ($h) => trim((string) preg_replace('/^\xEF\xBB\xBF/', '', $h)), $header);
-
-            while (($data = fgetcsv($handle)) !== false) {
-                if (count($data) === count($header)) {
-                    $rows[] = array_combine($header, $data);
-                }
-            }
-            fclose($handle);
+        if (($handle = fopen($path, 'r')) === false) {
+            throw new \RuntimeException("Gagal membuka file CSV: {$path}");
         }
 
+        $header = fgetcsv($handle);
+        if (!$header) {
+            fclose($handle);
+            throw new \RuntimeException("Header CSV kosong atau rusak: {$path}");
+        }
+
+        $header = array_map(fn ($h) => trim((string) preg_replace('/^\xEF\xBB\xBF/', '', $h)), $header);
+        $lineNo = 1;
+
+        while (($data = fgetcsv($handle)) !== false) {
+            $lineNo++;
+            if ($data === [null] || (count($data) === 1 && trim((string) $data[0]) === '')) {
+                continue;
+            }
+            if (count($data) !== count($header)) {
+                fclose($handle);
+                throw new \RuntimeException("{$path} baris {$lineNo}: jumlah kolom " . count($data) . ' != ' . count($header));
+            }
+            $rows[] = ['__line' => $lineNo] + array_combine($header, $data);
+        }
+
+        fclose($handle);
         return $rows;
     }
 
-    private function toBool($val, bool $default = true): bool
+    private function num(?string $val, string $field, int $line): float
     {
-        if ($val === null || $val === '') {
+        $v = trim((string) $val);
+        if ($v === '') {
+            return 0.0;
+        }
+        if (!preg_match('/^-?\d+(\.\d+)?$/', $v)) {
+            throw new \RuntimeException("Baris {$line}: {$field} '{$v}' bukan angka valid (harus format 1234.56 tanpa pemisah ribuan)");
+        }
+        return (float) $v;
+    }
+
+    private function validateDate(?string $val, string $field, int $line, bool $nullable = false): ?string
+    {
+        $v = trim((string) $val);
+        if ($v === '') {
+            if ($nullable) {
+                return null;
+            }
+            throw new \RuntimeException("Baris {$line}: {$field} tidak boleh kosong.");
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) {
+            throw new \RuntimeException("Baris {$line}: {$field} '{$v}' harus berformat YYYY-MM-DD.");
+        }
+        return $v;
+    }
+
+    private function toBool($val, string $field, int $line, bool $default = true): bool
+    {
+        if ($val === null || trim((string) $val) === '') {
             return $default;
         }
-        return in_array(strtolower(trim((string) $val)), ['1', 'true', 't', 'yes', 'y'], true);
+        $normalized = strtolower(trim((string) $val));
+        if (in_array($normalized, ['1', 'true', 't', 'yes', 'y', 'ya', 'aktif'], true)) {
+            return true;
+        }
+        if (in_array($normalized, ['0', 'false', 'f', 'no', 'n', 'tidak', 'nonaktif'], true)) {
+            return false;
+        }
+        throw new \RuntimeException("Baris {$line}: {$field} '{$val}' bukan nilai boolean yang dikenal.");
     }
 
     private function importWarehouses(string $path): void
     {
         $rows = $this->readCsv($path);
         foreach ($rows as $row) {
-            if (empty($row['code'])) {
-                continue;
+            $line = $row['__line'];
+            $code = trim($row['code'] ?? '');
+            if ($code === '') {
+                throw new \RuntimeException("warehouses.csv baris {$line}: code tidak boleh kosong.");
             }
             Warehouse::updateOrCreate(
-                ['code' => trim($row['code'])],
+                ['code' => $code],
                 [
-                    'name' => trim($row['name'] ?? $row['code']),
-                    'address' => $row['address'] ?: null,
-                    'is_active' => $this->toBool($row['is_active'] ?? true),
+                    'name' => trim($row['name'] ?? $code),
+                    'address' => trim((string) ($row['address'] ?? '')) ?: null,
+                    'is_active' => $this->toBool($row['is_active'] ?? null, 'is_active', $line),
                 ]
             );
         }
@@ -91,22 +139,24 @@ class MigrateFromSgfSeeder extends Seeder
     {
         $rows = $this->readCsv($path);
         foreach ($rows as $row) {
-            if (empty($row['code'])) {
-                continue;
+            $line = $row['__line'];
+            $code = trim($row['code'] ?? '');
+            if ($code === '') {
+                throw new \RuntimeException("suppliers.csv baris {$line}: code tidak boleh kosong.");
             }
             Supplier::updateOrCreate(
-                ['code' => trim($row['code'])],
+                ['code' => $code],
                 [
-                    'name' => trim($row['name'] ?? $row['code']),
-                    'contact_person' => $row['contact_person'] ?: null,
-                    'phone' => $row['phone'] ?: null,
-                    'address' => $row['address'] ?: null,
-                    'email' => $row['email'] ?: null,
-                    'payment_term' => $row['payment_term'] ?: 'CASH',
-                    'npwp' => $row['npwp'] ?: null,
-                    'ktp_number' => ($row['ktp_number'] ?? $row['ktp'] ?? null) ?: null,
-                    'is_active' => $this->toBool($row['is_active'] ?? true),
-                    'notes' => $row['notes'] ?: null,
+                    'name' => trim($row['name'] ?? $code),
+                    'contact_person' => trim((string) ($row['contact_person'] ?? '')) ?: null,
+                    'phone' => trim((string) ($row['phone'] ?? '')) ?: null,
+                    'address' => trim((string) ($row['address'] ?? '')) ?: null,
+                    'email' => trim((string) ($row['email'] ?? '')) ?: null,
+                    'payment_term' => trim((string) ($row['payment_term'] ?? '')) ?: 'CASH',
+                    'npwp' => trim((string) ($row['npwp'] ?? '')) ?: null,
+                    'ktp_number' => trim((string) ($row['ktp_number'] ?? $row['ktp'] ?? '')) ?: null,
+                    'is_active' => $this->toBool($row['is_active'] ?? null, 'is_active', $line),
+                    'notes' => trim((string) ($row['notes'] ?? '')) ?: null,
                 ]
             );
         }
@@ -117,23 +167,25 @@ class MigrateFromSgfSeeder extends Seeder
     {
         $rows = $this->readCsv($path);
         foreach ($rows as $row) {
-            if (empty($row['code'])) {
-                continue;
+            $line = $row['__line'];
+            $code = trim($row['code'] ?? '');
+            if ($code === '') {
+                throw new \RuntimeException("customers.csv baris {$line}: code tidak boleh kosong.");
             }
             Customer::updateOrCreate(
-                ['code' => trim($row['code'])],
+                ['code' => $code],
                 [
-                    'name' => trim($row['name'] ?? $row['code']),
-                    'contact_person' => $row['contact_person'] ?: null,
-                    'phone' => $row['phone'] ?: null,
-                    'email' => $row['email'] ?: null,
-                    'address' => $row['address'] ?: null,
-                    'credit_limit' => (float) ($row['credit_limit'] ?: 0),
-                    'payment_term' => $row['payment_term'] ?: 'CASH',
-                    'npwp' => $row['npwp'] ?: null,
-                    'nik' => $row['nik'] ?: null,
-                    'is_active' => $this->toBool($row['is_active'] ?? true),
-                    'notes' => $row['notes'] ?: null,
+                    'name' => trim($row['name'] ?? $code),
+                    'contact_person' => trim((string) ($row['contact_person'] ?? '')) ?: null,
+                    'phone' => trim((string) ($row['phone'] ?? '')) ?: null,
+                    'email' => trim((string) ($row['email'] ?? '')) ?: null,
+                    'address' => trim((string) ($row['address'] ?? '')) ?: null,
+                    'credit_limit' => $this->num($row['credit_limit'] ?? '0', 'credit_limit', $line),
+                    'payment_term' => trim((string) ($row['payment_term'] ?? '')) ?: 'CASH',
+                    'npwp' => trim((string) ($row['npwp'] ?? '')) ?: null,
+                    'nik' => trim((string) ($row['nik'] ?? '')) ?: null,
+                    'is_active' => $this->toBool($row['is_active'] ?? null, 'is_active', $line),
+                    'notes' => trim((string) ($row['notes'] ?? '')) ?: null,
                 ]
             );
         }
@@ -144,19 +196,21 @@ class MigrateFromSgfSeeder extends Seeder
     {
         $rows = $this->readCsv($path);
         foreach ($rows as $row) {
-            if (empty($row['sku'])) {
-                continue;
+            $line = $row['__line'];
+            $sku = trim($row['sku'] ?? '');
+            if ($sku === '') {
+                throw new \RuntimeException("products.csv baris {$line}: sku tidak boleh kosong.");
             }
             Product::updateOrCreate(
-                ['sku' => trim($row['sku'])],
+                ['sku' => $sku],
                 [
-                    'name' => trim($row['name'] ?? $row['sku']),
-                    'unit' => trim($row['unit'] ?: 'pcs'),
-                    'purchase_price' => (float) ($row['purchase_price'] ?: 0),
-                    'sell_price' => (float) ($row['sell_price'] ?: 0),
-                    'min_stock' => (int) ($row['min_stock'] ?: 0),
-                    'is_active' => $this->toBool($row['is_active'] ?? true),
-                    'notes' => $row['notes'] ?: null,
+                    'name' => trim($row['name'] ?? $sku),
+                    'unit' => trim($row['unit'] ?? '') ?: 'pcs',
+                    'purchase_price' => $this->num($row['purchase_price'] ?? '0', 'purchase_price', $line),
+                    'sell_price' => $this->num($row['sell_price'] ?? '0', 'sell_price', $line),
+                    'min_stock' => (int) $this->num($row['min_stock'] ?? '0', 'min_stock', $line),
+                    'is_active' => $this->toBool($row['is_active'] ?? null, 'is_active', $line),
+                    'notes' => trim((string) ($row['notes'] ?? '')) ?: null,
                 ]
             );
         }
@@ -166,23 +220,34 @@ class MigrateFromSgfSeeder extends Seeder
     private function importChartOfAccounts(string $path): void
     {
         $rows = $this->readCsv($path);
-        if (empty($rows)) {
-            return;
-        }
+        $validTypes = ['asset', 'liability', 'equity', 'revenue', 'expense'];
+        $validNormals = ['debit', 'credit'];
 
         // 1. Insert/update semua COA terlebih dahulu
         foreach ($rows as $row) {
-            if (empty($row['code'])) {
-                continue;
+            $line = $row['__line'];
+            $code = trim($row['code'] ?? '');
+            $type = strtolower(trim($row['type'] ?? ''));
+            $normal = strtolower(trim($row['normal_balance'] ?? ''));
+
+            if ($code === '') {
+                throw new \RuntimeException("chart_of_accounts.csv baris {$line}: code tidak boleh kosong.");
             }
+            if (!in_array($type, $validTypes, true)) {
+                throw new \RuntimeException("chart_of_accounts.csv baris {$line}: type '{$type}' tidak valid.");
+            }
+            if (!in_array($normal, $validNormals, true)) {
+                throw new \RuntimeException("chart_of_accounts.csv baris {$line}: normal_balance '{$normal}' tidak valid.");
+            }
+
             ChartOfAccount::updateOrCreate(
-                ['code' => trim($row['code'])],
+                ['code' => $code],
                 [
-                    'name' => trim($row['name'] ?? $row['code']),
-                    'type' => trim($row['type'] ?: 'asset'),
-                    'normal_balance' => trim($row['normal_balance'] ?: 'debit'),
-                    'is_active' => $this->toBool($row['is_active'] ?? true),
-                    'is_cash_bank' => $this->toBool($row['is_cash_bank'] ?? false, false),
+                    'name' => trim($row['name'] ?? $code),
+                    'type' => $type,
+                    'normal_balance' => $normal,
+                    'is_active' => $this->toBool($row['is_active'] ?? null, 'is_active', $line),
+                    'is_cash_bank' => $this->toBool($row['is_cash_bank'] ?? null, 'is_cash_bank', $line, false),
                 ]
             );
         }
@@ -209,17 +274,13 @@ class MigrateFromSgfSeeder extends Seeder
     private function importOpeningStock(string $path): void
     {
         $rows = $this->readCsv($path);
-        if (empty($rows)) {
-            return;
-        }
 
         $adminUser = User::where('role', 'admin')->first() ?? User::first();
         if (!$adminUser) {
-            $this->command->error('User admin tidak ditemukan untuk mencatat stock_movements.');
-            return;
+            throw new \RuntimeException('User admin tidak ditemukan untuk mencatat stock_movements.');
         }
 
-        // Bersihkan opening_balance khusus hasil migrasi SGF menggunakan penanda reference_type eksplisit
+        // Bersihkan opening_balance khusus hasil migrasi SGF menggunakan penanda tipe & reference_type eksplisit
         StockMovement::where('type', 'opening_balance')
             ->where('reference_type', 'SgfMigration')
             ->delete();
@@ -227,21 +288,29 @@ class MigrateFromSgfSeeder extends Seeder
         $products = Product::pluck('id', 'sku');
         $warehouses = Warehouse::pluck('id', 'code');
         $inserted = 0;
+        $csvQtyTotal = 0.0;
+        $csvValueTotal = 0.0;
 
-        foreach ($rows as $index => $row) {
-            $line = $index + 2;
+        foreach ($rows as $row) {
+            $line = $row['__line'];
             $sku = trim($row['sku'] ?? '');
             $whCode = trim($row['warehouse_code'] ?? '');
-            $qty = (int) ($row['quantity'] ?? 0);
+            $qtyFloat = $this->num($row['quantity'] ?? '', 'quantity', $line);
 
-            if ($qty <= 0) {
-                continue;
+            if ($qtyFloat <= 0 || floor($qtyFloat) !== $qtyFloat) {
+                throw new \RuntimeException("stock_opening.csv baris {$line}: quantity '{$qtyFloat}' harus bilangan bulat > 0.");
             }
+            $qty = (int) $qtyFloat;
+
+            $unitCost = $this->num($row['unit_cost'] ?? '0', 'unit_cost', $line);
+            $movementDate = $this->validateDate($row['movement_date'] ?? '', 'movement_date', $line, false);
+            $expiredDate = $this->validateDate($row['expired_date'] ?? '', 'expired_date', $line, true);
+
             if (!isset($warehouses[$whCode])) {
-                throw new \RuntimeException("Baris {$line}: warehouse_code '{$whCode}' tidak ditemukan di tabel warehouses.");
+                throw new \RuntimeException("stock_opening.csv baris {$line}: warehouse_code '{$whCode}' tidak ditemukan di tabel warehouses.");
             }
             if (!isset($products[$sku])) {
-                throw new \RuntimeException("Baris {$line}: SKU '{$sku}' tidak ditemukan di tabel products.");
+                throw new \RuntimeException("stock_opening.csv baris {$line}: SKU '{$sku}' tidak ditemukan di tabel products.");
             }
 
             StockMovement::create([
@@ -249,18 +318,39 @@ class MigrateFromSgfSeeder extends Seeder
                 'warehouse_id' => $warehouses[$whCode],
                 'type' => 'opening_balance',
                 'quantity' => $qty,
-                'unit_cost' => (float) ($row['unit_cost'] ?: 0),
+                'unit_cost' => $unitCost,
                 'reference_type' => 'SgfMigration',
                 'reference_id' => null,
-                'movement_date' => !empty($row['movement_date']) ? $row['movement_date'] : date('Y-m-d'),
-                'expired_date' => !empty($row['expired_date']) ? $row['expired_date'] : null,
-                'batch_number' => !empty($row['batch_number']) ? trim($row['batch_number']) : null,
-                'notes' => $row['notes'] ?: 'Migrasi stok awal dari SGF',
+                'movement_date' => $movementDate,
+                'expired_date' => $expiredDate,
+                'batch_number' => trim((string) ($row['batch_number'] ?? '')) ?: null,
+                'notes' => trim((string) ($row['notes'] ?? '')) ?: 'Migrasi stok awal dari SGF',
                 'user_id' => $adminUser->id,
             ]);
+
+            $csvQtyTotal += $qty;
+            $csvValueTotal += ($qty * $unitCost);
             $inserted++;
         }
 
-        $this->command->info("Stock Opening Balance dimasukkan: {$inserted} baris");
+        // Rekonsiliasi total qty & value di dalam transaksi
+        $dbQty = (float) StockMovement::where('type', 'opening_balance')
+            ->where('reference_type', 'SgfMigration')
+            ->sum('quantity');
+
+        if ($dbQty !== $csvQtyTotal) {
+            throw new \RuntimeException("Rekonsiliasi gagal: Total qty CSV ({$csvQtyTotal}) != DB ({$dbQty}).");
+        }
+
+        $dbValue = (float) StockMovement::where('type', 'opening_balance')
+            ->where('reference_type', 'SgfMigration')
+            ->selectRaw('COALESCE(SUM(quantity * unit_cost), 0) as total_val')
+            ->value('total_val');
+
+        if (abs($dbValue - $csvValueTotal) > 1.0) {
+            throw new \RuntimeException("Rekonsiliasi gagal: Total nilai CSV ({$csvValueTotal}) != DB ({$dbValue}).");
+        }
+
+        $this->command->info("Stock Opening Balance dimasukkan: {$inserted} baris (Total Qty: {$dbQty}, Nilai: " . number_format($dbValue, 2) . ')');
     }
 }
