@@ -70,7 +70,7 @@
                     <div class="form-row form-row-3" style="margin-top:12px;">
                         <div class="form-group">
                             <label class="form-label">Tanggal PO <span style="color:#ef4444; font-weight:700;">*</span></label>
-                            <input type="date" name="order_date" value="{{ old('order_date', date('Y-m-d')) }}" class="form-control {{ $errors->has('order_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.order_date }">
+                            <input type="date" name="order_date" value="{{ old('order_date', date('Y-m-d')) }}" @input="clearError('order_date'); clearError('expected_date')" class="form-control {{ $errors->has('order_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.order_date }">
                             @error('order_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             <template x-if="clientErrors.order_date">
                                 <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
@@ -81,7 +81,7 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label">Expected Delivery <span style="color:#ef4444; font-weight:700;">*</span></label>
-                            <input type="date" name="expected_date" value="{{ old('expected_date') }}" class="form-control {{ $errors->has('expected_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.expected_date }">
+                            <input type="date" name="expected_date" value="{{ old('expected_date') }}" @input="clearError('expected_date')" class="form-control {{ $errors->has('expected_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.expected_date }">
                             @error('expected_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             <template x-if="clientErrors.expected_date">
                                 <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
@@ -484,8 +484,24 @@ function poForm() {
                 });
                 if (pr.required_date) {
                     const expInput = document.querySelector('input[name="expected_date"]');
+                    const orderInput = document.querySelector('input[name="order_date"]');
                     if (expInput) {
-                        expInput.value = (typeof pr.required_date === 'string') ? pr.required_date.substring(0, 10) : '';
+                        let reqDate = '';
+                        if (typeof pr.required_date === 'string') {
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(pr.required_date)) {
+                                reqDate = pr.required_date;
+                            } else {
+                                const d = new Date(pr.required_date);
+                                if (!isNaN(d.getTime())) {
+                                    reqDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                                }
+                            }
+                        }
+                        if (reqDate && orderInput && orderInput.value && reqDate < orderInput.value) {
+                            reqDate = orderInput.value;
+                        }
+                        expInput.value = reqDate;
+                        this.clearError('expected_date');
                     }
                 }
             } else {

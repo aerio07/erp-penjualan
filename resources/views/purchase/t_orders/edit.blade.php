@@ -78,7 +78,7 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label">Tanggal PO <span style="color:#ef4444; font-weight:700;">*</span></label>
-                            <input type="date" name="order_date" value="{{ old('order_date', $order->order_date ? $order->order_date->format('Y-m-d') : '') }}" class="form-control {{ $errors->has('order_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.order_date }">
+                            <input type="date" name="order_date" value="{{ old('order_date', $order->order_date ? $order->order_date->format('Y-m-d') : '') }}" @input="clearError('order_date'); clearError('expected_date')" class="form-control {{ $errors->has('order_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.order_date }">
                             @error('order_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             <template x-if="clientErrors.order_date">
                                 <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
@@ -89,7 +89,7 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label">Expected Delivery <span style="color:#ef4444; font-weight:700;">*</span></label>
-                            <input type="date" name="expected_date" value="{{ old('expected_date', $order->expected_date ? $order->expected_date->format('Y-m-d') : '') }}" class="form-control {{ $errors->has('expected_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.expected_date }">
+                            <input type="date" name="expected_date" value="{{ old('expected_date', $order->expected_date ? $order->expected_date->format('Y-m-d') : '') }}" @input="clearError('expected_date')" class="form-control {{ $errors->has('expected_date') ? 'is-invalid' : '' }}" :class="{ 'is-invalid': clientErrors.expected_date }">
                             @error('expected_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             <template x-if="clientErrors.expected_date">
                                 <div style="color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:6px; display:flex; align-items:center; gap:6px;">
