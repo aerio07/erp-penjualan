@@ -13,7 +13,7 @@ class PurchaseOrder extends Model
 {
     protected $fillable = [
         'po_number', 'type', 'supplier_id', 'purchase_request_id', 'warehouse_id', 'user_id', 'status',
-        'order_date', 'expected_date', 'discount_amount',
+        'order_date', 'expected_date', 'discount_percent', 'discount_amount',
         'tax_rate', 'tax_amount', 'total_amount', 'notes', 'ship_to',
         'cancel_reason',
     ];
@@ -21,6 +21,7 @@ class PurchaseOrder extends Model
     protected $casts = [
         'order_date' => 'date',
         'expected_date' => 'date',
+        'discount_percent' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'tax_rate' => 'decimal:2',
         'tax_amount' => 'decimal:2',

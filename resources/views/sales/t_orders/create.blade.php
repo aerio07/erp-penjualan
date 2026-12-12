@@ -130,19 +130,57 @@
                             </div>
                         </template>
                         <div>
-                            <label class="form-label">Diskon Header (Rp)</label>
-                            <input type="text" 
-                                   inputmode="numeric" 
-                                   name="discount_amount" 
-                                   x-currency="discountHeader" 
-                                   :class="{'is-invalid': discountHeader > subtotal}"
-                                   class="form-control format-currency" 
-                                   placeholder="0">
-                            <template x-if="discountHeader > subtotal">
+                            <label class="form-label">Diskon Header</label>
+                            <div style="display:grid; grid-template-columns: 96px 1fr; gap:8px;">
+                                <div style="position:relative;">
+                                    <input type="number"
+                                           name="discount_percent"
+                                           x-model.number="discountHeaderPercent"
+                                           @input="onDiscountPercentInput()"
+                                           @focus="$event.target.select()"
+                                           :class="{'is-invalid': isDiscountPercentInvalid}"
+                                           class="form-control"
+                                           style="padding-right:26px;"
+                                           min="0"
+                                           max="100"
+                                           step="0.01"
+                                           placeholder="0">
+                                    <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--text-secondary); pointer-events:none; font-weight:600;">%</span>
+                                </div>
+                                <div style="position:relative;">
+                                    <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--text-secondary); pointer-events:none; font-weight:600;">Rp</span>
+                                    <input type="text"
+                                           inputmode="numeric"
+                                           name="discount_amount"
+                                           x-currency="discountHeader"
+                                           @input="onDiscountAmountInput()"
+                                           :class="{'is-invalid': isDiscountInvalid && !isDiscountPercentInvalid}"
+                                           class="form-control format-currency"
+                                           style="padding-left:32px;"
+                                           placeholder="0">
+                                </div>
+                            </div>
+                            <div style="font-size:11px; color:var(--text-secondary); margin-top:4px;" x-show="!isDiscountInvalid">
+                                <template x-if="discountMode === 'percent' && (Number(discountHeaderPercent) || 0) > 0">
+                                    <span>Mode persen aktif: <strong x-text="discountHeaderPercent + '%'"></strong> dari subtotal (Rp <span x-text="formatNum(effectiveHeaderDiscount)"></span>)</span>
+                                </template>
+                                <template x-if="discountMode !== 'percent' || (Number(discountHeaderPercent) || 0) <= 0">
+                                    <span>Isi persen (%) atau nominal (Rp) secara langsung.</span>
+                                </template>
+                            </div>
+                            <template x-if="isDiscountPercentInvalid">
+                                <div style="font-size:11px; color:var(--danger); margin-top:4px; font-weight:600;">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Diskon persen harus antara 0% sampai 100%.
+                                </div>
+                            </template>
+                            <template x-if="!isDiscountPercentInvalid && isDiscountInvalid">
                                 <div style="font-size:11px; color:var(--danger); margin-top:4px; font-weight:600;">
                                     <i class="fa-solid fa-triangle-exclamation"></i> Diskon melebihi subtotal (Maks: Rp <span x-text="formatNum(subtotal)"></span>)
                                 </div>
                             </template>
+                            @error('discount_percent')
+                                <div class="invalid-feedback" style="display:block;">{{ $message }}</div>
+                            @enderror
                             @error('discount_amount')
                                 <div class="invalid-feedback" style="display:block;">{{ $message }}</div>
                             @enderror
@@ -296,6 +334,7 @@
                                      <input type="number" 
                                             :name="`items[${idx}][qty_ordered]`" 
                                             x-model.number="row.qty" 
+                                            @input="syncDiscountFromPercent()"
                                             @keydown.enter.prevent="$event.target.blur()"
                                             class="form-control" 
                                             min="1" required style="height: 38px;">
@@ -305,7 +344,7 @@
                                             inputmode="numeric" 
                                             :name="`items[${idx}][unit_price]`" 
                                             :value="window.formatRupiah ? window.formatRupiah(row.price) : row.price" 
-                                            @input="row.price = window.unformatRupiah ? window.unformatRupiah($event.target.value) : (parseInt($event.target.value) || 0); if(window.applyMaskWithCursor) window.applyMaskWithCursor($event.target); hppWarningConfirmed = false;" 
+                                            @input="row.price = window.unformatRupiah ? window.unformatRupiah($event.target.value) : (parseInt($event.target.value) || 0); if(window.applyMaskWithCursor) window.applyMaskWithCursor($event.target); hppWarningConfirmed = false; syncDiscountFromPercent();" 
                                             @focus="$event.target.select()" 
                                             @blur="if(window.formatRupiah) $event.target.value = window.formatRupiah(row.price)" 
                                             class="form-control format-currency" 
@@ -331,7 +370,7 @@
                                      <input type="number" 
                                             :name="`items[${idx}][discount_percent]`" 
                                             x-model.number="row.discount" 
-                                            @input="hppWarningConfirmed = false"
+                                            @input="hppWarningConfirmed = false; syncDiscountFromPercent()"
                                             @keydown.enter.prevent="$event.target.blur()"
                                             class="form-control" 
                                             min="0" max="100" step="0.1"
@@ -373,12 +412,28 @@
 const products = @json($products->keyBy('id'));
 
 function soForm() {
+    const initialDiscountPercent = {{ (float) old('discount_percent', 0) }};
+    const initialDiscountHeader = {{ (float) old('discount_amount', 0) }};
+
     return {
         rows: @json($initialRows),
         channel: '{{ old('channel', 'offline') }}',
-        taxRate: {{ old('tax_rate', 11) }},
-        discountHeader: {{ old('discount_amount', 0) }},
+        taxRate: {{ (float) old('tax_rate', 11) }},
+        discountHeaderPercent: initialDiscountPercent,
+        discountHeader: initialDiscountHeader,
+        discountMode: initialDiscountPercent > 0 ? 'percent' : 'amount',
         hppWarningConfirmed: false,
+
+        init() {
+            this.$watch('subtotal', () => {
+                if (this.discountMode === 'percent') {
+                    this.syncDiscountFromPercent();
+                }
+            });
+            if (this.discountMode === 'percent') {
+                this.syncDiscountFromPercent();
+            }
+        },
 
         getProductHpp(productId) {
             if (!productId || !products[productId]) return 0;
@@ -400,7 +455,10 @@ function soForm() {
         },
 
         addRow() { this.rows.push({ product_id: '', qty: 1, price: 0, discount: 0 }); },
-        removeRow(idx) { this.rows.splice(idx, 1); },
+        removeRow(idx) {
+            this.rows.splice(idx, 1);
+            this.syncDiscountFromPercent();
+        },
 
         getEffectivePrice(prod) {
             if (!prod) return 0;
@@ -422,6 +480,7 @@ function soForm() {
                 this.rows[idx].price = this.getEffectivePrice(products[id]);
             }
             this.hppWarningConfirmed = false;
+            this.syncDiscountFromPercent();
         },
 
         setChannel(newChannel) {
@@ -438,6 +497,42 @@ function soForm() {
                     r.price = this.getEffectivePrice(products[r.product_id]);
                 }
             });
+            this.syncDiscountFromPercent();
+        },
+
+        onDiscountPercentInput() {
+            const pctInput = document.querySelector('input[name="discount_percent"]');
+            const discInput = document.querySelector('input[name="discount_amount"]');
+            if (pctInput) pctInput.setCustomValidity('');
+            if (discInput) discInput.setCustomValidity('');
+
+            const pct = Number(this.discountHeaderPercent) || 0;
+            if (pct > 0) {
+                this.discountMode = 'percent';
+                this.syncDiscountFromPercent();
+            } else {
+                this.discountMode = 'amount';
+                this.discountHeader = 0;
+            }
+        },
+        onDiscountAmountInput() {
+            const pctInput = document.querySelector('input[name="discount_percent"]');
+            const discInput = document.querySelector('input[name="discount_amount"]');
+            if (pctInput) pctInput.setCustomValidity('');
+            if (discInput) discInput.setCustomValidity('');
+
+            this.discountMode = 'amount';
+            this.discountHeaderPercent = 0;
+        },
+        syncDiscountFromPercent() {
+            if (this.discountMode !== 'percent') return;
+            const pct = Number(this.discountHeaderPercent) || 0;
+            if (pct <= 0) {
+                this.discountHeader = 0;
+                return;
+            }
+            const clampedPct = Math.min(pct, 100);
+            this.discountHeader = Math.round(this.subtotal * (clampedPct / 100) * 100) / 100;
         },
 
         rowSubtotal(row) {
@@ -445,13 +540,30 @@ function soForm() {
             return base - (base * ((row.discount || 0) / 100));
         },
 
-        get isDiscountInvalid() { return (Number(this.discountHeader) || 0) > this.subtotal; },
+        get isDiscountPercentInvalid() {
+            const pct = Number(this.discountHeaderPercent);
+            return !Number.isNaN(pct) && (pct < 0 || pct > 100);
+        },
+        get effectiveHeaderDiscount() {
+            if (this.discountMode === 'percent') {
+                const pct = Number(this.discountHeaderPercent) || 0;
+                if (pct <= 0) return 0;
+                return Math.min(
+                    Math.round(this.subtotal * 100) / 100,
+                    Math.round(this.subtotal * (pct / 100) * 100) / 100
+                );
+            }
+            return Number(this.discountHeader) || 0;
+        },
+        get isDiscountInvalid() {
+            return this.isDiscountPercentInvalid || this.effectiveHeaderDiscount > Math.round(this.subtotal * 100) / 100;
+        },
         get grossSubtotal() { return this.rows.reduce((s, r) => s + ((r.qty || 0) * (r.price || 0)), 0); },
         get itemDiscountTotal() { return this.rows.reduce((s, r) => s + (((r.qty || 0) * (r.price || 0)) * ((r.discount || 0) / 100)), 0); },
         get subtotal() { return this.rows.reduce((s, r) => s + this.rowSubtotal(r), 0); },
-        get taxableAmount() { return Math.max(0, this.subtotal - (Number(this.discountHeader) || 0)); },
-        get taxAmount() { return this.taxableAmount * (this.taxRate / 100); },
-        get total() { return this.taxableAmount + this.taxAmount; },
+        get taxableAmount() { return Math.max(0, this.subtotal - this.effectiveHeaderDiscount); },
+        get taxAmount() { return Math.round(this.taxableAmount * ((Number(this.taxRate) || 0) / 100) * 100) / 100; },
+        get total() { return Math.round((this.taxableAmount + this.taxAmount) * 100) / 100; },
 
         validateForm(e) {
             // 1. Validasi Target Pengiriman (jika diisi, harus >= order_date)
@@ -475,9 +587,21 @@ function soForm() {
             }
 
             // 3. Validasi Diskon Header
+            const pctInput = document.querySelector('input[name="discount_percent"]');
+            const discInput = document.querySelector('input[name="discount_amount"]');
+            if (pctInput) pctInput.setCustomValidity('');
+            if (discInput) discInput.setCustomValidity('');
+
+            if (this.isDiscountPercentInvalid) {
+                e.preventDefault();
+                if (pctInput) {
+                    pctInput.setCustomValidity('Diskon header (%) harus antara 0% sampai 100%!');
+                    pctInput.reportValidity();
+                }
+                return false;
+            }
             if (this.isDiscountInvalid) {
                 e.preventDefault();
-                const discInput = document.querySelector('input[name="discount_amount"]');
                 if (discInput) {
                     discInput.setCustomValidity('Diskon header tidak boleh melebihi subtotal item!');
                     discInput.reportValidity();
@@ -536,7 +660,13 @@ function soForm() {
             }
         },
 
-        formatNum(v) { return new Intl.NumberFormat('id-ID').format(Math.round(v)); }
+        formatNum(v) {
+            const rounded = Math.round((v || 0) * 100) / 100;
+            const isInt = Math.round(rounded) === rounded;
+            return new Intl.NumberFormat('id-ID', {
+                maximumFractionDigits: isInt ? 0 : 2
+            }).format(rounded);
+        }
     }
 }
 </script>

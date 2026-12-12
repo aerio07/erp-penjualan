@@ -127,19 +127,57 @@
                             </div>
                         </template>
                         <div>
-                            <label class="form-label">Diskon Header (Rp)</label>
-                            <input type="text" 
-                                   inputmode="numeric" 
-                                   name="discount_amount" 
-                                   x-currency="discountHeader" 
-                                   :class="{'is-invalid': isDiscountInvalid}"
-                                   class="form-control format-currency" 
-                                   placeholder="0">
-                            <template x-if="isDiscountInvalid">
+                            <label class="form-label">Diskon Header</label>
+                            <div style="display:grid; grid-template-columns: 96px 1fr; gap:8px;">
+                                <div style="position:relative;">
+                                    <input type="number"
+                                           name="discount_percent"
+                                           x-model.number="discountHeaderPercent"
+                                           @input="onDiscountPercentInput()"
+                                           @focus="$event.target.select()"
+                                           :class="{'is-invalid': isDiscountPercentInvalid}"
+                                           class="form-control"
+                                           style="padding-right:26px;"
+                                           min="0"
+                                           max="100"
+                                           step="0.01"
+                                           placeholder="0">
+                                    <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--text-secondary); pointer-events:none; font-weight:600;">%</span>
+                                </div>
+                                <div style="position:relative;">
+                                    <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--text-secondary); pointer-events:none; font-weight:600;">Rp</span>
+                                    <input type="text"
+                                           inputmode="numeric"
+                                           name="discount_amount"
+                                           x-currency="discountHeader"
+                                           @input="onDiscountAmountInput()"
+                                           :class="{'is-invalid': isDiscountInvalid && !isDiscountPercentInvalid}"
+                                           class="form-control format-currency"
+                                           style="padding-left:32px;"
+                                           placeholder="0">
+                                </div>
+                            </div>
+                            <div style="font-size:11px; color:var(--text-secondary); margin-top:4px;" x-show="!isDiscountInvalid">
+                                <template x-if="discountMode === 'percent' && (Number(discountHeaderPercent) || 0) > 0">
+                                    <span>Mode persen aktif: <strong x-text="discountHeaderPercent + '%'"></strong> dari subtotal (Rp <span x-text="formatNum(effectiveHeaderDiscount)"></span>)</span>
+                                </template>
+                                <template x-if="discountMode !== 'percent' || (Number(discountHeaderPercent) || 0) <= 0">
+                                    <span>Isi persen (%) atau nominal (Rp) secara langsung.</span>
+                                </template>
+                            </div>
+                            <template x-if="isDiscountPercentInvalid">
+                                <div style="font-size:11px; color:var(--danger); margin-top:4px; font-weight:600;">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Diskon persen harus antara 0% sampai 100%.
+                                </div>
+                            </template>
+                            <template x-if="!isDiscountPercentInvalid && isDiscountInvalid">
                                 <div style="font-size:11px; color:var(--danger); margin-top:4px; font-weight:600;">
                                     <i class="fa-solid fa-triangle-exclamation"></i> Diskon melebihi subtotal (Maks: Rp <span x-text="formatNum(netSubtotal)"></span>)
                                 </div>
                             </template>
+                            @error('discount_percent')
+                                <div class="invalid-feedback" style="display:block;">{{ $message }}</div>
+                            @enderror
                             @error('discount_amount')
                                 <div class="invalid-feedback" style="display:block;">{{ $message }}</div>
                             @enderror
@@ -385,12 +423,28 @@ const fixedAssets = @json(($fixedAssets ?? collect())->keyBy('id'));
 const isAssetPoMode = @json($order->isAsset());
 
 function poForm() {
+    const initialDiscountPercent = {{ (float) old('discount_percent', $order->discount_percent ?? 0) }};
+    const initialDiscountHeader = {{ (float) old('discount_amount', $order->discount_amount ?? 0) }};
+
     return {
         isAssetPo: isAssetPoMode,
         rows: @json($initialRows),
-        taxRate: {{ old('tax_rate', $order->tax_rate ?? 11) }},
-        discountHeader: {{ old('discount_amount', $order->discount_amount ?? 0) }},
+        taxRate: {{ (float) old('tax_rate', $order->tax_rate ?? 11) }},
+        discountHeaderPercent: initialDiscountPercent,
+        discountHeader: initialDiscountHeader,
+        discountMode: initialDiscountPercent > 0 ? 'percent' : 'amount',
         clientErrors: {},
+
+        init() {
+            this.$watch('netSubtotal', () => {
+                if (this.discountMode === 'percent') {
+                    this.syncDiscountFromPercent();
+                }
+            });
+            if (this.discountMode === 'percent') {
+                this.syncDiscountFromPercent();
+            }
+        },
 
         clearError(key) {
             if (this.clientErrors[key]) {
@@ -408,6 +462,7 @@ function poForm() {
                 if (k.startsWith('row_')) delete copy[k];
             });
             this.clientErrors = copy;
+            this.syncDiscountFromPercent();
         },
 
         onProductChange(idx, event) {
@@ -436,19 +491,61 @@ function poForm() {
             return this.rowGross(row) - this.rowDiscount(row);
         },
 
+        onDiscountPercentInput() {
+            const pct = Number(this.discountHeaderPercent) || 0;
+            if (pct > 0) {
+                this.discountMode = 'percent';
+                this.syncDiscountFromPercent();
+            } else {
+                this.discountMode = 'amount';
+                this.discountHeader = 0;
+            }
+        },
+        onDiscountAmountInput() {
+            this.discountMode = 'amount';
+            this.discountHeaderPercent = 0;
+        },
+        syncDiscountFromPercent() {
+            if (this.discountMode !== 'percent') return;
+            const pct = Number(this.discountHeaderPercent) || 0;
+            if (pct <= 0) {
+                this.discountHeader = 0;
+                return;
+            }
+            const clampedPct = Math.min(pct, 100);
+            this.discountHeader = Math.round(this.netSubtotal * (clampedPct / 100) * 100) / 100;
+        },
+
         get grossSubtotal() { return this.rows.reduce((s, r) => s + this.rowGross(r), 0); },
         get totalItemDiscount() { return this.rows.reduce((s, r) => s + this.rowDiscount(r), 0); },
         get netSubtotal() { return this.grossSubtotal - this.totalItemDiscount; },
         get subtotal() { return this.grossSubtotal; },
-        get isDiscountInvalid() { return (Number(this.discountHeader) || 0) > this.netSubtotal; },
+        get isDiscountPercentInvalid() {
+            const pct = Number(this.discountHeaderPercent);
+            return !Number.isNaN(pct) && (pct < 0 || pct > 100);
+        },
+        get effectiveHeaderDiscount() {
+            if (this.discountMode === 'percent') {
+                const pct = Number(this.discountHeaderPercent) || 0;
+                if (pct <= 0) return 0;
+                return Math.min(
+                    Math.round(this.netSubtotal * 100) / 100,
+                    Math.round(this.netSubtotal * (pct / 100) * 100) / 100
+                );
+            }
+            return Number(this.discountHeader) || 0;
+        },
+        get isDiscountInvalid() {
+            return this.isDiscountPercentInvalid || this.effectiveHeaderDiscount > Math.round(this.netSubtotal * 100) / 100;
+        },
         get hasOverPrice() { return this.rows.some(r => r.refPrice > 0 && r.price > r.refPrice); },
-        get taxableAmount() { return Math.max(0, this.netSubtotal - (Number(this.discountHeader) || 0)); },
+        get taxableAmount() { return Math.max(0, this.netSubtotal - this.effectiveHeaderDiscount); },
 
         // Konsisten dengan server (PurchaseOrderController): 0 desimal bila nilai
         // bulat, selain itu 2 desimal — agar preview sama dengan nilai tersimpan.
         get isIntegerCurrency() {
             return Math.round(this.netSubtotal) === this.netSubtotal
-                && Math.round(Number(this.discountHeader) || 0) === (Number(this.discountHeader) || 0);
+                && Math.round(this.effectiveHeaderDiscount) === this.effectiveHeaderDiscount;
         },
         roundAmount(v) {
             if (this.isIntegerCurrency) return Math.round(v || 0);
@@ -457,7 +554,7 @@ function poForm() {
         get taxAmount() { return this.roundAmount(this.taxableAmount * ((Number(this.taxRate) || 0) / 100)); },
         get total() { return this.roundAmount(this.taxableAmount + this.taxAmount); },
 
-        recalc() { /* Alpine handles reactivity */ },
+        recalc() { this.syncDiscountFromPercent(); },
         validateForm(e) {
             const errors = {};
             const form = this.$refs.poForm;

@@ -59,6 +59,8 @@ class SalesOrderController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->sanitizeOrderInputs($request);
+
         $request->validate([
             'customer_id'            => 'required|exists:customers,id',
             'channel'                => 'nullable|in:online,offline',
@@ -68,6 +70,7 @@ class SalesOrderController extends Controller
             'vehicle_number'         => 'nullable|string|max:100',
             'expedition'             => 'nullable|string|max:255',
             'tax_rate'               => 'required|numeric|min:0|max:100',
+            'discount_percent'       => 'nullable|numeric|min:0|max:100',
             'discount_amount'        => 'nullable|numeric|min:0',
             'notes'                  => 'nullable|string',
             'items'                  => 'required|array|min:1',
@@ -75,6 +78,10 @@ class SalesOrderController extends Controller
             'items.*.qty_ordered'    => 'required|integer|min:1',
             'items.*.unit_price'     => 'required|numeric|min:0',
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
+        ], [
+            'discount_percent.numeric' => 'Diskon header (%) harus berupa angka.',
+            'discount_percent.min'     => 'Diskon header (%) minimal 0%.',
+            'discount_percent.max'     => 'Diskon header (%) maksimal 100%.',
         ]);
 
         // Hitung subtotal semua item terlebih dahulu untuk memvalidasi diskon header
@@ -85,8 +92,15 @@ class SalesOrderController extends Controller
             $subtotal += $lineSubtotal - $disc;
         }
 
-        $discountHeader = (float) ($request->discount_amount ?? 0);
-        if ($discountHeader > $subtotal) {
+        $discountPercent = round((float) ($request->input('discount_percent') ?? 0), 2);
+        if ($discountPercent > 0) {
+            $discountHeader = min(round($subtotal, 2), round($subtotal * ($discountPercent / 100), 2));
+        } else {
+            $discountPercent = 0;
+            $discountHeader = (float) ($request->input('discount_amount') ?? 0);
+        }
+
+        if ($discountHeader > round($subtotal, 2)) {
             return back()
                 ->withErrors([
                     'discount_amount' => 'Diskon header (Rp ' . number_format($discountHeader, 0, ',', '.') . ') tidak boleh melebihi subtotal item (Rp ' . number_format($subtotal, 0, ',', '.') . ').'
@@ -94,10 +108,10 @@ class SalesOrderController extends Controller
                 ->withInput();
         }
 
-        $so = DB::transaction(function () use ($request, $subtotal, $discountHeader) {
+        $so = DB::transaction(function () use ($request, $subtotal, $discountPercent, $discountHeader) {
             $taxableAmount  = max(0, $subtotal - $discountHeader);
-            $taxAmount      = max(0, $taxableAmount * ($request->tax_rate / 100));
-            $totalAmount    = $taxableAmount + $taxAmount;
+            $taxAmount      = max(0, round($taxableAmount * ($request->tax_rate / 100), 2));
+            $totalAmount    = round($taxableAmount + $taxAmount, 2);
 
             $salesOrder = SalesOrder::create([
                 'so_number'              => $this->generateNumber(),
@@ -111,6 +125,7 @@ class SalesOrderController extends Controller
                 'driver_name'            => $request->driver_name,
                 'vehicle_number'         => $request->vehicle_number,
                 'expedition'             => $request->expedition,
+                'discount_percent'       => $discountPercent,
                 'discount_amount'        => $discountHeader,
                 'tax_rate'               => $request->tax_rate,
                 'tax_amount'             => $taxAmount,
@@ -173,6 +188,8 @@ class SalesOrderController extends Controller
 
     public function update(Request $request, SalesOrder $salesOrder): RedirectResponse
     {
+        $this->sanitizeOrderInputs($request);
+
         $order = $salesOrder;
         abort_if($order->status !== SalesOrderStatus::Draft, 403);
 
@@ -185,6 +202,7 @@ class SalesOrderController extends Controller
             'vehicle_number'         => 'nullable|string|max:100',
             'expedition'             => 'nullable|string|max:255',
             'tax_rate'               => 'required|numeric|min:0|max:100',
+            'discount_percent'       => 'nullable|numeric|min:0|max:100',
             'discount_amount'        => 'nullable|numeric|min:0',
             'notes'                  => 'nullable|string',
             'items'                  => 'required|array|min:1',
@@ -192,6 +210,10 @@ class SalesOrderController extends Controller
             'items.*.qty_ordered'    => 'required|integer|min:1',
             'items.*.unit_price'     => 'required|numeric|min:0',
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
+        ], [
+            'discount_percent.numeric' => 'Diskon header (%) harus berupa angka.',
+            'discount_percent.min'     => 'Diskon header (%) minimal 0%.',
+            'discount_percent.max'     => 'Diskon header (%) maksimal 100%.',
         ]);
 
         // Hitung subtotal semua item terlebih dahulu untuk memvalidasi diskon header
@@ -202,8 +224,15 @@ class SalesOrderController extends Controller
             $subtotal += $lineSubtotal - $disc;
         }
 
-        $discountHeader = (float) ($request->discount_amount ?? 0);
-        if ($discountHeader > $subtotal) {
+        $discountPercent = round((float) ($request->input('discount_percent') ?? 0), 2);
+        if ($discountPercent > 0) {
+            $discountHeader = min(round($subtotal, 2), round($subtotal * ($discountPercent / 100), 2));
+        } else {
+            $discountPercent = 0;
+            $discountHeader = (float) ($request->input('discount_amount') ?? 0);
+        }
+
+        if ($discountHeader > round($subtotal, 2)) {
             return back()
                 ->withErrors([
                     'discount_amount' => 'Diskon header (Rp ' . number_format($discountHeader, 0, ',', '.') . ') tidak boleh melebihi subtotal item (Rp ' . number_format($subtotal, 0, ',', '.') . ').'
@@ -211,12 +240,12 @@ class SalesOrderController extends Controller
                 ->withInput();
         }
 
-        DB::transaction(function () use ($request, $order, $subtotal, $discountHeader) {
+        DB::transaction(function () use ($request, $order, $subtotal, $discountPercent, $discountHeader) {
             $order->items()->delete();
 
             $taxableAmount  = max(0, $subtotal - $discountHeader);
-            $taxAmount      = max(0, $taxableAmount * ($request->tax_rate / 100));
-            $totalAmount    = $taxableAmount + $taxAmount;
+            $taxAmount      = max(0, round($taxableAmount * ($request->tax_rate / 100), 2));
+            $totalAmount    = round($taxableAmount + $taxAmount, 2);
 
             $order->update([
                 'customer_id'            => $request->customer_id,
@@ -226,6 +255,7 @@ class SalesOrderController extends Controller
                 'driver_name'            => $request->driver_name,
                 'vehicle_number'         => $request->vehicle_number,
                 'expedition'             => $request->expedition,
+                'discount_percent'       => $discountPercent,
                 'discount_amount'        => $discountHeader,
                 'tax_rate'               => $request->tax_rate,
                 'tax_amount'             => $taxAmount,
@@ -416,5 +446,15 @@ class SalesOrderController extends Controller
     private function generateNumber(): string
     {
         return $this->generateDocumentNumber(SalesOrder::class, 'so_number', 'SO');
+    }
+
+    private function sanitizeOrderInputs(Request $request): void
+    {
+        if ($request->has('discount_percent') && $request->discount_percent !== null && $request->discount_percent !== '') {
+            $cleanedPct = str_replace(',', '.', trim((string) $request->discount_percent));
+            if (is_numeric($cleanedPct)) {
+                $request->merge(['discount_percent' => (float) $cleanedPct]);
+            }
+        }
     }
 }

@@ -180,7 +180,7 @@
                     @endif
                     @if(($order->discount_amount ?? 0) > 0)
                     <div style="display:flex; justify-content:space-between; color:var(--danger); font-size:13.5px;">
-                        <span>Diskon Header</span>
+                        <span>Diskon Header{{ ($order->discount_percent ?? 0) > 0 ? ' (' . fmt_pct($order->discount_percent) . '%)' : '' }}</span>
                         <span style="font-weight:600;">- Rp {{ number_format($order->discount_amount, 0, ',', '.') }}</span>
                     </div>
                     @endif

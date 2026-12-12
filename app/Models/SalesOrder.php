@@ -14,13 +14,14 @@ class SalesOrder extends Model
     protected $fillable = [
         'so_number', 'customer_id', 'channel', 'user_id', 'status',
         'fulfillment_status', 'order_date', 'expected_delivery_date',
-        'discount_amount', 'tax_rate', 'tax_amount', 'total_amount', 'notes',
+        'discount_percent', 'discount_amount', 'tax_rate', 'tax_amount', 'total_amount', 'notes',
         'driver_name', 'vehicle_number', 'expedition',
     ];
 
     protected $casts = [
         'order_date' => 'date',
         'expected_delivery_date' => 'date',
+        'discount_percent' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'tax_rate' => 'decimal:2',
         'tax_amount' => 'decimal:2',

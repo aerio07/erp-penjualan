@@ -80,6 +80,7 @@ class PurchaseOrderController extends Controller
             'order_date'            => 'required|date',
             'expected_date'         => 'required|date|after_or_equal:order_date',
             'tax_rate'              => 'required|numeric|min:0|max:100',
+            'discount_percent'      => 'nullable|numeric|min:0|max:100',
             'discount_amount'       => 'nullable|numeric|min:0',
             'notes'                 => 'nullable|string',
             'ship_to'               => 'nullable|string',
@@ -98,6 +99,9 @@ class PurchaseOrderController extends Controller
             'order_date.required'          => 'Tanggal PO wajib diisi.',
             'expected_date.required'       => 'Tanggal expected delivery wajib diisi.',
             'expected_date.after_or_equal' => 'Tanggal expected delivery harus sama dengan atau setelah tanggal PO.',
+            'discount_percent.numeric'     => 'Diskon header (%) harus berupa angka.',
+            'discount_percent.min'         => 'Diskon header (%) minimal 0%.',
+            'discount_percent.max'         => 'Diskon header (%) maksimal 100%.',
         ]);
 
         // Validasi status PR harus sudah disetujui (Approved)
@@ -132,8 +136,15 @@ class PurchaseOrderController extends Controller
             $subtotal += $lineSubtotal - $disc;
         }
 
-        $discountHeader = (float) ($request->discount_amount ?? 0);
-        if ($discountHeader > $subtotal) {
+        $discountPercent = round((float) ($request->input('discount_percent') ?? 0), 2);
+        if ($discountPercent > 0) {
+            $discountHeader = min(round($subtotal, 2), round($subtotal * ($discountPercent / 100), 2));
+        } else {
+            $discountPercent = 0;
+            $discountHeader = (float) ($request->input('discount_amount') ?? 0);
+        }
+
+        if ($discountHeader > round($subtotal, 2)) {
             return back()
                 ->withErrors([
                     'discount_amount' => 'Diskon header (Rp ' . number_format($discountHeader, 0, ',', '.') . ') tidak boleh melebihi subtotal item (Rp ' . number_format($subtotal, 0, ',', '.') . ').'
@@ -141,7 +152,7 @@ class PurchaseOrderController extends Controller
                 ->withInput();
         }
 
-        DB::transaction(function () use ($request, $items, $subtotal, $discountHeader, $pr, $isAsset) {
+        DB::transaction(function () use ($request, $items, $subtotal, $discountPercent, $discountHeader, $pr, $isAsset) {
             // Konsisten dengan PurchaseInvoiceService: gunakan 0 desimal bila
             // subtotal item & diskon header bulat, selain itu 2 desimal.
             $dec             = (round($subtotal) == $subtotal && round($discountHeader) == $discountHeader) ? 0 : 2;
@@ -158,6 +169,7 @@ class PurchaseOrderController extends Controller
                 'status'              => PurchaseOrderStatus::Draft,
                 'order_date'          => $request->order_date,
                 'expected_date'       => $request->expected_date,
+                'discount_percent'    => $discountPercent,
                 'discount_amount'     => $discountHeader,
                 'tax_rate'            => $request->tax_rate,
                 'tax_amount'          => $taxAmount,
@@ -248,8 +260,9 @@ class PurchaseOrderController extends Controller
             'supplier_id'    => 'required|exists:suppliers,id',
             'order_date'     => 'required|date',
             'expected_date'  => 'required|date|after_or_equal:order_date',
-            'tax_rate'       => 'required|numeric|min:0|max:100',
-            'discount_amount'=> 'nullable|numeric|min:0',
+            'tax_rate'         => 'required|numeric|min:0|max:100',
+            'discount_percent' => 'nullable|numeric|min:0|max:100',
+            'discount_amount'  => 'nullable|numeric|min:0',
             'notes'          => 'nullable|string',
             'ship_to'        => 'nullable|string',
             'items'                    => 'required|array|min:1',
@@ -263,6 +276,9 @@ class PurchaseOrderController extends Controller
             'order_date.required'          => 'Tanggal PO wajib diisi.',
             'expected_date.required'       => 'Tanggal expected delivery wajib diisi.',
             'expected_date.after_or_equal' => 'Tanggal expected delivery harus sama dengan atau setelah tanggal PO.',
+            'discount_percent.numeric'     => 'Diskon header (%) harus berupa angka.',
+            'discount_percent.min'         => 'Diskon header (%) minimal 0%.',
+            'discount_percent.max'         => 'Diskon header (%) maksimal 100%.',
         ]);
 
         $isAsset = $order->isAsset();
@@ -292,8 +308,15 @@ class PurchaseOrderController extends Controller
             $subtotal += $lineSubtotal - $disc;
         }
 
-        $discountHeader = (float) ($request->discount_amount ?? 0);
-        if ($discountHeader > $subtotal) {
+        $discountPercent = round((float) ($request->input('discount_percent') ?? 0), 2);
+        if ($discountPercent > 0) {
+            $discountHeader = min(round($subtotal, 2), round($subtotal * ($discountPercent / 100), 2));
+        } else {
+            $discountPercent = 0;
+            $discountHeader = (float) ($request->input('discount_amount') ?? 0);
+        }
+
+        if ($discountHeader > round($subtotal, 2)) {
             return back()
                 ->withErrors([
                     'discount_amount' => 'Diskon header (Rp ' . number_format($discountHeader, 0, ',', '.') . ') tidak boleh melebihi subtotal item (Rp ' . number_format($subtotal, 0, ',', '.') . ').'
@@ -301,7 +324,7 @@ class PurchaseOrderController extends Controller
                 ->withInput();
         }
 
-        DB::transaction(function () use ($request, $order, $items, $subtotal, $discountHeader, $isAsset) {
+        DB::transaction(function () use ($request, $order, $items, $subtotal, $discountPercent, $discountHeader, $isAsset) {
             $order->items()->delete();
 
             // Konsisten dengan PurchaseInvoiceService: gunakan 0 desimal bila
@@ -312,10 +335,11 @@ class PurchaseOrderController extends Controller
             $totalAmount     = round($taxableAmount + $taxAmount, $dec);
 
             $order->update([
-                'supplier_id'    => $request->supplier_id,
-                'order_date'     => $request->order_date,
-                'expected_date'  => $request->expected_date,
-                'discount_amount'=> $discountHeader,
+                'supplier_id'      => $request->supplier_id,
+                'order_date'       => $request->order_date,
+                'expected_date'    => $request->expected_date,
+                'discount_percent' => $discountPercent,
+                'discount_amount'  => $discountHeader,
                 'tax_rate'       => $request->tax_rate,
                 'tax_amount'     => $taxAmount,
                 'total_amount'   => $totalAmount,
@@ -548,6 +572,12 @@ class PurchaseOrderController extends Controller
     private function sanitizeOrderInputs(Request $request): void
     {
         $mergeData = [];
+        if ($request->has('discount_percent') && $request->discount_percent !== null && $request->discount_percent !== '') {
+            $cleanedPct = str_replace(',', '.', trim((string) $request->discount_percent));
+            if (is_numeric($cleanedPct)) {
+                $mergeData['discount_percent'] = (float) $cleanedPct;
+            }
+        }
         if ($request->has('discount_amount')) {
             $cleaned = str_replace(['.', ','], ['', '.'], (string)$request->discount_amount);
             $mergeData['discount_amount'] = is_numeric($cleaned) ? (float)$cleaned : 0;

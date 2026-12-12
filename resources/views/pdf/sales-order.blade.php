@@ -160,7 +160,7 @@
                     @endif
                     @if(($order->discount_amount ?? 0) > 0)
                     <tr>
-                        <td class="tot-label tot-discount">Diskon Header:</td>
+                        <td class="tot-label tot-discount">Diskon Header{{ ($order->discount_percent ?? 0) > 0 ? ' (' . fmt_pct($order->discount_percent) . '%)' : '' }}:</td>
                         <td class="tot-value tot-discount">- Rp {{ number_format($order->discount_amount, 0, ',', '.') }}</td>
                     </tr>
                     @endif
