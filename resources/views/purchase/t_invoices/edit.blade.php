@@ -48,9 +48,24 @@
                 <h3>Parameter Faktur</h3>
             </div>
             <div class="card-body">
-                <div class="form-row form-row-2">
+                <div class="form-row form-row-3">
                     <div class="form-group">
-                        <label for="supplier_invoice_number" class="form-label">No. Faktur / Nota dari Supplier</label>
+                        <label class="form-label">No. Faktur Pembelian / PI <span style="font-size:11px; color:var(--text-secondary); font-weight:500;">(Otomatis)</span></label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            value="{{ $invoice->invoice_number }}"
+                            readonly
+                            disabled
+                            style="background:#f8fafc; color:#334155; font-weight:600; cursor:not-allowed;"
+                        >
+                        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
+                            Digenerate otomatis urut oleh sistem (tidak dapat diubah manual).
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="supplier_invoice_number" class="form-label">No. Faktur / Nota dari Supplier <span style="font-size:11px; color:var(--text-secondary); font-weight:500;">(Opsional)</span></label>
                         <input 
                             type="text" 
                             name="supplier_invoice_number" 
@@ -62,6 +77,9 @@
                         @error('supplier_invoice_number')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
+                            Nomor referensi faktur fisik dari vendor (opsional).
+                        </div>
                     </div>
 
                     <div class="form-group">

@@ -117,7 +117,9 @@ class PurchaseInvoiceController extends Controller
             $missingInterfaces[] = 'var_belumtertagih';
         }
 
-        return view('purchase.invoices.create', compact('orders', 'availableReceipts', 'selectedPoId', 'selectedGrnId', 'ordersData', 'missingInterfaces'));
+        $nextInvoiceNumber = $this->purchaseInvoiceService->generateNumber();
+
+        return view('purchase.invoices.create', compact('orders', 'availableReceipts', 'selectedPoId', 'selectedGrnId', 'ordersData', 'missingInterfaces', 'nextInvoiceNumber'));
     }
 
     public function store(Request $request): RedirectResponse

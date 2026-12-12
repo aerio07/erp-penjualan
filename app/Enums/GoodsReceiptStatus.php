@@ -15,7 +15,7 @@ enum GoodsReceiptStatus: string
         return match ($this) {
             self::Draft           => 'Draft',
             self::WaitingApproval => 'In Approve',
-            self::Confirmed       => 'Approve',
+            self::Confirmed       => 'Posted',
             self::Revised         => 'Need Revision',
             self::Rejected        => 'Rejected',
         };

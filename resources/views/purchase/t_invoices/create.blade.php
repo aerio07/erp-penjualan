@@ -83,10 +83,17 @@
                         </div>
                     </div>
 
-                    <div class="form-row form-row-2">
+                    <div class="form-row form-row-3">
                         <div class="form-group">
-                            <label class="form-label">No. Faktur Supplier</label>
-                            <input type="text" name="supplier_invoice_number" value="{{ old('supplier_invoice_number') }}" class="form-control" placeholder="INV/SUP/2026/001">
+                            <label class="form-label">No. Faktur Pembelian / PI <span style="font-size:11px; color:var(--text-secondary); font-weight:500;">(Otomatis)</span></label>
+                            <input type="text" value="{{ $nextInvoiceNumber ?? 'Auto-generate' }}" class="form-control" readonly disabled style="background:#f8fafc; color:#334155; font-weight:600; cursor:not-allowed;">
+                            <small style="color:var(--text-secondary); font-size:11.5px;">Nomor transaksi PI digenerate otomatis urut oleh sistem.</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">No. Faktur / Nota dari Supplier <span style="font-size:11px; color:var(--text-secondary); font-weight:500;">(Opsional)</span></label>
+                            <input type="text" name="supplier_invoice_number" value="{{ old('supplier_invoice_number') }}" class="form-control" placeholder="Contoh: INV/SUP/2026/001">
+                            <small style="color:var(--text-secondary); font-size:11.5px;">Nomor referensi faktur fisik dari vendor (ketik manual jika ada).</small>
                         </div>
 
                         <div class="form-group">

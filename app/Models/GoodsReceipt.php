@@ -73,13 +73,19 @@ class GoodsReceipt extends Model
         return $this->status === GoodsReceiptStatus::Rejected;
     }
 
-    public function canSubmitApproval(): bool
+    public function canPost(): bool
     {
         return in_array($this->status, [
             GoodsReceiptStatus::Draft,
+            GoodsReceiptStatus::WaitingApproval,
             GoodsReceiptStatus::Revised,
             GoodsReceiptStatus::Rejected,
         ]);
+    }
+
+    public function canSubmitApproval(): bool
+    {
+        return $this->canPost();
     }
 
     public function purchaseOrder(): BelongsTo

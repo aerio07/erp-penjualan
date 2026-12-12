@@ -39,6 +39,7 @@ class PermissionRegistry
     /** Route dengan pola khusus */
     private const OVERRIDES = [
         'accounting.unpost.store'              => 'accounting.unpost.unpost',
+        'purchase.goods-receipts.post'         => 'purchase.goods-receipts.submit',
         'sales.invoices.tax-invoice.update'    => 'sales.invoices.edit',
         'inventory.stock-summary.pdf'          => 'inventory.stock-summary.view',
         'inventory.stock-summary.excel'        => 'inventory.stock-summary.view',

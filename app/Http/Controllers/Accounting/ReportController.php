@@ -1233,72 +1233,135 @@ class ReportController extends Controller
     public function balanceSheet(Request $request): View
     {
         $asOfDate = $request->input('as_of_date', date('Y-m-d'));
+        $showZero = $request->boolean('show_zero', false);
 
-        // Posted Lines up to as_of_date
-        $lines = JournalLine::join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
+        // Posted Lines up to as_of_date dikelompokkan per chart_of_account_id agar tidak bentrok jika ada kode sama
+        $linesByAccountId = JournalLine::join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
             ->join('chart_of_accounts', 'journal_lines.chart_of_account_id', '=', 'chart_of_accounts.id')
             ->where('journal_entries.status', 'posted')
             ->whereDate('journal_entries.entry_date', '<=', $asOfDate)
-            ->selectRaw('chart_of_accounts.code, chart_of_accounts.name, chart_of_accounts.type, SUM(debit) as total_debit, SUM(credit) as total_credit')
-            ->groupBy('chart_of_accounts.code', 'chart_of_accounts.name', 'chart_of_accounts.type')
+            ->selectRaw('journal_lines.chart_of_account_id, chart_of_accounts.code, chart_of_accounts.name, chart_of_accounts.type, SUM(journal_lines.debit) as total_debit, SUM(journal_lines.credit) as total_credit')
+            ->groupBy('journal_lines.chart_of_account_id', 'chart_of_accounts.code', 'chart_of_accounts.name', 'chart_of_accounts.type')
             ->get()
-            ->keyBy('code');
+            ->keyBy('chart_of_account_id');
 
-        // --- ASET (Dinamis seluruh CoA tipe asset) ---
-        $assetAccounts = ChartOfAccount::where('type', 'asset')->where('is_active', true)->orderBy('code')->get();
-        $assets = $assetAccounts->map(function ($acc) use ($lines) {
-            $l      = $lines->get($acc->code);
-            $debit  = $l ? (float) $l->total_debit : 0;
-            $credit = $l ? (float) $l->total_credit : 0;
+        $postedAccountIds = $linesByAccountId->keys()->all();
 
-            // Akun kontra aset (seperti Akumulasi Penyusutan 1-2900) bersaldo normal kredit (mengurangi total aset)
-            $isContra = ($acc->code === '1-2900' || $acc->normal_balance === 'credit');
-            $balance  = $isContra ? ($debit - $credit) : ($debit - $credit);
+        $loadTypeAccounts = function (string $type) use ($postedAccountIds) {
+            return ChartOfAccount::where('type', $type)
+                ->where(function ($q) use ($postedAccountIds) {
+                    $q->where('is_active', true);
+                    if (!empty($postedAccountIds)) {
+                        $q->orWhereIn('id', $postedAccountIds);
+                    }
+                })
+                ->orderBy('code')
+                ->orderBy('id')
+                ->get();
+        };
+
+        // --- ASET (Dinamis seluruh CoA tipe asset, termasuk akun non-aktif yang masih memiliki saldo historis) ---
+        $allAssets = $loadTypeAccounts('asset')->map(function ($acc) use ($linesByAccountId) {
+            $l      = $linesByAccountId->get($acc->id);
+            $debit  = $l ? (float) $l->total_debit : 0.0;
+            $credit = $l ? (float) $l->total_credit : 0.0;
+
+            // Akun kontra aset (mis. Akumulasi Penyusutan) bersaldo kredit -> debit - credit bernilai negatif (mengurangi total aset)
+            $isContra = ($acc->normal_balance === 'credit' || str_starts_with((string) $acc->code, '1-2900') || str_starts_with((string) $acc->code, '103'));
+            $balance  = round($debit - $credit, 2);
 
             return [
+                'id'        => $acc->id,
                 'code'      => $acc->code,
                 'name'      => $acc->name,
                 'balance'   => $balance,
                 'is_contra' => $isContra,
+                'is_active' => (bool) $acc->is_active,
             ];
         });
-        $totalAssets = $assets->sum('balance');
+        $totalAssets = round((float) $allAssets->sum('balance'), 2);
+        $assets = $showZero
+            ? $allAssets->values()
+            : $allAssets->filter(fn ($row) => abs($row['balance']) >= 0.01)->values();
 
         // --- KEWAJIBAN (Dinamis seluruh CoA tipe liability) ---
-        $liabilityAccounts = ChartOfAccount::where('type', 'liability')->where('is_active', true)->orderBy('code')->get();
-        $liabilities = $liabilityAccounts->map(function ($acc) use ($lines) {
-            $l      = $lines->get($acc->code);
-            $debit  = $l ? (float) $l->total_debit : 0;
-            $credit = $l ? (float) $l->total_credit : 0;
+        $allLiabilities = $loadTypeAccounts('liability')->map(function ($acc) use ($linesByAccountId) {
+            $l      = $linesByAccountId->get($acc->id);
+            $debit  = $l ? (float) $l->total_debit : 0.0;
+            $credit = $l ? (float) $l->total_credit : 0.0;
 
             return [
-                'code'    => $acc->code,
-                'name'    => $acc->name,
-                'balance' => $credit - $debit,
+                'id'        => $acc->id,
+                'code'      => $acc->code,
+                'name'      => $acc->name,
+                'balance'   => round($credit - $debit, 2),
+                'is_active' => (bool) $acc->is_active,
             ];
         });
-        $totalLiabilities = $liabilities->sum('balance');
+        $totalLiabilities = round((float) $allLiabilities->sum('balance'), 2);
+        $liabilities = $showZero
+            ? $allLiabilities->values()
+            : $allLiabilities->filter(fn ($row) => abs($row['balance']) >= 0.01)->values();
 
-        // --- EKUITAS ---
-        $ownerCapital = $lines->has('3-1100') ? ($lines->get('3-1100')->total_credit - $lines->get('3-1100')->total_debit) : 0;
-        $retainedEarnings = $lines->has('3-1200') ? ($lines->get('3-1200')->total_credit - $lines->get('3-1200')->total_debit) : 0;
+        // --- EKUITAS (Dinamis seluruh CoA tipe equity: mendukung format 3-xxxx maupun SGF 3xx) ---
+        $allEquities = $loadTypeAccounts('equity')->map(function ($acc) use ($linesByAccountId) {
+            $l      = $linesByAccountId->get($acc->id);
+            $debit  = $l ? (float) $l->total_debit : 0.0;
+            $credit = $l ? (float) $l->total_credit : 0.0;
+
+            return [
+                'id'        => $acc->id,
+                'code'      => $acc->code,
+                'name'      => $acc->name,
+                'balance'   => round($credit - $debit, 2),
+                'is_active' => (bool) $acc->is_active,
+            ];
+        });
+        $equities = $showZero
+            ? $allEquities->values()
+            : $allEquities->filter(fn ($row) => abs($row['balance']) >= 0.01)->values();
+
+        // Kompatibilitas variabel lama untuk test/referensi eksisting
+        $ownerCapital = round((float) $allEquities
+            ->filter(fn ($row) => in_array($row['code'], ['3-1100', '301'], true))
+            ->sum('balance'), 2);
+        $retainedEarnings = round((float) $allEquities
+            ->filter(fn ($row) => in_array($row['code'], ['3-1200', '303'], true))
+            ->sum('balance'), 2);
 
         // Laba / Rugi Berjalan Kumulatif (sampai as_of_date)
-        $totalRevenue = $lines->filter(fn($l) => $l->type === 'revenue')
-            ->sum(fn($l) => $l->total_credit - $l->total_debit);
-        $totalExpense = $lines->filter(fn($l) => $l->type === 'expense')
-            ->sum(fn($l) => $l->total_debit - $l->total_credit);
+        $totalRevenue = round((float) $linesByAccountId->filter(fn ($l) => $l->type === 'revenue')
+            ->sum(fn ($l) => (float) $l->total_credit - (float) $l->total_debit), 2);
+        $totalExpense = round((float) $linesByAccountId->filter(fn ($l) => $l->type === 'expense')
+            ->sum(fn ($l) => (float) $l->total_debit - (float) $l->total_credit), 2);
 
-        $currentProfit = $totalRevenue - $totalExpense;
+        $currentProfit = round($totalRevenue - $totalExpense, 2);
 
-        $totalEquity = $ownerCapital + $retainedEarnings + $currentProfit;
-        $totalLiabilitiesAndEquity = $totalLiabilities + $totalEquity;
-        $isBalanced = abs($totalAssets - $totalLiabilitiesAndEquity) < 0.01;
+        $totalEquityAccounts       = round((float) $allEquities->sum('balance'), 2);
+        $totalEquity               = round($totalEquityAccounts + $currentProfit, 2);
+        $totalLiabilitiesAndEquity = round($totalLiabilities + $totalEquity, 2);
+        $difference                = round($totalAssets - $totalLiabilitiesAndEquity, 2);
+        $isBalanced                = abs($difference) < 0.01;
+
+        // Audit integritas: deteksi jurnal posted yang tidak seimbang hingga as_of_date
+        $unbalancedEntries = JournalEntry::join('journal_lines', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->where('journal_entries.status', 'posted')
+            ->whereDate('journal_entries.entry_date', '<=', $asOfDate)
+            ->groupBy('journal_entries.id', 'journal_entries.entry_number', 'journal_entries.entry_date')
+            ->selectRaw('journal_entries.id, journal_entries.entry_number, journal_entries.entry_date, SUM(journal_lines.debit) as sum_debit, SUM(journal_lines.credit) as sum_credit')
+            ->havingRaw('ABS(SUM(journal_lines.debit) - SUM(journal_lines.credit)) >= 0.01')
+            ->orderBy('journal_entries.entry_date')
+            ->limit(20)
+            ->get();
+
+        $postedEntryCount = JournalEntry::where('status', 'posted')
+            ->whereDate('entry_date', '<=', $asOfDate)
+            ->count();
 
         return view('accounting.reports.balance-sheet', compact(
-            'asOfDate', 'assets', 'totalAssets', 'liabilities', 'totalLiabilities',
-            'ownerCapital', 'retainedEarnings', 'currentProfit', 'totalEquity',
-            'totalLiabilitiesAndEquity', 'isBalanced'
+            'asOfDate', 'showZero', 'assets', 'totalAssets', 'liabilities', 'totalLiabilities',
+            'equities', 'ownerCapital', 'retainedEarnings', 'currentProfit', 'totalEquity',
+            'totalLiabilitiesAndEquity', 'difference', 'isBalanced', 'unbalancedEntries', 'postedEntryCount'
         ));
     }
 

@@ -392,38 +392,64 @@ class GoodsReceiptController extends Controller
             ->with('success', "Draft Penerimaan Barang #{$goodsReceipt->receipt_number} berhasil dihapus.");
     }
 
-    public function submit(GoodsReceipt $goodsReceipt): RedirectResponse
+    /**
+     * Posting langsung Penerimaan Barang (tanpa antrean Menu Approval).
+     * Langsung mencatat stok masuk, jurnal persediaan (DPP setelah diskon),
+     * status PO, draft retur (jika ada reject), dan auto-invoice (jika dicentang).
+     */
+    public function post(GoodsReceipt $goodsReceipt): RedirectResponse
     {
-        if (!in_array($goodsReceipt->status, [GoodsReceiptStatus::Draft, GoodsReceiptStatus::Revised, GoodsReceiptStatus::Rejected])) {
-            return back()->with('error', 'Hanya dokumen berstatus Draft, Revisi, atau Ditolak yang dapat diajukan untuk approval.');
+        if (!$goodsReceipt->canPost()) {
+            return redirect()->route('purchase.goods-receipts.show', $goodsReceipt)
+                ->with('error', 'Penerimaan Barang ini sudah diposting sebelumnya.');
         }
 
-        DB::transaction(function () use ($goodsReceipt) {
-            $goodsReceipt->load(['items.purchaseOrderItem', 'user', 'purchaseOrder']);
+        try {
+            DB::transaction(function () use ($goodsReceipt) {
+                $locked = GoodsReceipt::lockForUpdate()->findOrFail($goodsReceipt->id);
 
-            $goodsReceipt->update([
-                'status'           => GoodsReceiptStatus::WaitingApproval,
-                'rejection_reason' => null,
-            ]);
+                if (!$locked->canPost()) {
+                    throw new \InvalidArgumentException('Penerimaan Barang ini sudah diposting sebelumnya.');
+                }
 
-            $this->approvalService->request(
-                GoodsReceipt::class,
-                $goodsReceipt->id,
-                0,
-                "Penerimaan Barang #{$goodsReceipt->receipt_number} (PO #{$goodsReceipt->purchaseOrder->po_number}) diajukan oleh " . (Auth::user()->name ?? 'User') . "."
-            );
-        });
+                $approverId = Auth::id() ?? 1;
 
-        return redirect()->route('purchase.goods-receipts.index')
-            ->with('success', "Penerimaan Barang {$goodsReceipt->receipt_number} berhasil diajukan. Dokumen kini berada di antrean Menu Approval.");
+                // Selesaikan request approval lama jika dokumen historis masih berstatus waiting_approval
+                $locked->approvalRequests()
+                    ->where('status', 'pending')
+                    ->update([
+                        'status'      => 'approved',
+                        'approver_id' => $approverId,
+                        'approved_at' => now(),
+                    ]);
+
+                $this->processApproval($locked, $approverId);
+            });
+        } catch (PeriodClosedException|\InvalidArgumentException|\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('purchase.goods-receipts.show', $goodsReceipt)
+            ->with('success', "Penerimaan Barang #{$goodsReceipt->receipt_number} berhasil diposting. Stok masuk dan jurnal persediaan telah dicatat.");
     }
 
     /**
-     * Eksekusi final saat Penerimaan Barang disetujui (Approved).
-     * Dipanggil oleh ApprovalController saat approver klik Setujui.
+     * Alias kompatibilitas untuk route lama `purchase.goods-receipts.submit`.
+     */
+    public function submit(GoodsReceipt $goodsReceipt): RedirectResponse
+    {
+        return $this->post($goodsReceipt);
+    }
+
+    /**
+     * Eksekusi final saat Penerimaan Barang diposting (atau disetujui untuk dokumen legacy).
      */
     public function processApproval(GoodsReceipt $goodsReceipt, int $approverId): void
     {
+        if ($goodsReceipt->status === GoodsReceiptStatus::Confirmed) {
+            return;
+        }
+
         if ($goodsReceipt->received_date) {
             app(AccountingPeriodService::class)->assertDateNotLocked($goodsReceipt->received_date);
         }
@@ -436,9 +462,10 @@ class GoodsReceiptController extends Controller
         ]);
 
         $goodsReceipt->update([
-            'status'      => GoodsReceiptStatus::Confirmed,
-            'approved_by' => $approverId,
-            'approved_at' => now(),
+            'status'           => GoodsReceiptStatus::Confirmed,
+            'approved_by'      => $approverId,
+            'approved_at'      => now(),
+            'rejection_reason' => null,
         ]);
 
         $isAssetPo = $goodsReceipt->purchaseOrder?->isAsset() ?? false;

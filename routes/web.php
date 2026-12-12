@@ -127,7 +127,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 
     Route::middleware('permission')->prefix('purchase')->name('purchase.')->group(function () {
-        Route::post('goods-receipts/{goods_receipt}/submit', [GoodsReceiptController::class, 'submit'])->name('goods-receipts.submit');
+        Route::post('goods-receipts/{goods_receipt}/post', [GoodsReceiptController::class, 'post'])->name('goods-receipts.post');
+        Route::post('goods-receipts/{goods_receipt}/submit', [GoodsReceiptController::class, 'post'])->name('goods-receipts.submit');
         Route::resource('goods-receipts', GoodsReceiptController::class);
     });
 

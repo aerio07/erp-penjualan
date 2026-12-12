@@ -20,10 +20,7 @@
         <select name="status" class="form-control filter-select">
             <option value="">Semua Status</option>
             <option value="draft" {{ request('status') === 'draft' ? 'selected' : '' }}>Draft</option>
-            <option value="waiting_approval" {{ request('status') === 'waiting_approval' ? 'selected' : '' }}>Menunggu Approval</option>
-            <option value="confirmed" {{ request('status') === 'confirmed' ? 'selected' : '' }}>Disetujui</option>
-            <option value="revised" {{ request('status') === 'revised' ? 'selected' : '' }}>Perlu Revisi</option>
-            <option value="rejected" {{ request('status') === 'rejected' ? 'selected' : '' }}>Ditolak</option>
+            <option value="confirmed" {{ request('status') === 'confirmed' ? 'selected' : '' }}>Posted</option>
         </select>
 
         <select name="warehouse_id" class="form-control filter-select">

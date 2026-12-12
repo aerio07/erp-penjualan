@@ -4,9 +4,9 @@
 
 @section('content')
 <div class="animate-in" x-data="{ showJournalModal: false }">
-    @if($goodsReceipt->canSubmitApproval())
+    @if($goodsReceipt->canPost())
     @can('purchase.goods-receipts.submit')
-    <form id="form-submit-grn" method="POST" action="{{ route('purchase.goods-receipts.submit', $goodsReceipt) }}" style="display:none;">
+    <form id="form-post-grn" method="POST" action="{{ route('purchase.goods-receipts.post', $goodsReceipt) }}" style="display:none;">
         @csrf
     </form>
     @endcan
@@ -17,20 +17,20 @@
         :subtitle="'Penerimaan untuk PO: ' . ($goodsReceipt->purchaseOrder->po_number ?? '-')"
         :back-url="route('purchase.goods-receipts.index')"
     >
-        @if($goodsReceipt->canSubmitApproval())
+        @if($goodsReceipt->canPost())
         <x-slot:actions>
             @can('purchase.goods-receipts.submit')
             <button type="button" class="btn btn-primary"
-                data-confirm-swal="form-submit-grn"
-                data-swal-title="Ajukan Approval"
-                data-swal-html="Ajukan Penerimaan Barang <strong>{{ $goodsReceipt->receipt_number }}</strong> untuk persetujuan (approval)?<br><span style='font-size:12.5px; color:#64748b;'>Dokumen akan dikirim ke Menu Approval. Stok akan dicatat setelah disetujui.</span>"
+                data-confirm-swal="form-post-grn"
+                data-swal-title="Posting Penerimaan Barang"
+                data-swal-html="Posting Penerimaan Barang <strong>{{ $goodsReceipt->receipt_number }}</strong> sekarang?<br><span style='font-size:12.5px; color:#64748b;'>Stok barang masuk gudang dan jurnal persediaan akan langsung dicatat tanpa perlu approval.</span>"
                 data-swal-icon="question"
                 data-swal-icon-color="#2563eb"
-                data-swal-btn-text="Ya, Ajukan Approval"
-                data-swal-btn-icon="fa-solid fa-paper-plane"
+                data-swal-btn-text="Ya, Posting Sekarang"
+                data-swal-btn-icon="fa-solid fa-check"
                 data-swal-btn-class="btn btn-primary"
             >
-                <i class="fa-solid fa-paper-plane"></i> Ajukan Approval
+                <i class="fa-solid fa-check"></i> Posting
             </button>
             @endcan
         </x-slot:actions>
@@ -60,7 +60,7 @@
                 </div>
                 <div style="color:#b45309; font-size:12.5px; margin-top:8px;">
                     <i class="fa-solid fa-circle-info" style="margin-right:4px;"></i>
-                    Silakan perbaiki data di halaman daftar Penerimaan Barang, lalu klik <strong>"Ajukan Approval"</strong> untuk mengajukan ulang.
+                    Silakan perbaiki data di halaman daftar Penerimaan Barang, lalu klik <strong>"Posting"</strong> untuk mencatat stok dan jurnal.
                 </div>
             </div>
         </div>
@@ -144,7 +144,7 @@
             @if($goodsReceipt->approvedBy)
             <div style="margin-top:16px; padding:10px 14px; background:#ecfdf5; border-radius:8px; font-size:13px; color:#065f46; display:flex; align-items:center; gap:8px;">
                 <i class="fa-solid fa-circle-check" style="color:#059669;"></i>
-                <span>Disetujui oleh <strong>{{ $goodsReceipt->approvedBy->name }}</strong> pada {{ $goodsReceipt->approved_at?->format('d/m/Y H:i') }}</span>
+                <span>Diposting oleh <strong>{{ $goodsReceipt->approvedBy->name }}</strong> pada {{ $goodsReceipt->approved_at?->format('d/m/Y H:i') }}</span>
             </div>
             @endif
 

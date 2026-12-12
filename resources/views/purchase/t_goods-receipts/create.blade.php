@@ -253,7 +253,7 @@
                         Faktur Pembelian (Purchase Invoice) & Jurnal Akuntansi
                     </h3>
                     <p style="margin:4px 0 0 0; font-size:12.5px; color:var(--text-secondary);">
-                        Tentukan apakah penerimaan barang ini langsung diterbitkan tagihan/faktur pembayarannya ke supplier saat disetujui.
+                        Tentukan apakah penerimaan barang ini langsung diterbitkan tagihan/faktur pembayarannya ke supplier saat diposting.
                     </p>
                 </div>
                 <div style="display:inline-flex !important; width:auto !important; flex:0 0 auto !important;">
@@ -278,7 +278,7 @@
                         <div style="display:flex; align-items:center; gap:12px; padding:12px 16px; background:#ecfdf5; border-radius:8px; color:#065f46; font-size:13px;">
                             <i class="fa-solid fa-check-double" style="font-size:18px; flex-shrink:0;"></i>
                             <div>
-                                <strong>Alur Terintegrasi:</strong> Saat penerimaan barang disetujui (Approved), Faktur Pembelian langsung otomatis terbit dan Jurnal Akuntansi (Persediaan, PPN Masukan, dan Hutang Usaha) langsung terposting ke buku besar!
+                                <strong>Alur Terintegrasi:</strong> Saat penerimaan barang diposting (Posted), Faktur Pembelian langsung otomatis terbit dan Jurnal Akuntansi (Persediaan, PPN Masukan, dan Hutang Usaha) langsung terposting ke buku besar!
                             </div>
                         </div>
 
