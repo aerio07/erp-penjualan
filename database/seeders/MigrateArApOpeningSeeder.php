@@ -126,13 +126,16 @@ class MigrateArApOpeningSeeder extends Seeder
     private function importArOpening(string $path, User $adminUser, ?ChartOfAccount $cashAccount): float
     {
         $rows = $this->readCsv($path);
-        $customerMap = [];
-        foreach (Customer::all(['id', 'name']) as $c) {
-            $key = strtoupper(trim($c->name));
-            if (isset($customerMap[$key])) {
-                throw new \RuntimeException("Duplikat nama customer di DB: {$c->name}");
+        $customerByCode = [];
+        foreach (Customer::all(['id', 'code']) as $c) {
+            $codeKey = strtoupper(trim((string) $c->code));
+            if ($codeKey === '') {
+                continue;
             }
-            $customerMap[$key] = $c->id;
+            if (isset($customerByCode[$codeKey])) {
+                throw new \RuntimeException("Duplikat kode customer di DB: {$c->code}");
+            }
+            $customerByCode[$codeKey] = $c->id;
         }
 
         $totalSisa = 0.0;
@@ -141,7 +144,7 @@ class MigrateArApOpeningSeeder extends Seeder
         foreach ($rows as $row) {
             $line = $row['__line'];
             $invNo = trim($row['invoice_number'] ?? '');
-            $custKey = strtoupper(trim($row['customer_name'] ?? ''));
+            $custCodeKey = strtoupper(trim($row['customer_code'] ?? ''));
             $poNo = trim($row['po_number'] ?? '');
             $invDate = $this->validateDate($row['invoice_date'] ?? '', 'invoice_date', $line);
             $dueDate = $this->validateDate($row['due_date'] ?? '', 'due_date', $line);
@@ -154,8 +157,8 @@ class MigrateArApOpeningSeeder extends Seeder
             }
             $seenInvoices[$invNo] = true;
 
-            if (!isset($customerMap[$custKey])) {
-                throw new \RuntimeException("ar_opening.csv baris {$line}: customer '{$row['customer_name']}' tidak ditemukan.");
+            if ($custCodeKey === '' || !isset($customerByCode[$custCodeKey])) {
+                throw new \RuntimeException("ar_opening.csv baris {$line}: customer_code '{$row['customer_code']}' ({$row['customer_name']}) tidak ditemukan di DB.");
             }
             if (abs(($total - $paid) - $sisa) > 0.01) {
                 throw new \RuntimeException("ar_opening.csv baris {$line}: total ({$total}) - paid ({$paid}) != sisa ({$sisa}).");
@@ -169,7 +172,7 @@ class MigrateArApOpeningSeeder extends Seeder
             $so = SalesOrder::firstOrCreate(
                 ['so_number' => $soNumber],
                 [
-                    'customer_id' => $customerMap[$custKey],
+                    'customer_id' => $customerByCode[$custCodeKey],
                     'channel' => 'offline',
                     'user_id' => $adminUser->id,
                     'status' => SalesOrderStatus::Confirmed,
@@ -223,13 +226,16 @@ class MigrateArApOpeningSeeder extends Seeder
     private function importApOpening(string $path, User $adminUser, Warehouse $warehouse, ?ChartOfAccount $cashAccount): float
     {
         $rows = $this->readCsv($path);
-        $supplierMap = [];
-        foreach (Supplier::all(['id', 'name']) as $s) {
-            $key = strtoupper(trim($s->name));
-            if (isset($supplierMap[$key])) {
-                throw new \RuntimeException("Duplikat nama supplier di DB: {$s->name}");
+        $supplierByCode = [];
+        foreach (Supplier::all(['id', 'code']) as $s) {
+            $codeKey = strtoupper(trim((string) $s->code));
+            if ($codeKey === '') {
+                continue;
             }
-            $supplierMap[$key] = $s->id;
+            if (isset($supplierByCode[$codeKey])) {
+                throw new \RuntimeException("Duplikat kode supplier di DB: {$s->code}");
+            }
+            $supplierByCode[$codeKey] = $s->id;
         }
 
         $totalSisa = 0.0;
@@ -238,7 +244,7 @@ class MigrateArApOpeningSeeder extends Seeder
         foreach ($rows as $row) {
             $line = $row['__line'];
             $invNo = trim($row['invoice_number'] ?? '');
-            $supKey = strtoupper(trim($row['supplier_name'] ?? ''));
+            $supCodeKey = strtoupper(trim($row['supplier_code'] ?? ''));
             $invDate = $this->validateDate($row['invoice_date'] ?? '', 'invoice_date', $line);
             $dueDate = $this->validateDate($row['due_date'] ?? '', 'due_date', $line);
             $total = $this->num($row['total_amount'] ?? '', 'total_amount', $line);
@@ -250,8 +256,8 @@ class MigrateArApOpeningSeeder extends Seeder
             }
             $seenInvoices[$invNo] = true;
 
-            if (!isset($supplierMap[$supKey])) {
-                throw new \RuntimeException("ap_opening.csv baris {$line}: supplier '{$row['supplier_name']}' tidak ditemukan.");
+            if ($supCodeKey === '' || !isset($supplierByCode[$supCodeKey])) {
+                throw new \RuntimeException("ap_opening.csv baris {$line}: supplier_code '{$row['supplier_code']}' ({$row['supplier_name']}) tidak ditemukan di DB.");
             }
             if (abs(($total - $paid) - $sisa) > 0.01) {
                 throw new \RuntimeException("ap_opening.csv baris {$line}: total ({$total}) - paid ({$paid}) != sisa ({$sisa}).");
@@ -264,7 +270,7 @@ class MigrateArApOpeningSeeder extends Seeder
             $po = PurchaseOrder::firstOrCreate(
                 ['po_number' => 'PO-' . $invNo],
                 [
-                    'supplier_id' => $supplierMap[$supKey],
+                    'supplier_id' => $supplierByCode[$supCodeKey],
                     'warehouse_id' => $warehouse->id,
                     'user_id' => $adminUser->id,
                     'order_date' => $invDate,
