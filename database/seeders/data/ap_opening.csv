@@ -1,4 +1,4 @@
-﻿"invoice_number","supplier_code","supplier_name","invoice_date","due_date","total_amount","paid_amount","remaining_amount"
+"invoice_number","supplier_code","supplier_name","invoice_date","due_date","total_amount","paid_amount","remaining_amount"
 "PISL26090540","SUP0000001","PT SEJAHTERA LESTARI FARMA","2026-09-22","2026-09-22","115937807.00","10754927.00","105182880.00"
 "PISL26090541","SUP0000001","PT SEJAHTERA LESTARI FARMA","2026-09-22","2026-09-22","186085983.00","0.00","186085983.00"
 "PISL26090542","SUP0000001","PT SEJAHTERA LESTARI FARMA","2026-09-22","2026-09-22","302736789.00","0.00","302736789.00"

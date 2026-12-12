@@ -1,4 +1,4 @@
-﻿"sku","warehouse_code","quantity","unit_cost","movement_date","expired_date","batch_number","notes"
+"sku","warehouse_code","quantity","unit_cost","movement_date","expired_date","batch_number","notes"
 "SL010053","GDG0001","943","12870","2026-12-12","2028-09-01","63449","Saldo Awal Stok Batch Cut-Off 12 Des 2026"
 "SL010054","GDG0001","287","26730","2026-12-12","2029-10-01","64645","Saldo Awal Stok Batch Cut-Off 12 Des 2026"
 "SL010047","GDG0001","736","2747.25","2026-12-12","2028-09-01","63314","Saldo Awal Stok Batch Cut-Off 12 Des 2026"

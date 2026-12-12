@@ -109,12 +109,18 @@ class MigrateStockOpeningSeeder extends Seeder
             throw new \RuntimeException("Gagal membuka file CSV: {$path}");
         }
 
+        // Lewati UTF-8 BOM di awal file sebelum fgetcsv agar tanda kutip kolom pertama tetap terbaca sebagai enclosure
+        $bom = fread($handle, 3);
+        if ($bom !== "\xEF\xBB\xBF") {
+            rewind($handle);
+        }
+
         $header = fgetcsv($handle);
         if (!$header) {
             fclose($handle);
             throw new \RuntimeException("Header CSV kosong: {$path}");
         }
-        $header = array_map(fn ($h) => trim((string) preg_replace('/^\xEF\xBB\xBF/', '', $h)), $header);
+        $header = array_map(fn ($h) => trim((string) preg_replace('/^\xEF\xBB\xBF/', '', $h), " \t\n\r\0\x0B\""), $header);
 
         $rows = [];
         $lineNo = 1;

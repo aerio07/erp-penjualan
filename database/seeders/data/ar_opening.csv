@@ -1,4 +1,4 @@
-﻿"invoice_number","customer_code","customer_name","po_number","invoice_date","due_date","total_amount","paid_amount","remaining_amount"
+"invoice_number","customer_code","customer_name","po_number","invoice_date","due_date","total_amount","paid_amount","remaining_amount"
 "600439","CST0000686","BALUTAN MANDIRI PHARMINDO PT","SOSL26030252","2026-03-30","2026-04-29","51663800.00","997500.00","50666300.00"
 "600441","CST0000686","BALUTAN MANDIRI PHARMINDO PT","SOSL26030251","2026-03-30","2026-04-29","66720000.00","2506000.00","64214000.00"
 "600512","CST0000686","BALUTAN MANDIRI PHARMINDO PT","SOSL26040294","2026-04-09","2026-05-09","38885000.00","7162000.00","31723000.00"
