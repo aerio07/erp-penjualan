@@ -208,7 +208,7 @@ class GoodsReceiptController extends Controller
                     'warehouse_id'           => $headerWarehouseId,
                     'qty_received'           => $qtyGood,
                     'qty_rejected'           => $qtyRejected,
-                    'unit_cost'              => $poItem->unit_price,
+                    'unit_cost'              => $this->journalService->calculatePoItemNetUnitCost($po, $poItem),
                     'condition'              => $itemData['condition'] ?? 'Good',
                     'shortage_reason'        => $shortageReason,
                 ]);
@@ -365,7 +365,7 @@ class GoodsReceiptController extends Controller
                     'warehouse_id'           => $headerWarehouseId,
                     'qty_received'           => $qtyGood,
                     'qty_rejected'           => $qtyRejected,
-                    'unit_cost'              => $poItem->unit_price,
+                    'unit_cost'              => $this->journalService->calculatePoItemNetUnitCost($po, $poItem),
                     'condition'              => $itemData['condition'] ?? 'Good',
                     'shortage_reason'        => $shortageReason,
                 ]);

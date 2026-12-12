@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\GoodsReceiptStatus;
+use App\Enums\PurchaseOrderStatus;
 use App\Models\AppInterface;
 use App\Models\AssetDepreciationSchedule;
 use App\Models\AssetDisposal;
@@ -14,6 +16,8 @@ use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\PurchaseInvoice;
 use App\Models\PurchaseInvoiceItem;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
 use App\Models\PurchasePayment;
 use App\Models\PurchaseReturn;
 use App\Models\SalesInvoice;
@@ -132,14 +136,12 @@ class JournalService
             return $existing;
         }
 
-        $goodsReceipt->loadMissing(['purchaseOrder', 'items']);
+        $goodsReceipt->loadMissing(['purchaseOrder.items.goodsReceiptItems', 'items.purchaseOrderItem']);
         if ($goodsReceipt->purchaseOrder?->isAsset()) {
             return null;
         }
 
-        $totalValue = round((float) $goodsReceipt->items->sum(
-            fn ($item) => (float) $item->qty_received * (float) $item->unit_cost
-        ), 2);
+        $totalValue = $this->calculateGoodsReceiptInventoryValue($goodsReceipt);
 
         if ($totalValue <= 0) {
             return null;
@@ -171,6 +173,155 @@ class JournalService
         );
 
         return $this->postEntry($entry);
+    }
+
+    /**
+     * Hitung harga satuan neto (setelah diskon item & prorata diskon header PO, sebelum pajak)
+     * untuk acuan HPP / stok masuk pada Penerimaan Barang.
+     */
+    public function calculatePoItemNetUnitCost(PurchaseOrder $po, PurchaseOrderItem $poItem): float
+    {
+        $po->loadMissing('items');
+
+        $totalOrderSubtotal = (float) $po->items->sum('subtotal');
+        $poTotalAmount = (float) ($po->total_amount ?? 0);
+        $poTotalTax = (float) ($po->tax_amount ?? 0);
+        $headerDiscountAmount = (float) ($po->discount_amount ?? 0);
+
+        $poDpp = $poTotalAmount > 0
+            ? max(0.0, round($poTotalAmount - $poTotalTax, 2))
+            : max(0.0, round($totalOrderSubtotal - $headerDiscountAmount, 2));
+
+        $unitAfterItemDisc = (float) $poItem->unit_price * (1 - ((float) ($poItem->discount_percent ?? 0) / 100));
+
+        if ($totalOrderSubtotal > 0) {
+            $ratio = min(1.0, max(0.0, $poDpp / $totalOrderSubtotal));
+            return round($unitAfterItemDisc * $ratio, 2);
+        }
+
+        return round($unitAfterItemDisc, 2);
+    }
+
+    /**
+     * Hitung nilai total persediaan (DPP neto: total - pajak, setelah diskon item & prorata diskon header PO)
+     * untuk jurnal Penerimaan Barang, konsisten dengan PurchaseInvoiceService.
+     */
+    public function calculateGoodsReceiptInventoryValue(GoodsReceipt $goodsReceipt): float
+    {
+        $goodsReceipt->loadMissing(['purchaseOrder.items.goodsReceiptItems', 'items.purchaseOrderItem']);
+        $po = $goodsReceipt->purchaseOrder;
+
+        if (!$po) {
+            return round((float) $goodsReceipt->items->sum(
+                fn ($item) => (float) $item->qty_received * (float) $item->unit_cost
+            ), 2);
+        }
+
+        $subtotalGrn = $this->computeGrnItemsNetSubtotal($goodsReceipt);
+        if ($subtotalGrn <= 0) {
+            return 0.0;
+        }
+
+        $totalOrderSubtotal = (float) $po->items->sum('subtotal');
+        $poTotalTax = (float) ($po->tax_amount ?? 0);
+        $poTotalAmount = (float) ($po->total_amount ?? 0);
+        $headerDiscountAmount = (float) ($po->discount_amount ?? 0);
+
+        $poDpp = $poTotalAmount > 0
+            ? max(0.0, round($poTotalAmount - $poTotalTax, 2))
+            : max(0.0, round($totalOrderSubtotal - $headerDiscountAmount, 2));
+
+        if ($headerDiscountAmount <= 0 && $totalOrderSubtotal > $poDpp) {
+            $headerDiscountAmount = round($totalOrderSubtotal - $poDpp, 2);
+        }
+
+        if ($totalOrderSubtotal <= 0) {
+            return $poDpp > 0 ? $poDpp : round($subtotalGrn, 2);
+        }
+
+        $isIntegerRupiah = (round($poTotalTax) == $poTotalTax)
+            && (round($totalOrderSubtotal) == $totalOrderSubtotal)
+            && (round($headerDiscountAmount) == $headerDiscountAmount);
+        $dec = $isIntegerRupiah ? 0 : 2;
+
+        $otherGrns = GoodsReceipt::with('items.purchaseOrderItem')
+            ->where('purchase_order_id', $po->id)
+            ->where('id', '!=', $goodsReceipt->id)
+            ->where('status', '!=', GoodsReceiptStatus::Rejected->value)
+            ->get();
+
+        $otherPostedJournals = JournalEntry::with('lines')
+            ->where('reference_type', GoodsReceipt::class)
+            ->whereIn('reference_id', $otherGrns->pluck('id'))
+            ->where('status', 'posted')
+            ->get()
+            ->keyBy('reference_id');
+
+        $usedGrnSubtotal = 0.0;
+        $usedHeaderDiscount = 0.0;
+        $otherUnjournaledGrnsCount = 0;
+
+        foreach ($otherGrns as $otherGrn) {
+            $otherBaseSubtotal = $this->computeGrnItemsNetSubtotal($otherGrn);
+            $postedEntry = $otherPostedJournals->get($otherGrn->id);
+
+            if (!$postedEntry) {
+                if (!($otherGrn->status === GoodsReceiptStatus::Confirmed && $otherBaseSubtotal <= 0)) {
+                    $otherUnjournaledGrnsCount++;
+                }
+                continue;
+            }
+
+            $otherPostedDpp = (float) $postedEntry->lines->sum('debit');
+            $usedGrnSubtotal += $otherBaseSubtotal;
+            $usedHeaderDiscount += max(0.0, round($otherBaseSubtotal - $otherPostedDpp, 2));
+        }
+
+        $poFullyReceived = $po->items->every(function ($item) {
+            return ($item->qty_received + $item->qty_rejected) >= $item->qty_ordered;
+        });
+
+        $isLastGrnForPo = ($otherUnjournaledGrnsCount === 0) && (
+            $poFullyReceived
+            || $po->status === PurchaseOrderStatus::Done
+            || round($subtotalGrn + $usedGrnSubtotal, 2) >= round($totalOrderSubtotal, 2)
+        );
+
+        if ($isLastGrnForPo && $usedGrnSubtotal <= 0 && round($subtotalGrn, 2) === round($totalOrderSubtotal, 2) && $poTotalAmount > 0) {
+            return max(0.0, round($poTotalAmount - $poTotalTax, $dec));
+        }
+
+        if ($isLastGrnForPo && $headerDiscountAmount > 0) {
+            $proratedHeaderDiscount = max(0.0, round($headerDiscountAmount - $usedHeaderDiscount, $dec));
+        } else {
+            $proratedHeaderDiscount = round(($subtotalGrn / $totalOrderSubtotal) * $headerDiscountAmount, $dec);
+        }
+
+        return max(0.0, round($subtotalGrn - $proratedHeaderDiscount, $dec));
+    }
+
+    /**
+     * Hitung subtotal item LPB setelah diskon item (sebelum prorata diskon header PO & pajak).
+     */
+    private function computeGrnItemsNetSubtotal(GoodsReceipt $grn): float
+    {
+        $subtotal = 0.0;
+        foreach ($grn->items as $grnItem) {
+            $qty = (int) $grnItem->qty_received;
+            if ($qty <= 0) {
+                continue;
+            }
+            $poItem = $grnItem->purchaseOrderItem;
+            if ($poItem) {
+                $lineBase = $qty * (float) $poItem->unit_price;
+                $disc = $lineBase * ((float) ($poItem->discount_percent ?? 0) / 100);
+                $subtotal += ($lineBase - $disc);
+            } else {
+                $subtotal += $qty * (float) $grnItem->unit_cost;
+            }
+        }
+
+        return $subtotal;
     }
 
     /**
