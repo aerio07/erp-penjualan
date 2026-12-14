@@ -1232,8 +1232,63 @@ class ReportController extends Controller
      */
     public function balanceSheet(Request $request): View
     {
-        $asOfDate = $request->input('as_of_date', date('Y-m-d'));
+        return view('accounting.reports.balance-sheet', $this->balanceSheetData($request));
+    }
+
+    public function balanceSheetPdf(Request $request)
+    {
+        if (!$request->filled('as_of_date')) {
+            return redirect()->route('accounting.reports.balance-sheet')
+                ->with('error', 'Silakan isi Per Tanggal (As of Date) terlebih dahulu.');
+        }
+
+        $data = $this->balanceSheetData($request, true);
+        $filename = "Laporan-Neraca-{$data['asOfDate']}";
+
+        return $this->streamPdf('pdf.accounting-balance-sheet', $data, $filename, 'a4', 'portrait');
+    }
+
+    public function balanceSheetExcel(Request $request)
+    {
+        if (!$request->filled('as_of_date')) {
+            return redirect()->route('accounting.reports.balance-sheet')
+                ->with('error', 'Silakan isi Per Tanggal (As of Date) terlebih dahulu.');
+        }
+
+        $data = $this->balanceSheetData($request, true);
+        $filename = "Laporan-Neraca-{$data['asOfDate']}.xlsx";
+        $html = view('accounting.reports.balance-sheet-excel', $data)->render();
+
+        return app(XlsxExportService::class)->downloadFromHtml($html, $filename, 'Laporan Neraca');
+    }
+
+    private function balanceSheetData(Request $request, bool $forceLoad = false): array
+    {
+        $asOfDate = (string) $request->input('as_of_date', '');
         $showZero = $request->boolean('show_zero', false);
+        $hasViewed = $forceLoad || ($request->boolean('view') && $asOfDate !== '');
+
+        if (!$hasViewed) {
+            return [
+                'hasViewed'                 => false,
+                'asOfDate'                  => $asOfDate,
+                'showZero'                  => $showZero,
+                'assets'                    => collect(),
+                'totalAssets'               => 0.0,
+                'liabilities'               => collect(),
+                'totalLiabilities'          => 0.0,
+                'equities'                  => collect(),
+                'ownerCapital'              => 0.0,
+                'retainedEarnings'          => 0.0,
+                'currentProfit'             => 0.0,
+                'totalEquity'               => 0.0,
+                'totalLiabilitiesAndEquity' => 0.0,
+                'difference'                => 0.0,
+                'isBalanced'                => true,
+                'unbalancedEntries'         => collect(),
+                'postedEntryCount'          => 0,
+            ];
+        }
 
         // Posted Lines up to as_of_date dikelompokkan per chart_of_account_id agar tidak bentrok jika ada kode sama
         $linesByAccountId = JournalLine::join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
@@ -1358,11 +1413,11 @@ class ReportController extends Controller
             ->whereDate('entry_date', '<=', $asOfDate)
             ->count();
 
-        return view('accounting.reports.balance-sheet', compact(
-            'asOfDate', 'showZero', 'assets', 'totalAssets', 'liabilities', 'totalLiabilities',
+        return compact(
+            'hasViewed', 'asOfDate', 'showZero', 'assets', 'totalAssets', 'liabilities', 'totalLiabilities',
             'equities', 'ownerCapital', 'retainedEarnings', 'currentProfit', 'totalEquity',
             'totalLiabilitiesAndEquity', 'difference', 'isBalanced', 'unbalancedEntries', 'postedEntryCount'
-        ));
+        );
     }
 
     /**

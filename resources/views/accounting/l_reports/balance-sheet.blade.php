@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title', 'Neraca Keuangan')
-@section('page-title', 'Neraca Keuangan')
+@section('title', 'Laporan Neraca')
+@section('page-title', 'Laporan Neraca')
 
 @section('content')
 @php
@@ -10,48 +10,128 @@
         return number_format($num, $dec, ',', '.');
     };
 @endphp
-<div class="animate-in flex flex-col gap-6">
-    <x-page-header title="Neraca Keuangan" subtitle="Posisi Aset, Kewajiban, dan Modal perusahaan pada titik waktu tertentu">
-        <x-slot:actions>
-            <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">
-                <i class="fa-solid fa-print"></i> Cetak Laporan
-            </button>
-        </x-slot:actions>
-    </x-page-header>
+<div class="animate-in flex flex-col gap-6" x-data="{
+    errorMsg: '',
+    getValues() {
+        const form = this.$refs.filterForm;
+        return {
+            asOfDate: form?.querySelector('[name=as_of_date]')?.value || '',
+            showZero: form?.querySelector('[name=show_zero]')?.checked ? '1' : '0',
+        };
+    },
+    validateInputs() {
+        const { asOfDate } = this.getValues();
+        if (!asOfDate) {
+            this.errorMsg = 'Per Tanggal (As of Date) wajib diisi terlebih dahulu.';
+            return false;
+        }
+        this.errorMsg = '';
+        return true;
+    },
+    get queryParams() {
+        const { asOfDate, showZero } = this.getValues();
+        return new URLSearchParams({
+            as_of_date: asOfDate,
+            show_zero: showZero,
+        }).toString();
+    },
+    submitView(e) {
+        if (!this.validateInputs()) {
+            e.preventDefault();
+            return false;
+        }
+        return true;
+    },
+    exportPdf() {
+        if (!this.validateInputs()) return;
+        window.open('{{ route('accounting.reports.balance-sheet.pdf') }}?' + this.queryParams, '_blank');
+    },
+    exportExcel() {
+        if (!this.validateInputs()) return;
+        window.location.href = '{{ route('accounting.reports.balance-sheet.excel') }}?' + this.queryParams;
+    }
+}">
+    <div class="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1>Laporan Neraca</h1>
+            <p>Posisi Aset, Kewajiban, dan Ekuitas perusahaan per tanggal tertentu</p>
+        </div>
+    </div>
 
-    {{-- Filter Form --}}
+    @if(session('error'))
+    <div class="alert alert-danger" style="margin-bottom: 0; display: flex; align-items: center; gap: 10px;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 18px;"></i>
+        <div>{{ session('error') }}</div>
+    </div>
+    @endif
+
+    {{-- Filter Card --}}
     <div class="card mb-0">
-        <div class="card-body p-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="card-header">
+            <h3>Filter Laporan Neraca</h3>
+        </div>
+        <div class="card-body">
             @can('accounting.reports.balance-sheet.view')
-            <form method="GET" action="{{ route('accounting.reports.balance-sheet') }}" class="flex flex-col sm:flex-row sm:items-end gap-3 w-full sm:w-auto">
-                <div class="w-full sm:w-56">
-                    <label class="form-label">Per Tanggal (As of Date)</label>
-                    <input type="date" name="as_of_date" value="{{ $asOfDate }}" class="form-control" onchange="this.form.submit()">
+            <form x-ref="filterForm" method="GET" action="{{ route('accounting.reports.balance-sheet') }}" @submit="submitView($event)">
+                <input type="hidden" name="view" value="1">
+
+                <div class="form-row form-row-2" style="margin-bottom: 18px; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <label class="form-label" style="width: 110px !important; margin-bottom: 0 !important; flex-shrink: 0;">Per Tanggal <span style="color:#ef4444; font-weight:700;">*</span></label>
+                        <input type="date" name="as_of_date" value="{{ $asOfDate ?: date('Y-m-d') }}" class="form-control" style="height: 40px !important; flex: 1;" title="Per Tanggal (As of Date)">
+                    </div>
+                    <div style="display: flex; align-items: center;">
+                        <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--text-secondary); user-select:none;">
+                            <input type="checkbox" name="show_zero" value="1" {{ !empty($showZero) ? 'checked' : '' }} style="width:16px; height:16px; accent-color:var(--primary);">
+                            <span>Tampilkan akun bersaldo 0</span>
+                        </label>
+                    </div>
                 </div>
-                <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--text-secondary); padding-bottom:8px; user-select:none;">
-                    <input type="checkbox" name="show_zero" value="1" {{ !empty($showZero) ? 'checked' : '' }} onchange="this.form.submit()" style="width:16px; height:16px; accent-color:var(--primary);">
-                    <span>Tampilkan akun bersaldo 0</span>
-                </label>
-                <div class="w-full sm:w-auto">
-                    <button type="submit" class="btn btn-primary w-full sm:w-auto">
-                        <i class="fa-solid fa-filter"></i> Tampilkan
+
+                <template x-if="errorMsg">
+                    <div style="margin-bottom: 14px; padding: 10px 14px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; color: #b91c1c; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span x-text="errorMsg"></span>
+                    </div>
+                </template>
+
+                <hr style="border:none; border-top:1px solid var(--border); margin: 0 0 18px 0;">
+
+                {{-- 4 Action Buttons Centered --}}
+                <div class="flex flex-wrap justify-center items-center gap-3">
+                    <button type="submit" class="btn btn-primary" style="height:40px; padding:0 18px; font-weight:600;">
+                        <i class="fa-solid fa-eye"></i> View Report
                     </button>
+                    <button type="button" @click="exportPdf()" class="btn btn-danger" style="height:40px; padding:0 18px; font-weight:600;">
+                        <i class="fa-solid fa-file-pdf"></i> Export to PDF
+                    </button>
+                    <button type="button" @click="exportExcel()" class="btn btn-success" style="height:40px; padding:0 18px; font-weight:600; background:#16a34a; color:#fff; border-color:#16a34a;">
+                        <i class="fa-solid fa-file-excel"></i> Export to Excel
+                    </button>
+                    <a href="{{ route('accounting.reports.balance-sheet') }}" class="btn btn-secondary" style="height:40px; padding:0 18px; font-weight:600; display:inline-flex; align-items:center;">
+                        <i class="fa-solid fa-rotate-left"></i> Clear
+                    </a>
                 </div>
             </form>
             @endcan
-
-            <div>
-                @if($isBalanced)
-                    <span class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-800 text-sm font-bold shadow-sm">
-                        <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i> BALANCED (Aset = Kewajiban + Ekuitas)
-                    </span>
-                @else
-                    <span class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-sm font-bold shadow-sm">
-                        <i class="fa-solid fa-triangle-exclamation text-rose-600 text-base"></i> UNBALANCED! Selisih: {{ $fmtBs(abs($difference ?? ($totalAssets - $totalLiabilitiesAndEquity))) }}
-                    </span>
-                @endif
-            </div>
         </div>
+    </div>
+
+    @if($hasViewed)
+    {{-- Status Keseimbangan --}}
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div style="font-size:13px; color:var(--text-secondary);">
+            Posisi Per Tanggal: <strong>{{ \Carbon\Carbon::parse($asOfDate)->format('d/m/Y') }}</strong>
+        </div>
+        @if($isBalanced)
+            <span class="badge badge-done" style="padding: 6px 12px; font-size: 12px;">
+                <i class="fa-solid fa-circle-check" style="margin-right:4px;"></i> BALANCED (Aset = Kewajiban + Ekuitas)
+            </span>
+        @else
+            <span class="badge badge-cancelled" style="padding: 6px 12px; font-size: 12px;">
+                <i class="fa-solid fa-triangle-exclamation" style="margin-right:4px;"></i> UNBALANCED! Selisih: {{ $fmtBs(abs($difference ?? ($totalAssets - $totalLiabilitiesAndEquity))) }}
+            </span>
+        @endif
     </div>
 
     @if(isset($unbalancedEntries) && $unbalancedEntries->isNotEmpty())
@@ -65,7 +145,7 @@
                 <ul style="margin:6px 0 0 18px; padding:0;">
                     @foreach($unbalancedEntries as $ue)
                     <li>
-                        <strong>{{ $ue->entry_number }}</strong> ({{ \Carbon\Carbon::parse($ue->entry_date)->format('d/m/Y') }}) — Debit: Rp {{ $fmtBs($ue->sum_debit) }}, Kredit: Rp {{ $fmtBs($ue->sum_credit) }}, Selisih: Rp {{ $fmtBs(abs((float)$ue->sum_debit - (float)$ue->sum_credit)) }}
+                        <strong>{{ $ue->entry_number }}</strong> ({{ \Carbon\Carbon::parse($ue->entry_date)->format('d/m/Y') }}) — Debit: {{ $fmtBs($ue->sum_debit) }}, Kredit: {{ $fmtBs($ue->sum_credit) }}, Selisih: {{ $fmtBs(abs((float)$ue->sum_debit - (float)$ue->sum_credit)) }}
                     </li>
                     @endforeach
                 </ul>
@@ -74,7 +154,7 @@
     </div>
     @endif
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <div class="grid grid-1 lg:grid-cols-2 gap-6 items-start">
         {{-- SISI ASET --}}
         <div class="card">
             <div class="card-header" style="background:#f8fafc; border-bottom:2px solid var(--primary);">
@@ -113,7 +193,7 @@
                     </tbody>
                     <tfoot>
                         <tr style="background:#eff6ff; font-size:15px; font-weight:800; border-top:2px solid var(--primary);">
-                            <td>TOTAL ASET:</td>
+                            <td>TOTAL ASET</td>
                             <td style="text-align:right; color:var(--primary);">
                                 {{ $fmtBs($totalAssets) }}
                             </td>
@@ -163,7 +243,7 @@
                         </tbody>
                         <tfoot>
                             <tr style="background:#fef2f2; font-size:14px; font-weight:700;">
-                                <td>TOTAL KEWAJIBAN:</td>
+                                <td>TOTAL KEWAJIBAN</td>
                                 <td style="text-align:right; color:var(--danger);">
                                     {{ $fmtBs($totalLiabilities) }}
                                 </td>
@@ -214,13 +294,13 @@
                         </tbody>
                         <tfoot>
                             <tr style="background:#f0fdf4; font-size:14px; font-weight:700;">
-                                <td>TOTAL EKUITAS:</td>
+                                <td>TOTAL EKUITAS</td>
                                 <td style="text-align:right; color:var(--success);">
                                     {{ $fmtBs($totalEquity) }}
                                 </td>
                             </tr>
                             <tr style="background:#e0f2fe; font-size:15px; font-weight:800; border-top:2px solid var(--primary);">
-                                <td>TOTAL KEWAJIBAN + EKUITAS:</td>
+                                <td>TOTAL KEWAJIBAN + EKUITAS</td>
                                 <td style="text-align:right; color:var(--primary);">
                                     {{ $fmtBs($totalLiabilitiesAndEquity) }}
                                 </td>
@@ -231,5 +311,6 @@
             </div>
         </div>
     </div>
+    @endif
 </div>
 @endsection

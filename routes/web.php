@@ -324,6 +324,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('profit-loss/excel', [ReportController::class, 'profitLossExcel'])->name('profit-loss.excel');
             Route::get('gross-profit', [ReportController::class, 'grossProfit'])->name('gross-profit');
             Route::get('balance-sheet', [ReportController::class, 'balanceSheet'])->name('balance-sheet');
+            Route::get('balance-sheet/pdf', [ReportController::class, 'balanceSheetPdf'])->name('balance-sheet.pdf');
+            Route::get('balance-sheet/excel', [ReportController::class, 'balanceSheetExcel'])->name('balance-sheet.excel');
             Route::get('stock-valuation', [ReportController::class, 'stockValuation'])->name('stock-valuation');
         });
 
